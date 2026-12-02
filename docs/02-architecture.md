@@ -377,7 +377,7 @@ joins the pair set against the incoming bindings.
 - **ASK** — `bindings.length > 0` (SPARQL 1.1 §16.3).
 - **CONSTRUCT** — `evaluateConstruct()` instantiates the template per solution:
   variables resolve from the binding, template blank nodes mint fresh labels per
-  solution (`c<N>`, §16.2.1), reified templates expand via
+  solution (§16.2.1), reified templates expand via
   [`expandReifiedTriples`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/reified.ts)
   (`src/evaluator/reified.ts`), and the result is an RDF graph — duplicates
   collapse by [`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey).
@@ -455,7 +455,7 @@ Key mechanics: WHERE forms evaluate with the same
 `deleteMatches()` scans each delete template once and probes an in-memory
 [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)
 per solution (deduplicated removes); INSERT template blank nodes are fresh per
-execution (`u<N>`), LOAD remaps document blank nodes per LOAD; `COPY`/`MOVE`
+execution, with labels no other engine or process makes; LOAD remaps document blank nodes per LOAD; `COPY`/`MOVE`
 snapshot the source before clearing the destination; `LOAD` parses the document
 with the in-repo Turtle/TriG/N-Triples/N-Quads parser
 (`src/parser/turtle-parser.ts`) and content-sniffs the format.

@@ -1,4 +1,4 @@
 // Run by src/evaluator/fresh-blank-nodes.test.ts, once per process.
-import { DataFactory } from "../src/term/mod.ts";
+import { freshBlankNode } from "../src/term/fresh-blank-node.ts";
 
-console.log(DataFactory.blankNode().value);
+console.log(freshBlankNode().value);

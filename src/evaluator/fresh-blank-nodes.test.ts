@@ -44,6 +44,18 @@ for (const [form, update] of updates) {
   });
 }
 
+test("LOAD makes new nodes in every engine that writes to one store", async () => {
+  const store = new MemoryStore();
+  for (const name of ["Ann", "Bob"]) {
+    const engine = new WazooSparqlEngine({
+      store,
+      readTextFile: () => Promise.resolve(`_:x <urn:name> "${name}" .`),
+    });
+    await engine.execute({ query: "LOAD <file:///people.ttl>" });
+  }
+  assert.equal(await countPeople(store), 2);
+});
+
 test("CONSTRUCT does not reuse the label of a stored blank node", async () => {
   const store = new MemoryStore();
   const engine = new WazooSparqlEngine({ store });

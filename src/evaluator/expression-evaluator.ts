@@ -21,6 +21,7 @@ import {
   RDF_DIR_LANG_STRING,
   RDF_LANG_STRING,
 } from "@/term/data-factory.ts";
+import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 import {
   md5Hex,
   parseDateTime,
@@ -1806,7 +1807,7 @@ export class ExpressionEvaluator {
     context?: ExpressionEvaluationContext,
   ): RdfBlankNode | undefined {
     if (args.length === 0) {
-      return blankNode();
+      return freshBlankNode();
     }
     const value = this.stringTerm(args[0], binding, aggregates, context);
     if (value === undefined) {
@@ -1818,7 +1819,7 @@ export class ExpressionEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = blankNode();
+      const fresh = freshBlankNode();
       bnodeMap.set(value.value, fresh);
       return fresh;
     }

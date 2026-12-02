@@ -24,23 +24,6 @@ import {
 } from "@/term/quad-narrow.ts";
 
 let blankNodeCounter = 0;
-let blankNodePrefix = "";
-
-/**
- * freshBlankNodeLabel returns a label no other process or engine instance
- * mints. Stores keep labels, so a counter alone would name two different nodes
- * the same once a second engine writes to the same stored data. The prefix is
- * made on first use because Cloudflare Workers forbids randomness at load time.
- */
-function freshBlankNodeLabel(): string {
-  if (blankNodePrefix === "") {
-    for (const byte of crypto.getRandomValues(new Uint8Array(10))) {
-      blankNodePrefix += byte.toString(16).padStart(2, "0");
-    }
-  }
-  blankNodeCounter += 1;
-  return `b${blankNodePrefix}_${blankNodeCounter}`;
-}
 
 export const RDF_LANG_STRING =
   "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
@@ -69,7 +52,8 @@ function newNamedNode(value: string): RdfNamedNode {
 
 function newBlankNode(value?: string): RdfBlankNode {
   if (value === undefined) {
-    return blankNodeTerm(freshBlankNodeLabel());
+    blankNodeCounter += 1;
+    return blankNodeTerm(`b${blankNodeCounter}`);
   }
   return blankNodeTerm(value);
 }

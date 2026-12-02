@@ -51,6 +51,7 @@ import {
 } from "@/term/mod.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { DataFactory } from "@/term/data-factory.ts";
+import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 
 /**
  * SparqlEvaluatorOptions configures SparqlEvaluator.
@@ -431,7 +432,7 @@ export class SparqlEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = DataFactory.blankNode();
+      const fresh = freshBlankNode();
       bnodeMap.set(term.value, fresh);
       return fresh;
     }
