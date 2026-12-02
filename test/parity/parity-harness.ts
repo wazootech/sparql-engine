@@ -289,7 +289,7 @@ export interface ParityUpdateCase {
  * canonicalStoreQuads renders a store's full contents as a deterministic
  * multiset of canonical quad strings, normalizing blank node labels by
  * position. Blank node labels are opaque: INSERT DATA mints fresh labels per
- * execution (Comunica emits e_<label>NN, the wazoo engine u<N>), so the
+ * execution (Comunica emits e_<label>NN, the wazoo engine b<random>_<N>), so the
  * comparison must treat two stores as equal when they agree up to blank node
  * relabeling. Quads are sorted by their label-independent structural form
  * first, then labels are canonicalized in order of first appearance, which

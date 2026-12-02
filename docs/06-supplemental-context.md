@@ -84,7 +84,7 @@ Comunica skolemizes blank nodes from query sources into prefixed labels
 deliberately does **not** replicate the prefix. The parity harness strips the
 prefix before comparing and locks the normalization with a dedicated test
 (`test/parity/parity.test.ts`). INSERT DATA mints fresh labels per execution
-(`u<N>` natively, `e_<label>NN` under Comunica); stores are compared modulo
+(`b<random>_<N>` natively, `e_<label>NN` under Comunica); stores are compared modulo
 label identity.
 
 ## Glossary (from `CONTEXT.md`)

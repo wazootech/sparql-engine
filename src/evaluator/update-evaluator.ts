@@ -37,6 +37,7 @@ import { expandReifiedTriples } from "@/evaluator/reified.ts";
 import { isTemplateTriple } from "@/evaluator/query-forms.ts";
 import { templateGraph, templateTriples } from "@/evaluator/update-template.ts";
 import { DataFactory } from "@/term/data-factory.ts";
+import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 import { parseTurtleQuads } from "@/parser/turtle-parser.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
@@ -194,14 +195,6 @@ type ResolvedTemplateTerm =
  * parse time, so that last behavior is spec-driven rather than parity-tested.)
  */
 export class UpdateEvaluator {
-  /**
-   * Monotonic counter for fresh blank nodes minted by INSERT DATA and INSERT
-   * templates. Blank nodes in INSERT templates must be fresh per execution
-   * per SPARQL semantics, so each insert gets a new label and labels are
-   * never reused.
-   */
-  private nextBnodeId = 0;
-
   private readonly bgpEvaluator: BgpEvaluator;
 
   public constructor(private readonly options: UpdateEvaluatorOptions) {
@@ -598,7 +591,7 @@ export class UpdateEvaluator {
       if (term.termType === "BlankNode") {
         const existing = bnodeMap.get(term.value);
         if (existing !== undefined) return existing;
-        const fresh = blankNode(`u${this.nextBnodeId++}`);
+        const fresh = freshBlankNode();
         bnodeMap.set(term.value, fresh);
         return fresh;
       }
@@ -933,7 +926,7 @@ export class UpdateEvaluator {
       if (existing !== undefined) {
         return { kind: "value", term: existing };
       }
-      const fresh = blankNode(`u${this.nextBnodeId++}`);
+      const fresh = freshBlankNode();
       bnodeMap.set(term.value, fresh);
       return { kind: "value", term: fresh };
     }
@@ -1018,7 +1011,7 @@ export class UpdateEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = blankNode(`u${this.nextBnodeId++}`);
+      const fresh = freshBlankNode();
       bnodeMap.set(term.value, fresh);
       return fresh;
     }

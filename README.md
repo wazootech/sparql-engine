@@ -416,7 +416,7 @@ typed, and language-tagged literals, fresh blank nodes per solution, named graph
 templates, joins in WHERE, and composite requests) run against both engines on
 identical seed stores, and the final store contents are compared. Because INSERT
 DATA mints fresh blank node labels per execution (`e_<label>NN` under Comunica,
-`u<N>` natively), the harness canonicalizes store contents up to blank node
+`b<random>_<N>` natively), the harness canonicalizes store contents up to blank node
 relabeling — two stores pass when they agree exactly modulo label identity,
 which is the SPARQL contract.
 
