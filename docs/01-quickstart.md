@@ -16,16 +16,16 @@ Get the engine running, execute SPARQL against a store, and run the test suites
 ## Environment
 
 The project is a **Bun** package published to
-[JSR](https://jsr.io/@wazoo/sparql-engine). Install [Bun](https://bun.sh)
+[npm](https://www.npmjs.com/package/@wazootech/sparql-engine). Install [Bun](https://bun.sh)
 (1.4.5 or newer: `bun fmt` and `bun check` need it), then:
 
 ```bash
 bun install
 ```
 
-`jsr.json` is the published package's manifest and `package.json` /
-`bun.lock` are what Bun installs; `bun run check:manifests` keeps the two in
-step. `pnpm`/`npm`/`yarn` are **not** used by this repository.
+`package.json` is both the published manifest and what Bun installs. Development
+uses Bun rather than `pnpm`, `npm` or `yarn`; only packing and publishing go
+through `npm`.
 
 ## Install the package
 
@@ -33,13 +33,13 @@ From a Deno, Bun or Node project (or the browser via esm.sh):
 
 ```bash
 # Deno
-deno add jsr:@wazoo/sparql-engine
+deno add npm:@wazootech/sparql-engine
 
 # Bun
-bunx jsr add @wazoo/sparql-engine
+bun add @wazootech/sparql-engine
 
 # Node.js / npm
-npx jsr add @wazoo/sparql-engine
+npm install @wazootech/sparql-engine
 ```
 
 ```typescript
@@ -48,7 +48,7 @@ import {
   DataFactory,
   MemoryStore,
   WazooSparqlEngine,
-} from "@wazoo/sparql-engine";
+} from "@wazootech/sparql-engine";
 ```
 
 Or import the local checkout directly while developing:
@@ -144,13 +144,13 @@ const patch = await engine.execute({
 bun run fmt:check      # formatting gate (bun fmt --check)
 bun run lint           # Oxlint
 bun run check          # typecheck (bun check)
-bun run check:manifests # jsr.json and package.json agree on exports and deps
-bun run parser:check   # generated parser.ts in sync with sparql.jison?
+bun run parser:check     # generated parser.ts in sync with sparql.jison?
 bun run publish:check # default graph has no node:/npm: runtime imports
-bun run publish:dry  # JSR publish dry-run (zero runtime deps must hold)
+bun run build        # JavaScript and types for npm, in dist/
+bun run check:package # install the packed dist/ and use it on Node.js, Bun and Deno
 ```
 
-`bun run ci` runs all of the above plus every test gate — see
+`bun run ci` runs all of the above except the last two, plus every test gate — see
 [05 — Verification & Testing](05-testing.md) for the full task table.
 
 ## Run the test suites

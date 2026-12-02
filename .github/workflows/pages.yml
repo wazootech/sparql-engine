@@ -35,7 +35,7 @@ jobs:
           bun-version: "1.x"
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      # Rebuild the vendored bundle from the pinned JSR version so the
+      # Rebuild the vendored bundle from the pinned engine version so the
       # deployed playground always matches playground/bundle-entry.ts, even
       # if the committed app.js goes stale.
       - name: Bundle the playground

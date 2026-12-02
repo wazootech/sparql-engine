@@ -2,8 +2,8 @@
 //
 // Every external http(s) markdown link in the wiki (README.md + docs/*.md)
 // must resolve. This catches the link-rot classes the docs-sync sweep is blind
-// to: a JSR doc page for a symbol that was renamed or unpublished, a GitHub
-// blob whose file moved, an issue number that was deleted, a spec TR that
+// to: a GitHub blob whose file moved, a package page that was
+// unpublished, an issue number that was deleted, a spec TR that
 // changed path.
 //
 // Failure policy: hard-fail (exit 1) on 404/410 only — a definitive broken

@@ -13,6 +13,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "test", "bench", "cli", "types"],
+  "include": ["src", "test", "bench", "cli", "types", "scripts"],
   "exclude": ["node_modules", "dist"]
 }

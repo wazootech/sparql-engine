@@ -190,7 +190,8 @@ The grammar is the source of truth, and `parser.ts` is generated from it:
    names; verify the grammar's `FUNC_ARITY*` lines and triple-term productions
    if upstream changed).
 3. Run `bun run parser:generate` to regenerate `parser.ts`.
-4. Update this README's version table and `LICENSE` if upstream changed.
+4. Update this README's version table, `LICENSE` and `THIRD_PARTY_NOTICES.md`
+   (which ships in the package) if upstream changed.
 
 `bun run parser:check` (part of `bun run ci`) fails when `parser.ts` drifts
 from `sparql.jison`, so a grammar edit without a regeneration cannot be
@@ -202,8 +203,8 @@ for the generated files - they are ordinary typed modules with no
 
 ## Why pure ESM (and no `parser.cjs`)
 
-The generated parsers ship as pure ESM TypeScript so the package publishes
-cleanly to JSR (ESM-only) and runs in browsers without CJS shims. This also
+The generated parsers are pure ESM TypeScript so the package builds to plain ES
+modules and runs in browsers without CJS shims. This also
 removes the old Deno V8 bytecode-cache gotcha: `parser.cjs`'s CJS interop could
 keep a stale compiled copy alive after regeneration (`--reload` did not clear
 it), a maintenance trap that pure ESM does not have.

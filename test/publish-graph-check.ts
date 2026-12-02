@@ -16,8 +16,8 @@
 // alias for `./src/`, so the check needs no Deno CLI (`deno info`) to
 // read the graph.
 //
-// Run: bun run publish:check (wired into `bun run ci` alongside
-// `publish:dry`, which asserts every export resolves).
+// Run: bun run publish:check (wired into `bun run ci`). The built package is checked
+// separately: scripts/check-package.ts loads every export.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

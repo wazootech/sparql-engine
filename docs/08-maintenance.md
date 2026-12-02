@@ -59,8 +59,8 @@ sub-steps marked _opt-in_ below.
 
 ## Step 3 — Verify the symbol graph
 
-Symbol citations are by name, never `L<line>`: root exports link to their JSR
-doc page, deep imports to their GitHub blob. A name search is a
+Symbol citations are by name, never `L<line>`: every symbol links to the
+GitHub blob of the source file that defines it. A name search is a
 _verification_ tool — confirm every cited symbol still exists and is exported:
 
 ```bash
@@ -90,16 +90,11 @@ for removed files, and confirm every path the wiki references resolves.
   test counts. When the diff adds a benchmark or a test, add the methodology
   prose and link to `README.md`'s Results section instead of duplicating
   numbers.
-- Link hygiene: every inline prose mention of an exported symbol links to its
-  JSR doc page (`https://jsr.io/@wazoo/sparql-engine/doc/~/<Symbol>`);
-  [`serializeJsonResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/json-results.ts)
-  /
-  [`serializeXmlResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/xml-results.ts)
-  and every **deep-import symbol** (anything not in the published root exports —
-  parser, store, evaluator, and term internals) link to their GitHub blob
-  instead (`https://github.com/wazootech/sparql-engine/blob/main/src/<path>`),
-  without line anchors. Link the first prose occurrence per page of
-  `@wazoo/sparql-engine` (JSR), `Comunica`, `W3C`, and `SPARQL 1.1`/`SPARQL 1.2`
+- Link hygiene: every inline prose mention of a symbol links to the GitHub blob of
+  the source file that defines it
+  (`https://github.com/wazootech/sparql-engine/blob/main/src/<path>`), without line
+  anchors. Link the first prose occurrence per page of
+  `@wazootech/sparql-engine` (npm), `Comunica`, `W3C`, and `SPARQL 1.1`/`SPARQL 1.2`
   (spec TRs); link issue refs to the GitHub issue. Never link inside code fences
   or HTML attributes.
 - Drift guardrail: the default style must not pick up drift-prone artifacts. Any

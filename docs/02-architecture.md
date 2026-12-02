@@ -275,7 +275,7 @@ positional index is probed, costing `bindings.length × average bucket size` =
 400 × (400 ÷ 400) = 400. The 400×400 intermediate never materializes; total work
 drops from ~160,800 to ~1,200 quad iterations — the reordering win the
 `reorder-chain` benchmark group measures. Setting `reorderPatterns: false` in
-[`WazooSparqlEngineOptions`](https://jsr.io/@wazoo/sparql-engine/doc/~/WazooSparqlEngineOptions)
+[`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
 preserves written order exactly.
 
 ## Stage 4 — Execute (storage scans & joins)
@@ -285,9 +285,9 @@ preserves written order exactly.
 The engine never owns data. It binds to any `rdfjs.Source` / `rdfjs.Store`:
 
 - `src/store/memory-store.ts` —
-  [`MemoryStore`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStore), the
+  [`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts), the
   default in-memory store (a `Map` keyed by a four-position `quadKey`), plus
-  [`MemoryStream`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStream), a
+  [`MemoryStream`](https://github.com/wazootech/sparql-engine/blob/main/src/store/quad-stream.ts), a
   zero-dependency RDF/JS `Stream` implementation (flow + pull modes).
 - The durable `node:sqlite` store moved to
   [`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite) (2026-08-17) —
@@ -298,14 +298,14 @@ The engine never owns data. It binds to any `rdfjs.Source` / `rdfjs.Store`:
 
 `src/quad-store.ts` is the adapter layer between the evaluator and the store:
 
-| Function                                                                                               | Role                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`matchQuads(store, s,p,o,g)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) | Resolves the store's `match()` **stream** into an array                                                                                     |
-| [`buildQuadIndex(quads)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)      | O(1) positional buckets `bySubject/byPredicate/byObject` keyed by [`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey)            |
-| [`probeQuadIndex(index, ...)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) | Picks the smallest constrained bucket, filters the rest positionally                                                                        |
-| [`GraphScopedStore`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)           | Read-only view fixing the graph term of every scan — GRAPH scoping with no call-site awareness                                              |
-| [`namedGraphs(store)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)         | Enumerates `GRAPH ?g` candidates                                                                                                            |
-| [`buildDatasetStore(...)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)     | Materializes the active dataset for `FROM`/`FROM NAMED` into a fresh [`MemoryStore`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStore) |
+| Function                                                                                               | Role                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`matchQuads(store, s,p,o,g)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) | Resolves the store's `match()` **stream** into an array                                                                                                              |
+| [`buildQuadIndex(quads)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)      | O(1) positional buckets `bySubject/byPredicate/byObject` keyed by [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)             |
+| [`probeQuadIndex(index, ...)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) | Picks the smallest constrained bucket, filters the rest positionally                                                                                                 |
+| [`GraphScopedStore`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)           | Read-only view fixing the graph term of every scan — GRAPH scoping with no call-site awareness                                                                       |
+| [`namedGraphs(store)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)         | Enumerates `GRAPH ?g` candidates                                                                                                                                     |
+| [`buildDatasetStore(...)`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)     | Materializes the active dataset for `FROM`/`FROM NAMED` into a fresh [`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts) |
 
 ### Scan → hash join
 
@@ -328,15 +328,15 @@ is a hash join over those candidates:
    instead of issuing a stream round trip per binding.
 3. New bindings extend the input binding; a variable already bound to a
    different term invalidates the match (checked with
-   [`sameRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sameRdfTerm)).
+   [`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)).
 
 Result bindings are
 [`TermBinding`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
 (`Record<string, rdfjs.Term>`), so terms stay in RDF/JS space for the whole
 evaluation and are converted to the
-[`SparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlValue) wire
+[`SparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts) wire
 format exactly once, at the response boundary
-([`rdfTermToSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/rdfTermToSparqlValue),
+([`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts),
 `src/term/convert.ts`).
 
 ### Property paths
@@ -372,7 +372,7 @@ joins the pair set against the incoming bindings.
 - **SELECT** — `evaluateSelect()` projects
   [`TermBinding`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)s
   with
-  [`rdfTermToSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/rdfTermToSparqlValue)
+  [`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts)
   and builds the `head.vars` list (`*` widens to the union of bound variables).
 - **ASK** — `bindings.length > 0` (SPARQL 1.1 §16.3).
 - **CONSTRUCT** — `evaluateConstruct()` instantiates the template per solution:
@@ -380,7 +380,7 @@ joins the pair set against the incoming bindings.
   solution (§16.2.1), reified templates expand via
   [`expandReifiedTriples`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/reified.ts)
   (`src/evaluator/reified.ts`), and the result is an RDF graph — duplicates
-  collapse by [`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey).
+  collapse by [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts).
 - **DESCRIBE** — `evaluateDescribe()` collects IRIs/bnodes from the DESCRIBE
   list and each solution's bindings, then emits each resource's outgoing arcs
   (the [Comunica](https://comunica.dev/)-parity description shape).
@@ -407,7 +407,7 @@ joins the pair set against the incoming bindings.
   once, in
   [`matchQuads`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)
   (`src/quad-store.ts`), using the standard `data`/`end`/`error` event protocol.
-  [`MemoryStream`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStream)
+  [`MemoryStream`](https://github.com/wazootech/sparql-engine/blob/main/src/store/quad-stream.ts)
   implements that protocol with zero dependencies (flow mode on `data`, pull
   mode on `read`/`readable`, completion-only on bare `end`), keeping the package
   browser-friendly.
@@ -424,10 +424,10 @@ joins the pair set against the incoming bindings.
   see stale data, and repeat evaluations of an unchanged store skip the drain
   entirely.
 - **Identity & hashing.**
-  [`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey)
+  [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)
   (`src/term/identity.ts`) is a sound RDF-term equality key used for all hashing
   (quad indexes, dataset dedup, DISTINCT, grouping);
-  [`sameRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sameRdfTerm) does
+  [`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts) does
   structural comparison, including RDF 1.2 triple terms (graph is not part of
   triple-term identity).
 - **Exact numerics.** xsd:integer arithmetic and SUM stay exact via BigInt;
@@ -463,7 +463,7 @@ with the in-repo Turtle/TriG/N-Triples/N-Quads parser
 ## Module interaction map
 
 ```
-src/mod.ts  ── public exports ────────────────►  consumers (JSR @wazoo/sparql-engine)
+src/mod.ts  ── public exports ────────────────►  consumers (npm @wazootech/sparql-engine)
    │
    ├── sparql-engine-interface.ts   SparqlEngineInterface / SparqlRequest / SparqlResponse
    │
@@ -497,8 +497,8 @@ src/mod.ts  ── public exports ───────────────�
 ```
 
 The `term/` module is the shared substrate: identity
-([`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey),
-[`sameRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sameRdfTerm)),
+([`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts),
+[`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)),
 conversion between AST terms, RDF/JS terms, and the wire format, canonical forms
 for differential parity, numeric promotion, and the SPARQL §12.4 term ordering
 used by ORDER BY, MIN/MAX, and DISTINCT.

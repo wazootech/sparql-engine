@@ -5,8 +5,7 @@
   <br /><br />
   <em>Zero-dependency SPARQL 1.1 &amp; 1.2 query and update engine over RDF/JS quad stores.</em>
   <br /><br />
-  <a href="https://jsr.io/@wazoo/sparql-engine"><img src="https://jsr.io/badges/@wazoo/sparql-engine" alt="JSR" /></a>
-  <a href="https://jsr.io/@wazoo/sparql-engine/score"><img src="https://jsr.io/badges/@wazoo/sparql-engine/score" alt="JSR Score" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/sparql-engine"><img src="https://img.shields.io/npm/v/%40wazootech%2Fsparql-engine" alt="npm" /></a>
   <a href="https://github.com/wazootech/sparql-engine"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/sparql-engine"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
@@ -59,24 +58,36 @@ for the W3C suite notes.
   parser (a maintained sparqljs 3.7.4 grammar), plus an in-repo jison
   Turtle/TriG/N-Triples/N-Quads parser backing `LOAD` (including RDF 1.2 triple
   terms, reifiers, and annotations); zero runtime dependencies (only type-only
-  `@rdfjs/types`), and no Comunica framework overhead — browser-friendly and
-  JSR-ready without transitive npm baggage.
-- **JSR & Bun Wazoo**: Published on JSR as `@wazoo/sparql-engine` for Deno,
-  Bun, Node.js, and browser environments. The repository's toolchain is Bun
-  (`bun install && bun run test`; wazootech/workspace#50), and the source uses
-  only `node:` APIs, so the same code runs on Node and Deno.
+  `@rdfjs/types`), and no Comunica framework overhead — browser-friendly, with nothing else to install.
+- **Runs on Node.js, Bun, Deno and in the browser**: Published on npm as
+  `@wazootech/sparql-engine`, as plain JavaScript modules with types. CI installs
+  the package and runs it on Node.js, Bun and Deno before every release.
 - **The engine behind `@worlds/sdk`**: Implements
-  [`SparqlEngineInterface`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlEngineInterface),
+  [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
   which `@worlds/sdk`'s durable backend factory (`createLibsqlSdk` from
   `@worlds/libsql`) wires into every `Sdk` — no adapter needed. (The SDK's
   former `@worlds/sdk/comunica` adapter was removed; Comunica survives only as a
   differential parity oracle in this repo.)
 
+## Install
+
+```sh
+npm install @wazootech/sparql-engine     # Node.js 22 or newer
+bun add @wazootech/sparql-engine         # Bun
+deno add npm:@wazootech/sparql-engine    # Deno
+```
+
+Deno waits a day before it installs a new release. To get one sooner, add
+`--minimum-dependency-age=0` to the command.
+
+Versions up to 0.5.7 were published on JSR as `@wazoo/sparql-engine`. Only the
+name and the registry changed: every import path and export is the same.
+
 ## Usage
 
 ```typescript
-import { DataFactory } from "@wazoo/sparql-engine/data-model";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 
 const { namedNode, literal, quad } = DataFactory;
 const store = new MemoryStore();
@@ -251,14 +262,14 @@ The package also exposes five subpath entrypoints — `./term`, `./data-model`,
 `./store`, `./parser`, and `./serialize` — so a consumer that only needs one
 layer never loads the whole engine graph.
 
-### `@wazoo/sparql-engine/term` — term algebra
+### `@wazootech/sparql-engine/term` — term algebra
 
 RDF/JS term construction, hashing, comparison, and conversion, without the
 evaluator:
 
 ```typescript
-import { DataFactory } from "@wazoo/sparql-engine/data-model";
-import { sameRdfTerm, termKey } from "@wazoo/sparql-engine/term";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
+import { sameRdfTerm, termKey } from "@wazootech/sparql-engine/term";
 
 const { literal, namedNode } = DataFactory;
 const xsd = "http://www.w3.org/2001/XMLSchema#";
@@ -269,13 +280,13 @@ termKey(a); // stable hash key for maps/sets
 sameRdfTerm(a, b); // structural equality incl. datatype → true
 ```
 
-### `@wazoo/sparql-engine/data-model` — RDF/JS DataFactoryThe canonical import for the RDF/JS `DataFactory` — the zero-dependency term
+### `@wazootech/sparql-engine/data-model` — RDF/JS DataFactoryThe canonical import for the RDF/JS `DataFactory` — the zero-dependency term
 
 factory under the name RDF/JS consumers expect. It is an alias of `./term`
 re-exporting the same module:
 
 ```typescript
-import { DataFactory } from "@wazoo/sparql-engine/data-model";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
 
 const { blankNode, literal, namedNode, quad } = DataFactory;
 const alice = quad(
@@ -288,14 +299,14 @@ const alice = quad(
 `/data-model` and `/term` are the same module — importing `DataFactory` from
 either yields the identical object, so the two paths can never drift.
 
-### `@wazoo/sparql-engine/store` — RDF/JS quad store
+### `@wazootech/sparql-engine/store` — RDF/JS quad store
 
 The zero-dependency in-memory store, implementing the full `rdfjs.Store`
 interface — no query engine attached:
 
 ```typescript
-import { DataFactory } from "@wazoo/sparql-engine/data-model";
-import { MemoryStore } from "@wazoo/sparql-engine/store";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
+import { MemoryStore } from "@wazootech/sparql-engine/store";
 
 const { literal, namedNode, quad } = DataFactory;
 const store = new MemoryStore([
@@ -312,31 +323,27 @@ for await (const q of store.match(namedNode("https://example.org/alice"))) {
 }
 ```
 
-### `@worlds/sqlite` — durable SQLite store
+### Durable SQLite store
 
-The durable `node:sqlite` store moved out of this package into
-[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite) (the RDF/JS store
-is packaged with the worlds impl). The engine stays store-agnostic and consumes
-it through the `createTransaction` hook:
+The durable `node:sqlite` store is a separate package,
+[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite). It connects to the
+engine through the `createTransaction` option; see
+[Durable transactions](docs/durable-transactions.md).
 
-```typescript
-import { SqliteStore } from "@worlds/sqlite";
-import { WazooSparqlEngine } from "@wazoo/sparql-engine";
+`@worlds/sqlite` is still on JSR and depends on this engine under its JSR name,
+`@wazoo/sparql-engine`. Until it moves to npm, use it with that one. Adding
+`@wazootech/sparql-engine` to the same app would load two copies of the engine.
 
-const store = new SqliteStore({ path: "data.sqlite" });
-const engine = new WazooSparqlEngine({
-  store,
-  createTransaction: () => store.createTransaction(),
-});
-```
-
-### `@wazoo/sparql-engine/parser` — SPARQL AST + Turtle parsers
+### `@wazootech/sparql-engine/parser` — SPARQL AST + Turtle parsers
 
 Parse SPARQL 1.1 & 1.2 into the sparqljs-compatible AST without loading the
 evaluator, and parse Turtle-family documents into RDF/JS quads:
 
 ```typescript
-import { parseTurtleQuads, SparqlParser } from "@wazoo/sparql-engine/parser";
+import {
+  parseTurtleQuads,
+  SparqlParser,
+} from "@wazootech/sparql-engine/parser";
 
 const ast = new SparqlParser({ sparqlStar: true }).parse(
   "SELECT ?s WHERE { ?s ?p ?o }",
@@ -351,10 +358,10 @@ const quads = parseTurtleQuads(
 console.log(quads[0].object.value); // "Alice"
 ```
 
-### `@wazoo/sparql-engine/serialize` — results writers + Turtle writer
+### `@wazootech/sparql-engine/serialize` — results writers + Turtle writer
 
 Serialize a
-[`SparqlResponse`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlResponse) to
+[`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts) to
 SPARQL results JSON (`.srj`) or XML (`.srx`), or RDF/JS quads to
 Turtle/TriG/N-Quads/N-Triples:
 
@@ -363,7 +370,7 @@ import {
   serializeJsonResults,
   serializeTurtle,
   serializeXmlResults,
-} from "@wazoo/sparql-engine/serialize";
+} from "@wazootech/sparql-engine/serialize";
 
 const response = {
   kind: "select",
@@ -535,23 +542,21 @@ treemap (length/area ∝ size) summarize both:
   <img src="docs/assets/chart-library-size.svg" alt="Bar chart of engine footprints on disk">
   <figcaption><b>Fig 1 — Library size on disk.</b> One bar per engine; bar
   length is proportional to total installed size (values in binary MiB, share
-  of the combined total in parentheses). Wazoo (green) is the whole JSR
-  artifact at 1.24 MiB against comunica’s 38.25 MiB closure (orange);
+  of the combined total in parentheses). Wazoo (green) is the whole npm
+  package at 1.15 MiB against comunica’s 38.30 MiB closure (orange);
   oxigraph (blue) sits between.</figcaption>
 </figure>
 
-| engine   | on disk      | contents                                                                                                                      |
-| -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| wazoo    | **1.24 MiB** | 115 files (the whole JSR artifact: `src/` + `README.md` + `LICENSE`; build-time grammars excluded); zero runtime dependencies |
-| oxigraph | 8.39 MiB     | WASM runtime (8.25 MiB) + JS glue/types                                                                                       |
-| comunica | 38.25 MiB    | 367 npm packages in the transitive dependency closure                                                                         |
+| engine   | on disk      | contents                                                                                                              |
+| -------- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| wazoo    | **1.15 MiB** | 27 files (the whole npm package: built JavaScript and types, `README.md` and the licenses); zero runtime dependencies |
+| oxigraph | 8.39 MiB     | WASM runtime (8.25 MiB) + JS glue/types                                                                               |
+| comunica | 38.30 MiB    | 367 npm packages in the transitive dependency closure                                                                 |
 
-Regenerated by `bun run bench:size`. The wazoo artifact is **~1.24 MiB on disk
-(~0.23 MiB gzipped)**; the generated SPARQL parser is about 0.51 MiB of it. The
-JSR `publish.exclude` drops tests and the build-time grammar sources
-(`*.jison`, `generate-parser.ts`). The durable SQLite store moved to
-`@worlds/sqlite` (2026-08-17), so the root import graph is server-optional. The
-chart and the `bench:size` JSON both mirror that file set.
+Regenerated by `bun run bench:size`. The wazoo package is **~1.15 MiB on disk
+(~0.19 MiB gzipped)**; the generated parsers are about 0.76 MiB of it. The size
+comes from `npm pack`, so it counts exactly the files that ship. The durable SQLite store moved to
+`@worlds/sqlite` (2026-08-17), so the root import graph is server-optional.
 
 **Peak resident memory during execution** on the 10k-person graph (55k quads),
 measured in an isolated subprocess per engine (peak
@@ -706,15 +711,20 @@ a citation to the code adds the matching line here (and vice versa).
 
 ## Releases
 
-Every merge to `main` runs the Publish workflow. It publishes through the `jsr`
-CLI (`bunx jsr publish`) **only when `jsr.json`'s `version` is not on JSR yet**;
-it asks JSR's `meta.json` rather than the tree:
+Every merge to `main` runs the Publish workflow. It builds and packs the
+package, installs that exact file on Node.js, Bun and Deno, and publishes it
+**only when `package.json`'s `version` is not on npm yet**; it asks the registry
+rather than the tree:
 
 - **Release PR** (bumps `version`): the Publish job publishes the new version.
 - **Routine PR** (no bump): the Publish job skips with a notice — this is
   expected, not an error.
 
-To ship a release, bump `version` in `jsr.json` (minor for additive public API,
-patch for fixes) in the same PR that should publish. `jsr publish` refuses a
-dirty tree, so `bun install --frozen-lockfile` must leave `bun.lock` untouched
-and the Deno lockfile that `jsr` regenerates stays gitignored.
+To ship a release, bump `version` in `package.json` (minor for additive public
+API, patch for fixes) in the same PR that should publish. A version with a suffix,
+such as `0.6.0-rc.0`, goes to the `next` tag instead of `latest`.
+
+npm accepts the publish because this repository's `publish.yml` is the package's
+trusted publisher, so there is no npm token to store or rotate. After publishing,
+a second job installs the new version from npm and checks it. If only that job
+fails, re-run it on its own.

@@ -8,7 +8,7 @@
 // i.e. what a consumer who imports only that entrypoint loads.
 //
 // Resolution: "@/x" maps to ./src/x; relative specifiers resolve against the
-// importing module; anything else (npm:, jsr:, bare) is external and not
+// importing module; anything else (npm:, bare) is external and not
 // counted. Specifier parsing is regex-based — fine for this codebase's
 // straightforward import forms (barrels included).
 //
@@ -22,7 +22,8 @@ const CWD = process.cwd();
 // The ./sqlite entry moved out with the store (2026-08-17) — the durable
 // `node:sqlite` store now lives in @worlds/sqlite, so the engine's own
 // entrypoint set is the full engine plus the five pure subpaths (./data-model
-// aliases ./term, so it reports the same closure). Paths mirror jsr.json.
+// aliases ./term, so it reports the same closure). Paths mirror the
+// entries in tsdown.config.ts.
 const ENTRIES = [
   { name: ".", path: "./src/mod.ts" },
   { name: "./term", path: "./src/term/public.ts" },
@@ -47,7 +48,7 @@ function resolveSpecifier(specifier: string, importer: string): string | null {
   if (specifier.startsWith("./") || specifier.startsWith("../")) {
     return resolve(dirname(importer), specifier);
   }
-  return null; // external (npm:, jsr:, bare specifier) — not counted.
+  return null; // external (npm:, bare specifier) — not counted.
 }
 
 function completePath(path: string): string | null {

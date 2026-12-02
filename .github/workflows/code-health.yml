@@ -30,7 +30,7 @@ jobs:
           bench/engine_bench.ts 1212
           bench/heldout-fuzz.ts 947
           bench/latency-chart.ts 313
-          bench/measure-libs.ts 229
+          bench/measure-libs.ts 166
           bench/memory-probe.ts 154
           bench/parse-profile.ts 174
           bench/treemap.ts 449

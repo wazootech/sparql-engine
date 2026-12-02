@@ -12,17 +12,17 @@ architecture, parsing, and execution live in
 
 ## Repository metadata
 
-| Field                 | Value                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Package               | `@wazoo/sparql-engine` (JSR), version `0.4.1`, MIT                                                                  |
-| Runtime               | Bun (Deno, Node.js and browser via JSR; durable `node:sqlite` store lives in `@worlds/sqlite`, server-only)         |
-| Runtime dependencies  | **zero** — only type-only `@rdfjs/types`                                                                            |
-| Dev/test dependencies | `@comunica/query-sparql-rdfjs-lite`, `oxigraph` (WASM), `n3`, `mitata`, `@types/node`                               |
-| Manifest              | `jsr.json` (`exports["."] → ./src/mod.ts`, `@/` → `./src/`) plus `package.json`                                     |
-| CI                    | `.github/workflows/ci.yml` (`ci`, `w3c-parity`, `latency-snapshot`, `docs-drift`, `docs-links` jobs), `publish.yml` |
+| Field                 | Value                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Package               | `@wazootech/sparql-engine` (npm), MIT                                                                                          |
+| Runtime               | Node.js 22+, Bun, Deno and the browser (durable `node:sqlite` store lives in `@worlds/sqlite`, server-only)                    |
+| Runtime dependencies  | **zero** — only type-only `@rdfjs/types`                                                                                       |
+| Dev/test dependencies | `@comunica/query-sparql-rdfjs-lite`, `oxigraph` (WASM), `n3`, `mitata`, `@types/node`                                          |
+| Manifest              | `package.json` (`exports["."]` → `./dist/index.js`, built from `src/mod.ts`)                                                   |
+| CI                    | `.github/workflows/ci.yml` (`ci`, `package`, `w3c-parity`, `latency-snapshot`, `docs-drift`, `docs-links` jobs), `publish.yml` |
 
 The "zero runtime dependencies" property is load-bearing: the package is
-browser-friendly and JSR-ready without transitive npm baggage. The vendored
+browser-friendly, with nothing else to install. The vendored
 parser (`src/parser/parser.ts`), the Turtle parser
 (`src/parser/turtle-generated.ts`), the RDF/JS factory
 (`src/term/data-factory.ts`), and the hash functions (`src/term/hash.ts`) all
