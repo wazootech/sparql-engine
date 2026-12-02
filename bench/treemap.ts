@@ -341,7 +341,7 @@ function memoryTree(): Placed[] {
 
 /** submoduleTree renders a treemap of the full-engine value-import closure
  * broken down by top-level module — the sizes of the tree-shaken submodules
- * that make up `@wazoo/sparql-engine` (the "." entrypoint of
+ * that make up `@wazootech/sparql-engine` (the "." entrypoint of
  * bench/closures-data.json). Each tile is what a partial consumer avoids by
  * importing a subpath instead of the full engine. */
 function submoduleTree(): Placed[] {
@@ -415,7 +415,7 @@ function submoduleTree(): Placed[] {
       rect: outer,
       color: "#f1f3f5",
       valueText: "",
-      panel: `@wazoo/sparql-engine (full) — ${fmtBytes(full.bytes)}`,
+      panel: `@wazootech/sparql-engine (full) — ${fmtBytes(full.bytes)}`,
       children,
     },
   ];
@@ -439,11 +439,11 @@ function closuresChart(): boolean {
     entries: { name: string; bytes: number; files: string[] }[];
   };
   const SUBPATH_LABEL: Record<string, string> = {
-    ".": "@wazoo/sparql-engine (full)",
-    "./term": "@wazoo/sparql-engine/term",
-    "./store": "@wazoo/sparql-engine/store",
-    "./parser": "@wazoo/sparql-engine/parser",
-    "./serialize": "@wazoo/sparql-engine/serialize",
+    ".": "@wazootech/sparql-engine (full)",
+    "./term": "@wazootech/sparql-engine/term",
+    "./store": "@wazootech/sparql-engine/store",
+    "./parser": "@wazootech/sparql-engine/parser",
+    "./serialize": "@wazootech/sparql-engine/serialize",
   };
   const entries = [...data.entries]
     .map((e) => ({ ...e, label: SUBPATH_LABEL[e.name] ?? e.name }))

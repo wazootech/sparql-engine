@@ -5,7 +5,7 @@ all AI Agents writing code in this repository.
 
 ## Workspace boundary
 
-This repository is the `@wazoo/sparql-engine` package, an independent child
+This repository is the `@wazootech/sparql-engine` package, an independent child
 repository in the Wazoo multi-repo workspace.
 
 ## Declarative clarity and naming conventions
@@ -20,7 +20,7 @@ repository in the Wazoo multi-repo workspace.
 ## Import path conventions
 
 - **In-repo imports:** Use `@/` mapped to `./src/`.
-- **Public exports:** Use `@wazoo/sparql-engine` in consumer packages, never
+- **Public exports:** Use `@wazootech/sparql-engine` in consumer packages, never
   `@/`.
 
 ## Docs maintenance (wiki sync)
@@ -58,24 +58,29 @@ stays Node-compatible:
   `await runBenches()`.
 - Spawn the running Bun with `test/run-process.ts` (`scriptCommand`,
   `testCommand`, `compileCommand`), not a hard-coded binary name.
-- `jsr.json` is the published package's manifest (name, version, exports,
-  imports, `publish` rules); `package.json` and `bun.lock` are what Bun
-  installs. `bun run check:manifests` (`scripts/check-manifests.ts`) fails when
-  their export maps or dependency ranges drift, so change both together. A
-  `jsr:` dependency is an `npm:@jsr/<scope>__<name>` alias in `package.json`,
-  resolved through the `@jsr` scope in `bunfig.toml`.
+- `package.json` is the published manifest. `exports` points at `dist/`, which
+  `bun run build` makes with tsdown (`tsdown.config.ts`; it needs Node.js 22.18 or
+  24.11 and newer). To add an export, add its entry there too, and give two
+  exports of one source file one shared output file.
+- Keep `dependencies` to what the built files import, which is only
+  `@rdfjs/types`, for types. Everything else is a `devDependency`.
+- `bun run check:package` packs `dist/`, installs the file in an empty project and
+  uses it on Node.js, Bun and Deno, which must all be on your PATH. Run
+  `bun run build` first. It is not part of `bun run ci`; CI runs it on Linux and
+  Windows.
 - `bun run ci` is the whole local gate: `bun fmt --check`, Oxlint, `bun check`,
-  the manifest check, `parser:check`, `bun test --timeout 120000` (cold comunica
+  `parser:check`, `bun test --timeout 120000` (cold comunica
   parity suites need it), the publish-graph check, the bench budget and the
   W3C/RDF/EXISTS gates. Regenerate parsers with `bun run parser:generate`.
 - Comunica is the parity reference and is resolved from `bun.lock`. Do not bump
   it without a separate parity review: SELECT parity and the benchmarks compare
   computed numerics by value (`normalizeNumericTerm`), CONSTRUCT and update
   results compare them by spelling.
-- Publishing goes through the `jsr` CLI (`bun run publish:dry`, `bunx jsr publish`),
-  which bundles its own Deno-based publisher: no Deno install is needed. Its
-  slow-type check is stricter than Deno 2.9's, so exported constants need
-  explicit types.
+- Merging a new `version` to `main` publishes it to npm (`publish.yml`); see
+  [Releases](README.md#releases). Never run `npm publish` by hand.
+- The playground still bundles engine 0.4.1 from JSR
+  (`@wazoo/sparql-engine-published`), which is the only reason for the `@jsr`
+  scope in `bunfig.toml`.
 
 ## Code health
 
@@ -89,8 +94,8 @@ this repo's specifics:
   `@ts-ignore`), and `tsconfig.json` sets `strict: true`.
 - Exempt: the generated `src/parser/parser.ts` and
   `src/parser/turtle-generated.ts`; regenerate them, never hand-edit. The
-  generator tools (`jison`, `ebnf-parser`, `n3`, `n3-rdfstar`) are entries in
-  the `jsr.json` import map.
+  generator tools (`jison`, `ebnf-parser`, `n3`, `n3-rdfstar`) are
+  `devDependencies`.
 - `secret-scan.yml` runs gitleaks on every pull request and push to `main`;
   never commit credentials.
 - Bun runs on `1.x` in every workflow and CI installs with

@@ -19,12 +19,14 @@ Typecheck + lint + fmt + parser     bun run check / lint; bun run fmt:check / li
 ```
 
 Every layer runs in CI (`.github/workflows/ci.yml`): the `ci` job runs
-`bun run ci` (plus `publish:dry` and a compiled-binary smoke step),
+`bun run ci` (plus a compiled-binary smoke step), `package` installs the packed npm
+package and uses it on Node.js, Bun and Deno, on Linux and Windows,
 `w3c-parity` runs `bun run test:w3c` + `bun run test:exists-ref`,
 `heldout-fuzz` runs the seeded differential fuzz with a fresh seed per run,
 `latency-snapshot` re-checks the committed bench inventory, `docs-drift`
 enforces the wiki's `detail_level` guardrail (`L<line>` citations fail),
-`docs-links` fails on wiki link rot, and `publish.yml` gates `bunx jsr publish`.
+`docs-links` fails on wiki link rot, and `publish.yml` runs `bun run ci`
+and the package check before `npm publish`.
 
 ## Task reference
 
@@ -45,14 +47,13 @@ enforces the wiki's `detail_level` guardrail (`L<line>` citations fail),
 | `bun run ci`                  | —                              | All of the above in dependency order                                                                                  | ci job                     |
 | `bun run test:w3c`            | `test/w3c/w3c-main.ts`         | [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) evaluation-core differential vs [Comunica](https://comunica.dev/) | w3c-parity job             |
 | `bun run test:heldout-fuzz`   | `bench/heldout-fuzz.ts`        | Seeded differential fuzz vs Comunica + Oxigraph on generated data and queries                                         | heldout-fuzz job           |
-| `bun run docs:link-check`     | `docs/link-check.ts`           | Wiki link rot: every external markdown link (JSR/GitHub/W3C/…) must resolve (404/410 fails)                           | docs-links job             |
+| `bun run docs:link-check`     | `docs/link-check.ts`           | Wiki link rot: every external markdown link (npm/GitHub/W3C/…) must resolve (404/410 fails)                           | docs-links job             |
 | `bun run bench:latency:check` | `bench/latency-check.ts`       | Committed `bench/latency-data.json` bench inventory matches a fresh run                                               | latency-snapshot job       |
 | `bun run test:ref`            | `test/w3c/ref-crosscheck.ts`   | Allowlisted divergence audit vs Oxigraph + N3.js                                                                      | manual (on grammar change) |
 | `bun run bench`               | `bench/*_bench.ts` files       | Three-engine benchmarks                                                                                               | manual                     |
 
 | `bun run bench:latency` | `bench/latency-chart.ts` | Render `bench/latency-data.json` → `docs/assets/chart-latency.svg` | manual |
-| `bun run publish:dry` | `jsr publish --dry-run` | JSR publish validation | ci job + publish job |
-| `bun run check:manifests` | `scripts/check-manifests.ts` | `jsr.json` and `package.json` agree on exports and dependency ranges | ci |
+| `bun run check:package` | `scripts/check-package.ts` | Installs the packed `dist/` in an empty project: every export loads, the types compile, and Node.js, Bun and Deno give the same result | package job + publish job |
 
 ## Unit & integration tests
 
@@ -270,11 +271,10 @@ Latency is only half the story: the engine is also benchmarked on what it costs
 to ship and run (root `README.md` → _Size & memory footprint_):
 
 - `bench:size` — `bench/measure-libs.ts` measures the on-disk footprint a
-  consumer must install: the wazoo JSR artifact (zero runtime deps) vs the
+  consumer must install: the wazoo npm package (zero runtime deps) vs the
   Oxigraph npm package vs Comunica's full transitive closure →
-  `bench/size-data.json`. The JSR `publish.exclude` set (grammar sources,
-  `generate-parser.ts`) is applied before measuring, so the number is what
-  consumers actually install.
+  `bench/size-data.json`. The wazoo file list comes from `npm pack`, so the number
+  is what consumers actually install.
 - `bench:size:closures` — `bench/measure-closures.ts` walks the value-import
   graph of each package entrypoint (`.`, `./term`, `./store`, `./parser`,
   `./serialize`), skipping type-only imports, and reports the total local bytes
@@ -354,7 +354,7 @@ scoping, check which graph term the store view carries.
 - **Join ordering**: `BgpEvaluator.evaluateWithReordering()`
   (`src/evaluator/bgp-evaluator.ts`) and `estimateJoinCost()` print the
   estimated cost per remaining pattern; toggle `reorderPatterns: false` in
-  [`WazooSparqlEngineOptions`](https://jsr.io/@wazoo/sparql-engine/doc/~/WazooSparqlEngineOptions)
+  [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
   to compare written order vs planned order.
 - **Hash join**:
   [`joinTriplePattern()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
@@ -385,5 +385,4 @@ defects.
 - The durable
   [`SqliteStore`](https://github.com/wazootech/worlds-sqlite/blob/main/src/sqlite/rdfjs-store/sqlite-store.ts)
   moved to `@worlds/sqlite` (2026-08-17); the engine's export graph has no
-  `node:` imports, and `bun run publish:check`/`publish:dry` fail if that
-  changes.
+  `node:` imports, and `bun run publish:check` fails if that changes.

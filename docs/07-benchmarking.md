@@ -149,10 +149,10 @@ in `src/wazoo-sparql-engine.test.ts`.
 ### Methodology
 
 - `bench:size` — `bench/measure-libs.ts` measures the on-disk footprint a
-  consumer must install: the wazoo JSR publish artifact (`src/` + `README.md`
-  - `LICENSE`, broken down by top-level module), the installed Oxigraph npm
-    package (WASM binary vs JS glue), and `@comunica/query-sparql-rdfjs-lite`
-    plus its full transitive dependency closure → `bench/size-data.json`.
+  consumer must install: the wazoo npm package (built JavaScript and
+  types, `README.md` and the licenses, broken down by file), the installed Oxigraph npm
+  package (WASM binary vs JS glue), and `@comunica/query-sparql-rdfjs-lite`
+  plus its full transitive dependency closure → `bench/size-data.json`.
 - `bench:memory` — `bench/collect-memory.ts` spawns `bench/memory-probe.ts` per
   engine × workload in an **isolated Bun subprocess** (so only the target
   engine is loaded), executing each workload 5× and reporting peak
@@ -178,7 +178,7 @@ The committed charts:
 <figure>
   <img src="assets/chart-closures.svg" alt="Bar chart of per-entrypoint import closures">
   <figcaption><b>Fig — Per-entrypoint consumer closure.</b> Bar length is the
-  total size of the local files each `@wazoo/sparql-engine` entrypoint actually
+  total size of the local files each `@wazootech/sparql-engine` entrypoint actually
   loads (file count per bar). The full engine pulls in the whole graph; a
   store-only consumer pays a fraction and the serializers are the cheapest
   leaf.</figcaption>
@@ -187,7 +187,7 @@ The committed charts:
 <figure>
   <img src="assets/treemap-submodules.svg" alt="Treemap of the full engine closure broken down by top-level module">
   <figcaption><b>Fig — Inside the full engine: the tree-shaken submodules.</b>
-  Tile area is the share of the full `@wazoo/sparql-engine` import closure that
+  Tile area is the share of the full `@wazootech/sparql-engine` import closure that
   each top-level module accounts for — the parser and evaluator dominate, so a
   consumer that imports only a leaf subpath (serializers, term) avoids most of
   the engine. Each subpath closure above is a cut of this graph.</figcaption>

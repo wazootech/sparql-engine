@@ -1,8 +1,8 @@
 // Library-size measurement for the README's size comparison. Measures what a
 // consumer must have on disk for each engine:
 //
-//   - wazoo:  the JSR publish artifact (src/ + README.md + LICENSE), broken
-//              down by top-level module.
+//   - wazoo:  the npm package (built JavaScript and types, README.md and the
+//              licenses), broken down by file.
 //   - oxigraph: the installed npm package, broken down into the WASM binary
 //              vs the JS glue.
 //   - comunica: @comunica/query-sparql-rdfjs-lite plus its full transitive
@@ -11,12 +11,13 @@
 //
 // Prints one JSON document to stdout; bench/treemap.ts consumes it.
 //
-// Run: bun bench/measure-libs.ts > bench/size-data.json
+// Run: bun run bench:size (it needs a fresh dist/, so it builds first)
 
 import process from "node:process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { measureWazooPackage } from "./wazoo-artifact.ts";
+
 interface Sized {
   name: string;
   bytes: number;
@@ -163,85 +164,8 @@ function comunicaArtifact(): Sized {
 }
 
 /* ------------------------------------------------------------------ */
-/* wazoo + oxigraph                                                  */
+/* oxigraph                                                           */
 /* ------------------------------------------------------------------ */
-
-/** Files excluded from the JSR artifact via publish.exclude (mirrors
- * jsr.json) — build-time grammar sources and unreachable Node-only code.
- * Paths are relative to src/ (the walk below starts at src/). */
-const ARTIFACT_EXCLUDED_SUFFIXES = [".test.ts", ".jison"];
-const ARTIFACT_EXCLUDED_FILES = ["parser/generate-parser.ts"];
-
-function isExcluded(relPath: string): boolean {
-  if (ARTIFACT_EXCLUDED_FILES.includes(relPath)) {
-    return true;
-  }
-  return ARTIFACT_EXCLUDED_SUFFIXES.some((suffix) => relPath.endsWith(suffix));
-}
-
-/** artifactFiles lists every file the JSR artifact ships: src/ + README.md +
- * LICENSE, minus the publish.exclude set. */
-function artifactFiles(): string[] {
-  const files: string[] = [];
-  const walk = (dir: string, rel: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      const relPath = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isDirectory()) {
-        walk(path, relPath);
-      } else if (!isExcluded(relPath)) {
-        files.push(path);
-      }
-    }
-  };
-  walk(join(process.cwd(), "src"), "");
-  files.push(join(process.cwd(), "README.md"));
-  files.push(join(process.cwd(), "LICENSE"));
-  return files;
-}
-
-/** gzipBytesOf compresses the given files and returns the total gzipped size
- * (the "at the wire" transfer figure for the artifact). */
-async function gzipBytesOf(files: string[]): Promise<number> {
-  const stream = new CompressionStream("gzip");
-  const writer = stream.writable.getWriter();
-  let total = 0;
-  const reader = stream.readable.getReader();
-  const drain: Promise<void> = (async () => {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        return;
-      }
-      total += value.byteLength;
-    }
-  })();
-  for (const file of files) {
-    await writer.write(await readFile(file));
-  }
-  await writer.close();
-  await drain;
-  return total;
-}
-
-function wazooArtifact(): Sized {
-  const root = join(process.cwd());
-  const files = artifactFiles();
-  // Per-file children with POSIX-style names, so the treemap breaks the
-  // artifact into its largest files identically on every platform (the
-  // layout caps the labeled tiles at 8 + an "other deps" aggregate).
-  const children = files
-    .map((file) => ({
-      name: file.slice(root.length + 1).replaceAll("\\", "/"),
-      bytes: statSync(file).size,
-    }))
-    .sort((a, b) => b.bytes - a.bytes);
-  return {
-    name: "wazoo",
-    bytes: children.reduce((sum, c) => sum + c.bytes, 0),
-    children,
-  };
-}
 
 function oxigraphArtifact(): Sized {
   const dir = installed.get("oxigraph");
@@ -277,15 +201,14 @@ function oxigraphArtifact(): Sized {
 }
 
 scanHoisted();
-const wazoo = wazooArtifact();
-const artifact = artifactFiles();
+const wazoo = measureWazooPackage();
 const result = {
   generatedAt: new Date().toISOString(),
-  engines: [wazoo, oxigraphArtifact(), comunicaArtifact()],
+  engines: [wazoo.artifact, oxigraphArtifact(), comunicaArtifact()],
   wazoo: {
-    artifactBytes: wazoo.bytes,
-    gzipBytes: await gzipBytesOf(artifact),
-    files: artifact.length,
+    artifactBytes: wazoo.artifact.bytes,
+    gzipBytes: wazoo.gzipBytes,
+    files: wazoo.files,
   },
 };
 console.log(JSON.stringify(result, null, 2));

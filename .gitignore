@@ -11,8 +11,8 @@ dist/
 coverage/
 native-diagnostics.json
 scriptc-build.log
-# jsr publish regenerates a Deno lockfile on every run; it is never committed.
-deno.lock
+# npm pack output.
+*.tgz
 .scriptc/
 # StrykerJS sandboxes and reports.
 .stryker-tmp/

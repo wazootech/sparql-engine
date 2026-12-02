@@ -2,7 +2,7 @@
 
 ## Topology
 
-`@wazoo/sparql-engine` is a standalone, lightweight SPARQL 1.1 & 1.2 query and
+`@wazootech/sparql-engine` is a standalone, lightweight SPARQL 1.1 & 1.2 query and
 update engine for RDF/JS Quad Stores (`rdfjs.Store`).
 
 ```text
@@ -51,7 +51,7 @@ only shipped engine. `WazooSparqlTransaction` mirrors the structural shape of
 `@worlds/sdk`'s `Transaction`, so durable backends can pass their existing
 transaction objects.
 
-`@worlds/sdk` re-exports these types from `@wazoo/sparql-engine` (no
+`@worlds/sdk` re-exports these types from `@wazootech/sparql-engine` (no
 duplication). Behavioral deltas vs the retired adapter: `ComunicaSparqlEngine`
 enforced `timeoutMs` and accepted a request-level `baseIri`; the wazoo engine
 honors request `baseIri` (the query's `BASE` directive wins when both are

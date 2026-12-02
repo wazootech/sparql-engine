@@ -17,7 +17,7 @@ verified behavior, and cost story — now lives at
 What remains engine-side is the contract, unchanged:
 
 ```ts
-// @wazoo/sparql-engine — WazooSparqlEngineOptions.createTransaction
+// @wazootech/sparql-engine — WazooSparqlEngineOptions.createTransaction
 interface WazooSparqlTransaction {
   add(quad: rdfjs.Quad): unknown; // buffer an insert
   delete(quad: rdfjs.Quad): unknown; // buffer a delete

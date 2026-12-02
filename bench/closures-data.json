@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T02:35:48.682Z",
+  "generatedAt": "2026-12-02T14:27:39.824Z",
   "entries": [
     {
       "name": ".",
@@ -10,7 +10,11 @@
         "src\\evaluator\\aggregate.ts",
         "src\\evaluator\\bgp-evaluator.ts",
         "src\\evaluator\\binding-arrays.ts",
+        "src\\evaluator\\cast-boolean.ts",
+        "src\\evaluator\\cast-operand.ts",
+        "src\\evaluator\\casts.ts",
         "src\\evaluator\\encode-for-uri.ts",
+        "src\\evaluator\\exact-decimal.ts",
         "src\\evaluator\\expression-evaluator.ts",
         "src\\evaluator\\expression-utils.ts",
         "src\\evaluator\\grouping-key.ts",
@@ -26,12 +30,15 @@
         "src\\evaluator\\load-policy.ts",
         "src\\evaluator\\load-remote.ts",
         "src\\evaluator\\minus.ts",
+        "src\\evaluator\\numeric-text.ts",
+        "src\\evaluator\\path-nps-items.ts",
         "src\\evaluator\\path-scan-sync.ts",
         "src\\evaluator\\path-scan.ts",
         "src\\evaluator\\path-steps-sync.ts",
         "src\\evaluator\\path-steps.ts",
         "src\\evaluator\\path-sync.ts",
         "src\\evaluator\\path-types.ts",
+        "src\\evaluator\\query-forms.ts",
         "src\\evaluator\\reified.ts",
         "src\\evaluator\\scan-entry.ts",
         "src\\evaluator\\select-having.ts",
@@ -41,6 +48,7 @@
         "src\\evaluator\\select-resolver.ts",
         "src\\evaluator\\sparql-evaluator.ts",
         "src\\evaluator\\update-evaluator.ts",
+        "src\\evaluator\\update-template.ts",
         "src\\graph-scoped-store.ts",
         "src\\mod.ts",
         "src\\parser\\lexer-dispatch.ts",
@@ -51,6 +59,10 @@
         "src\\parser\\quad-terms.ts",
         "src\\parser\\sparql-context.ts",
         "src\\parser\\sparql-parser.ts",
+        "src\\parser\\sparql-scope.ts",
+        "src\\parser\\sparql-validate-projection.ts",
+        "src\\parser\\sparql-validate-terms.ts",
+        "src\\parser\\sparql-validate.ts",
         "src\\parser\\syntax-error.ts",
         "src\\parser\\term-values.ts",
         "src\\parser\\turtle-context.ts",
@@ -80,11 +92,14 @@
         "src\\term\\convert.ts",
         "src\\term\\data-factory.ts",
         "src\\term\\datetime.ts",
+        "src\\term\\duration.ts",
+        "src\\term\\fresh-blank-node.ts",
         "src\\term\\hash.ts",
         "src\\term\\identity.ts",
         "src\\term\\md5-constants.ts",
         "src\\term\\md5.ts",
         "src\\term\\mod.ts",
+        "src\\term\\numeric-format.ts",
         "src\\term\\numeric.ts",
         "src\\term\\ordering.ts",
         "src\\term\\public.ts",
@@ -95,9 +110,11 @@
         "src\\term\\sha256.ts",
         "src\\term\\sha512-constants.ts",
         "src\\term\\sha512.ts",
+        "src\\term\\temporal.ts",
+        "src\\term\\typed-value.ts",
         "src\\wazoo-sparql-engine.ts"
       ],
-      "bytes": 1199569
+      "bytes": 1227304
     },
     {
       "name": "./term",
@@ -109,11 +126,13 @@
         "src\\term\\convert.ts",
         "src\\term\\data-factory.ts",
         "src\\term\\datetime.ts",
+        "src\\term\\duration.ts",
         "src\\term\\hash.ts",
         "src\\term\\identity.ts",
         "src\\term\\md5-constants.ts",
         "src\\term\\md5.ts",
         "src\\term\\mod.ts",
+        "src\\term\\numeric-format.ts",
         "src\\term\\numeric.ts",
         "src\\term\\ordering.ts",
         "src\\term\\public.ts",
@@ -123,9 +142,11 @@
         "src\\term\\sha256-constants.ts",
         "src\\term\\sha256.ts",
         "src\\term\\sha512-constants.ts",
-        "src\\term\\sha512.ts"
+        "src\\term\\sha512.ts",
+        "src\\term\\temporal.ts",
+        "src\\term\\typed-value.ts"
       ],
-      "bytes": 54605
+      "bytes": 68664
     },
     {
       "name": "./data-model",
@@ -137,11 +158,13 @@
         "src\\term\\convert.ts",
         "src\\term\\data-factory.ts",
         "src\\term\\datetime.ts",
+        "src\\term\\duration.ts",
         "src\\term\\hash.ts",
         "src\\term\\identity.ts",
         "src\\term\\md5-constants.ts",
         "src\\term\\md5.ts",
         "src\\term\\mod.ts",
+        "src\\term\\numeric-format.ts",
         "src\\term\\numeric.ts",
         "src\\term\\ordering.ts",
         "src\\term\\public.ts",
@@ -151,9 +174,11 @@
         "src\\term\\sha256-constants.ts",
         "src\\term\\sha256.ts",
         "src\\term\\sha512-constants.ts",
-        "src\\term\\sha512.ts"
+        "src\\term\\sha512.ts",
+        "src\\term\\temporal.ts",
+        "src\\term\\typed-value.ts"
       ],
-      "bytes": 54605
+      "bytes": 68664
     },
     {
       "name": "./store",
@@ -168,11 +193,13 @@
         "src\\term\\convert.ts",
         "src\\term\\data-factory.ts",
         "src\\term\\datetime.ts",
+        "src\\term\\duration.ts",
         "src\\term\\hash.ts",
         "src\\term\\identity.ts",
         "src\\term\\md5-constants.ts",
         "src\\term\\md5.ts",
         "src\\term\\mod.ts",
+        "src\\term\\numeric-format.ts",
         "src\\term\\numeric.ts",
         "src\\term\\ordering.ts",
         "src\\term\\quad-narrow.ts",
@@ -180,9 +207,11 @@
         "src\\term\\sha256-constants.ts",
         "src\\term\\sha256.ts",
         "src\\term\\sha512-constants.ts",
-        "src\\term\\sha512.ts"
+        "src\\term\\sha512.ts",
+        "src\\term\\temporal.ts",
+        "src\\term\\typed-value.ts"
       ],
-      "bytes": 69387
+      "bytes": 83360
     },
     {
       "name": "./parser",
@@ -194,6 +223,10 @@
         "src\\parser\\parser.ts",
         "src\\parser\\quad-terms.ts",
         "src\\parser\\sparql-context.ts",
+        "src\\parser\\sparql-scope.ts",
+        "src\\parser\\sparql-validate-projection.ts",
+        "src\\parser\\sparql-validate-terms.ts",
+        "src\\parser\\sparql-validate.ts",
         "src\\parser\\syntax-error.ts",
         "src\\parser\\term-values.ts",
         "src\\parser\\turtle-context.ts",
@@ -203,7 +236,7 @@
         "src\\term\\identity.ts",
         "src\\term\\quad-narrow.ts"
       ],
-      "bytes": 775134
+      "bytes": 780883
     },
     {
       "name": "./serialize",
@@ -215,7 +248,7 @@
         "src\\serialize\\turtle-writer.ts",
         "src\\serialize\\xml-results.ts"
       ],
-      "bytes": 17158
+      "bytes": 18965
     }
   ]
 }

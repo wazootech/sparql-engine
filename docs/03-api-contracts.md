@@ -65,7 +65,7 @@ interface SparqlConstructResults {
 }
 ```
 
-[`SparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlValue) is the
+[`SparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts) is the
 wire value format ([SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) results
 JSON shape, plus RDF 1.2 extensions):
 
@@ -90,9 +90,9 @@ type SparqlValue =
     };
 ```
 
-[`rdfTermToSparqlValue()`](https://jsr.io/@wazoo/sparql-engine/doc/~/rdfTermToSparqlValue)
+[`rdfTermToSparqlValue()`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts)
 (`src/term/convert.ts`) is the only place RDF/JS terms become
-[`SparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlValue)s. Plain
+[`SparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts)s. Plain
 string literals carry no datatype (xsd:string is implicit); lang-tagged literals
 carry `xml:lang` (+ `its:dir` for RDF 1.2 directional literals); RDF 1.2 triple
 terms serialize as `type: "triple"`.
@@ -200,7 +200,7 @@ export type QuadWriteStore = rdfjs.Store & {
 };
 ```
 
-[`MemoryStore`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStore),
+[`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts),
 [`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite)'s `SqliteStore`,
 and `@worlds/libsql`'s `LibsqlRdfjsStore` all satisfy it. If neither
 `createTransaction` nor `addQuad`/`removeQuad` is available, updates throw a
@@ -377,68 +377,70 @@ providing `estimateStats` (or not) is fully transparent to query output.
 The engine also exports its term algebra for consumers that need RDF/JS term
 handling or differential testing:
 
-| Export                                                                                                                                                                                                                                                                                                                                   | File                       | Purpose                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [`DataFactory`](https://jsr.io/@wazoo/sparql-engine/doc/~/DataFactory), [`dataFactory`](https://jsr.io/@wazoo/sparql-engine/doc/~/dataFactory)                                                                                                                                                                                           | `src/term/data-factory.ts` | zero-dependency RDF/JS factory (namedNode, blankNode, literal, variable, defaultGraph, quad, fromTerm, fromQuad) |
-| [`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey)                                                                                                                                                                                                                                                                           | `src/term/identity.ts`     | sound RDF-term hash key                                                                                          |
-| [`sameRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sameRdfTerm)                                                                                                                                                                                                                                                                   | `src/term/identity.ts`     | structural term equality (incl. triple terms)                                                                    |
-| [`sparqlTermToRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sparqlTermToRdfTerm) / [`rdfTermToSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/rdfTermToSparqlValue)                                                                                                                                                        | `src/term/convert.ts`      | AST ⇄ RDF/JS ⇄ wire conversion                                                                                   |
-| [`canonicalizeRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/canonicalizeRdfTerm) / [`canonicalizeSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/canonicalizeSparqlValue) / [`CanonicalTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/CanonicalTerm)                                                                     | `src/term/canonical.ts`    | serialization-stable projection for cross-engine parity                                                          |
-| [`numericValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/numericValue), [`compareNumericValues`](https://jsr.io/@wazoo/sparql-engine/doc/~/compareNumericValues), [`formatNumber`](https://jsr.io/@wazoo/sparql-engine/doc/~/formatNumber), [`NUMERIC_DATATYPES`](https://jsr.io/@wazoo/sparql-engine/doc/~/NUMERIC_DATATYPES), `XSD*` | `src/term/numeric.ts`      | numeric value semantics                                                                                          |
-| [`compareRdfTerms`](https://jsr.io/@wazoo/sparql-engine/doc/~/compareRdfTerms)                                                                                                                                                                                                                                                           | `src/term/ordering.ts`     | SPARQL §12.4 term ordering (ORDER BY, MIN/MAX)                                                                   |
+| Export                                                                                                                                                                                                                                                                                                                                                                                                     | File                       | Purpose                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [`DataFactory`](https://github.com/wazootech/sparql-engine/blob/main/src/term/rdfjs-data-factory.ts), [`dataFactory`](https://github.com/wazootech/sparql-engine/blob/main/src/term/rdfjs-data-factory.ts)                                                                                                                                                                                                 | `src/term/data-factory.ts` | zero-dependency RDF/JS factory (namedNode, blankNode, literal, variable, defaultGraph, quad, fromTerm, fromQuad) |
+| [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)                                                                                                                                                                                                                                                                                                                     | `src/term/identity.ts`     | sound RDF-term hash key                                                                                          |
+| [`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)                                                                                                                                                                                                                                                                                                                 | `src/term/identity.ts`     | structural term equality (incl. triple terms)                                                                    |
+| [`sparqlTermToRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts) / [`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts)                                                                                                                                                                                                     | `src/term/convert.ts`      | AST ⇄ RDF/JS ⇄ wire conversion                                                                                   |
+| [`canonicalizeRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts) / [`canonicalizeSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts) / [`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts)                                                                                              | `src/term/canonical.ts`    | serialization-stable projection for cross-engine parity                                                          |
+| [`numericValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts), [`compareNumericValues`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts), [`formatNumber`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric-format.ts), [`NUMERIC_DATATYPES`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts), `XSD*` | `src/term/numeric.ts`      | numeric value semantics                                                                                          |
+| [`compareRdfTerms`](https://github.com/wazootech/sparql-engine/blob/main/src/term/ordering.ts)                                                                                                                                                                                                                                                                                                             | `src/term/ordering.ts`     | SPARQL §12.4 term ordering (ORDER BY, MIN/MAX)                                                                   |
 
 ## Public export inventory (from the exports of `src/mod.ts`)
 
 Types:
-[`SparqlEngineInterface`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlEngineInterface),
-[`SparqlRequest`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlRequest),
-[`SparqlResponse`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlResponse),
-[`SparqlSelectResults`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlSelectResults),
-[`SparqlAskResults`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlAskResults),
-[`SparqlConstructResults`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlConstructResults),
-[`SparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlValue),
-[`SparqlBinding`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlBinding),
-[`WazooSparqlEngineOptions`](https://jsr.io/@wazoo/sparql-engine/doc/~/WazooSparqlEngineOptions),
-[`WazooSparqlTransaction`](https://jsr.io/@wazoo/sparql-engine/doc/~/WazooSparqlTransaction),
-`IriFunction`, `IriFunctionMap` (link on JSR once published),`JoinCostEstimator`
-(link on JSR once published), `PatternStats`, `StoreStatisticsHook` (link on JSR
-once published), `EstimatedJoinState` (link on JSR once published),
-[`CanonicalTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/CanonicalTerm),
+[`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlRequest`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlSelectResults`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlAskResults`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlConstructResults`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`SparqlBinding`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
+[`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts),
+[`WazooSparqlTransaction`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts),
+[`IriFunction`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
+[`IriFunctionMap`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
+[`JoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts),
+[`PatternStats`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts),
+[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
 [`TurtleFormat`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts),
 [`TurtleWriterOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts).
 
 Values/classes:
-[`WazooSparqlEngine`](https://jsr.io/@wazoo/sparql-engine/doc/~/WazooSparqlEngine),
-[`SparqlSyntaxError`](https://jsr.io/@wazoo/sparql-engine/doc/~/SparqlSyntaxError),
-`BaselineJoinCostEstimator` (link on JSR once published), `PatternStatistics`,
-`DISTINCT_SAMPLE_CAP` (link on JSR once published), `searchBestJoinOrder`,
-`DP_MAX_PATTERNS` (link on JSR once published),
-[`MemoryStore`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStore),
-[`MemoryStream`](https://jsr.io/@wazoo/sparql-engine/doc/~/MemoryStream),
-[`DataFactory`](https://jsr.io/@wazoo/sparql-engine/doc/~/DataFactory),
-[`dataFactory`](https://jsr.io/@wazoo/sparql-engine/doc/~/dataFactory),
-[`canonicalizeRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/canonicalizeRdfTerm),
-[`canonicalizeSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/canonicalizeSparqlValue),
-[`compareNumericValues`](https://jsr.io/@wazoo/sparql-engine/doc/~/compareNumericValues),
-[`compareRdfTerms`](https://jsr.io/@wazoo/sparql-engine/doc/~/compareRdfTerms),
-[`formatNumber`](https://jsr.io/@wazoo/sparql-engine/doc/~/formatNumber),
-[`NUMERIC_DATATYPES`](https://jsr.io/@wazoo/sparql-engine/doc/~/NUMERIC_DATATYPES),
-[`numericValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/numericValue),
-[`rdfTermToSparqlValue`](https://jsr.io/@wazoo/sparql-engine/doc/~/rdfTermToSparqlValue),
-[`sameRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sameRdfTerm),
-[`sparqlTermToRdfTerm`](https://jsr.io/@wazoo/sparql-engine/doc/~/sparqlTermToRdfTerm),
+[`WazooSparqlEngine`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts),
+[`SparqlSyntaxError`](https://github.com/wazootech/sparql-engine/blob/main/src/parser/syntax-error.ts),
+[`BaselineJoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts), `PatternStatistics`,
+[`DISTINCT_SAMPLE_CAP`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `searchBestJoinOrder`,
+[`DP_MAX_PATTERNS`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts),
+[`MemoryStream`](https://github.com/wazootech/sparql-engine/blob/main/src/store/quad-stream.ts),
+[`DataFactory`](https://github.com/wazootech/sparql-engine/blob/main/src/term/rdfjs-data-factory.ts),
+[`dataFactory`](https://github.com/wazootech/sparql-engine/blob/main/src/term/rdfjs-data-factory.ts),
+[`canonicalizeRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
+[`canonicalizeSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
+[`compareNumericValues`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`compareRdfTerms`](https://github.com/wazootech/sparql-engine/blob/main/src/term/ordering.ts),
+[`formatNumber`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric-format.ts),
+[`NUMERIC_DATATYPES`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`numericValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts),
+[`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts),
+[`sparqlTermToRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts),
 [`serializeJsonResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/json-results.ts),
 [`serializeXmlResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/xml-results.ts),
 [`serializeTurtle`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts)
 (the writers are also re-exported from the `./serialize` subpath entrypoint),
-[`termKey`](https://jsr.io/@wazoo/sparql-engine/doc/~/termKey),
-[`XSD`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD),
-[`XSD_BOOLEAN`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_BOOLEAN),
-[`XSD_DECIMAL`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_DECIMAL),
-[`XSD_DOUBLE`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_DOUBLE),
-[`XSD_FLOAT`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_FLOAT),
-[`XSD_INTEGER`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_INTEGER),
-[`XSD_STRING`](https://jsr.io/@wazoo/sparql-engine/doc/~/XSD_STRING).
+[`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts),
+[`XSD`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_BOOLEAN`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_DECIMAL`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_DOUBLE`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_FLOAT`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_INTEGER`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
+[`XSD_STRING`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts).
 
 Not exported from the root entrypoint (deep-import or subpath only):
 [`SparqlParser`](https://github.com/wazootech/sparql-engine/blob/main/src/parser/sparql-parser.ts),
