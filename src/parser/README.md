@@ -190,7 +190,8 @@ The grammar is the source of truth, and `parser.ts` is generated from it:
    names; verify the grammar's `FUNC_ARITY*` lines and triple-term productions
    if upstream changed).
 3. Run `bun run parser:generate` to regenerate `parser.ts`.
-4. Update this README's version table and `LICENSE` if upstream changed.
+4. Update this README's version table, `LICENSE` and `THIRD_PARTY_NOTICES.md`
+   (which ships in the package) if upstream changed.
 
 `bun run parser:check` (part of `bun run ci`) fails when `parser.ts` drifts
 from `sparql.jison`, so a grammar edit without a regeneration cannot be

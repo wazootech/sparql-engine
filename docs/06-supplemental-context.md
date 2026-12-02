@@ -15,7 +15,7 @@ architecture, parsing, and execution live in
 | Field                 | Value                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Package               | `@wazootech/sparql-engine` (npm), MIT                                                                                          |
-| Runtime               | Node.js 20+, Bun, Deno and the browser (durable `node:sqlite` store lives in `@worlds/sqlite`, server-only)                    |
+| Runtime               | Node.js 22+, Bun, Deno and the browser (durable `node:sqlite` store lives in `@worlds/sqlite`, server-only)                    |
 | Runtime dependencies  | **zero** — only type-only `@rdfjs/types`                                                                                       |
 | Dev/test dependencies | `@comunica/query-sparql-rdfjs-lite`, `oxigraph` (WASM), `n3`, `mitata`, `@types/node`                                          |
 | Manifest              | `package.json` (`exports["."]` → `./dist/index.js`, built from `src/mod.ts`)                                                   |

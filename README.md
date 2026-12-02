@@ -72,7 +72,7 @@ for the W3C suite notes.
 ## Install
 
 ```sh
-npm install @wazootech/sparql-engine     # Node.js 20 or newer
+npm install @wazootech/sparql-engine     # Node.js 22 or newer
 bun add @wazootech/sparql-engine         # Bun
 deno add npm:@wazootech/sparql-engine    # Deno
 ```

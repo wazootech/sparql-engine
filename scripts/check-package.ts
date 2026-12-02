@@ -11,6 +11,7 @@
  */
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -59,6 +60,13 @@ function assertImportable(installed: string): void {
   }
 }
 
+/** assertNotices requires the licenses of the third-party code in `dist/`. */
+function assertNotices(installed: string): void {
+  // The build drops license comments, so this file is the only copy that ships.
+  if (existsSync(join(installed, "THIRD_PARTY_NOTICES.md"))) return;
+  throw new Error("THIRD_PARTY_NOTICES.md is missing from the package");
+}
+
 /** assertTypes compiles an import of every export with strict settings. */
 function assertTypes(subpaths: string[]): void {
   const lines = subpaths.map(
@@ -88,6 +96,7 @@ function check(argument: string | undefined): void {
   installTarget(argument);
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
+  assertNotices(installed);
   const manifest = JSON.parse(
     readFileSync(join(installed, "package.json"), "utf8"),
   ) as { version: string; exports: Record<string, unknown> };

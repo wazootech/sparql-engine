@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T14:31:42.035Z",
+  "generatedAt": "2026-12-02T14:33:28.878Z",
   "engines": [
     {
       "name": "wazoo",
-      "bytes": 1204131,
+      "bytes": 1204463,
       "children": [
         {
           "name": "dist/parser.js",
@@ -59,7 +59,7 @@
         },
         {
           "name": "package.json",
-          "bytes": 4393
+          "bytes": 4397
         },
         {
           "name": "dist/mod.d.ts",
@@ -78,16 +78,16 @@
           "bytes": 2812
         },
         {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "bytes": 1416
+        },
+        {
           "name": "dist/term.d.ts",
           "bytes": 1387
         },
         {
           "name": "dist/term.js",
           "bytes": 1338
-        },
-        {
-          "name": "src/parser/LICENSE",
-          "bytes": 1088
         },
         {
           "name": "LICENSE",
@@ -865,8 +865,8 @@
     }
   ],
   "wazoo": {
-    "artifactBytes": 1204131,
-    "gzipBytes": 200772,
+    "artifactBytes": 1204463,
+    "gzipBytes": 200806,
     "files": 27
   }
 }

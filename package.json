@@ -21,12 +21,12 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "files": [
     "dist/*.js",
     "dist/*.d.ts",
-    "src/parser/LICENSE"
+    "THIRD_PARTY_NOTICES.md"
   ],
   "publishConfig": {
     "access": "public"
