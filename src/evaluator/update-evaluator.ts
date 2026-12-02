@@ -194,14 +194,6 @@ type ResolvedTemplateTerm =
  * parse time, so that last behavior is spec-driven rather than parity-tested.)
  */
 export class UpdateEvaluator {
-  /**
-   * Monotonic counter for fresh blank nodes minted by INSERT DATA and INSERT
-   * templates. Blank nodes in INSERT templates must be fresh per execution
-   * per SPARQL semantics, so each insert gets a new label and labels are
-   * never reused.
-   */
-  private nextBnodeId = 0;
-
   private readonly bgpEvaluator: BgpEvaluator;
 
   public constructor(private readonly options: UpdateEvaluatorOptions) {
@@ -598,7 +590,7 @@ export class UpdateEvaluator {
       if (term.termType === "BlankNode") {
         const existing = bnodeMap.get(term.value);
         if (existing !== undefined) return existing;
-        const fresh = blankNode(`u${this.nextBnodeId++}`);
+        const fresh = blankNode();
         bnodeMap.set(term.value, fresh);
         return fresh;
       }
@@ -933,7 +925,7 @@ export class UpdateEvaluator {
       if (existing !== undefined) {
         return { kind: "value", term: existing };
       }
-      const fresh = blankNode(`u${this.nextBnodeId++}`);
+      const fresh = blankNode();
       bnodeMap.set(term.value, fresh);
       return { kind: "value", term: fresh };
     }
@@ -1018,7 +1010,7 @@ export class UpdateEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = blankNode(`u${this.nextBnodeId++}`);
+      const fresh = blankNode();
       bnodeMap.set(term.value, fresh);
       return fresh;
     }

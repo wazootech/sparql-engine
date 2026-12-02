@@ -246,13 +246,6 @@ export class ExpressionEvaluator {
   }
 
   /**
-   * bnodeCounter mints fresh labels for zero-argument BNODE() calls, so two
-   * calls in one query produce distinct blank nodes. Labels are opaque per
-   * SPARQL 1.1; only freshness within a query matters.
-   */
-  private bnodeCounter = 0;
-
-  /**
    * evaluate resolves an expression against a binding. Returns undefined for
    * unbound variables and runtime errors (type errors, division by zero).
    */
@@ -1813,7 +1806,7 @@ export class ExpressionEvaluator {
     context?: ExpressionEvaluationContext,
   ): RdfBlankNode | undefined {
     if (args.length === 0) {
-      return blankNode(`b${++this.bnodeCounter}`);
+      return blankNode();
     }
     const value = this.stringTerm(args[0], binding, aggregates, context);
     if (value === undefined) {
@@ -1825,7 +1818,7 @@ export class ExpressionEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = blankNode(`b${++this.bnodeCounter}`);
+      const fresh = blankNode();
       bnodeMap.set(value.value, fresh);
       return fresh;
     }

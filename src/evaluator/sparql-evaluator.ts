@@ -87,12 +87,6 @@ export class SparqlEvaluator {
   /** expressionEvaluator evaluates ORDER BY expressions against solutions. */
   private readonly expressionEvaluator: ExpressionEvaluator;
 
-  /**
-   * nextConstructBnodeId mints fresh labels for CONSTRUCT template blank
-   * nodes, which must be distinct per solution mapping (SPARQL 1.1 §16.2.1).
-   */
-  private nextConstructBnodeId = 0;
-
   private readonly store: RdfSource<RdfQuad>;
 
   public constructor(
@@ -437,7 +431,7 @@ export class SparqlEvaluator {
       if (existing !== undefined) {
         return existing;
       }
-      const fresh = DataFactory.blankNode(`c${this.nextConstructBnodeId++}`);
+      const fresh = DataFactory.blankNode();
       bnodeMap.set(term.value, fresh);
       return fresh;
     }
