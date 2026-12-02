@@ -26,10 +26,12 @@ interface WazooSparqlTransaction {
 }
 ```
 
-Wire the store through it:
+Wire the store through it. `@worlds/sqlite` is still on JSR, so until it moves to
+npm, import the engine from its JSR name as well, or the app loads two copies:
 
 ```ts
 import { SqliteStore } from "@worlds/sqlite";
+import { WazooSparqlEngine } from "@wazoo/sparql-engine";
 
 const store = new SqliteStore({ path: "data.sqlite" });
 const engine = new WazooSparqlEngine({

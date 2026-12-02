@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T14:33:28.878Z",
+  "generatedAt": "2026-12-02T14:58:32.596Z",
   "engines": [
     {
       "name": "wazoo",
-      "bytes": 1204463,
+      "bytes": 1204532,
       "children": [
         {
           "name": "dist/parser.js",
@@ -15,7 +15,7 @@
         },
         {
           "name": "README.md",
-          "bytes": 36230
+          "bytes": 36299
         },
         {
           "name": "dist/term.js",
@@ -865,8 +865,8 @@
     }
   ],
   "wazoo": {
-    "artifactBytes": 1204463,
-    "gzipBytes": 200806,
+    "artifactBytes": 1204532,
+    "gzipBytes": 200812,
     "files": 27
   }
 }

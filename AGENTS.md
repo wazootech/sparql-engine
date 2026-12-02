@@ -60,8 +60,9 @@ stays Node-compatible:
   `testCommand`, `compileCommand`), not a hard-coded binary name.
 - `package.json` is the published manifest. `exports` points at `dist/`, which
   `bun run build` makes with tsdown (`tsdown.config.ts`; it needs Node.js 22.18 or
-  24.11 and newer). To add an export, add its entry there too, and give two
-  exports of one source file one shared output file.
+  24.11 and newer). To add an export path, add its entry there too, and give two
+  exports of one source file one shared output file. `scripts/package-exports.json`
+  lists every exported name; update it when you add or remove one on purpose.
 - Keep `dependencies` to what the built files import, which is only
   `@rdfjs/types`, for types. Everything else is a `devDependency`.
 - `bun run check:package` packs `dist/`, installs the file in an empty project and

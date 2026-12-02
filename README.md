@@ -77,6 +77,9 @@ bun add @wazootech/sparql-engine         # Bun
 deno add npm:@wazootech/sparql-engine    # Deno
 ```
 
+Deno waits a day before it installs a new release. To get one sooner, add
+`--minimum-dependency-age=0` to the command.
+
 Versions up to 0.5.7 were published on JSR as `@wazoo/sparql-engine`. Only the
 name and the registry changed: every import path and export is the same.
 
@@ -320,23 +323,16 @@ for await (const q of store.match(namedNode("https://example.org/alice"))) {
 }
 ```
 
-### `@worlds/sqlite` — durable SQLite store
+### Durable SQLite store
 
-The durable `node:sqlite` store moved out of this package into
-[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite) (the RDF/JS store
-is packaged with the worlds impl). The engine stays store-agnostic and consumes
-it through the `createTransaction` hook:
+The durable `node:sqlite` store is a separate package,
+[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite). It connects to the
+engine through the `createTransaction` option; see
+[Durable transactions](docs/durable-transactions.md).
 
-```typescript
-import { SqliteStore } from "@worlds/sqlite";
-import { WazooSparqlEngine } from "@wazootech/sparql-engine";
-
-const store = new SqliteStore({ path: "data.sqlite" });
-const engine = new WazooSparqlEngine({
-  store,
-  createTransaction: () => store.createTransaction(),
-});
-```
+`@worlds/sqlite` is still on JSR and depends on this engine under its JSR name,
+`@wazoo/sparql-engine`. Until it moves to npm, use it with that one. Adding
+`@wazootech/sparql-engine` to the same app would load two copies of the engine.
 
 ### `@wazootech/sparql-engine/parser` — SPARQL AST + Turtle parsers
 
@@ -730,4 +726,5 @@ such as `0.6.0-rc.0`, goes to the `next` tag instead of `latest`.
 
 npm accepts the publish because this repository's `publish.yml` is the package's
 trusted publisher, so there is no npm token to store or rotate. After publishing,
-the job installs the new version from npm and checks it again.
+a second job installs the new version from npm and checks it. If only that job
+fails, re-run it on its own.
