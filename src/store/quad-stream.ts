@@ -35,6 +35,8 @@ export class MemoryStream
   private _ended = false;
   private _flowing = false;
   private _readStarted = false;
+  /** Index of the next quad. `quads.shift()` is slow for big arrays in V8. */
+  private _next = 0;
 
   public constructor(private readonly quads: RdfQuad[]) {
     super();
@@ -42,7 +44,7 @@ export class MemoryStream
 
   public read(): RdfQuad | null {
     this._readStarted = true;
-    const quad = this.quads.shift();
+    const quad = this._take();
     if (quad === undefined) {
       this._end();
       return null;
@@ -51,7 +53,7 @@ export class MemoryStream
   }
 
   public [Symbol.iterator](): Iterator<RdfQuad> {
-    return this.quads[Symbol.iterator]();
+    return this.quads.slice(this._next)[Symbol.iterator]();
   }
 
   public destroy(error?: Error): void {
@@ -67,11 +69,11 @@ export class MemoryStream
     if (eventName === "data" && !this._ended && !this._flowing) {
       this._startFlowing();
     }
-    if (eventName === "readable" && !this._ended && this.quads.length > 0) {
+    if (eventName === "readable" && !this._ended && this._hasNext()) {
       queueMicrotask(() => {
         if (
           !this._ended &&
-          this.quads.length > 0 &&
+          this._hasNext() &&
           this.listenerCount("readable") > 0
         ) {
           this.emit("readable");
@@ -94,6 +96,17 @@ export class MemoryStream
     return this;
   }
 
+  private _hasNext(): boolean {
+    return this._next < this.quads.length;
+  }
+
+  private _take(): RdfQuad | undefined {
+    if (!this._hasNext()) return undefined;
+    const quad = this.quads[this._next];
+    this._next += 1;
+    return quad;
+  }
+
   private _startFlowing(): void {
     this._flowing = true;
     queueMicrotask(() => this._drain());
@@ -104,13 +117,13 @@ export class MemoryStream
       return;
     }
     while (this.listenerCount("data") > 0) {
-      const quad = this.quads.shift();
+      const quad = this._take();
       if (quad === undefined) {
         break;
       }
       this.emit("data", quad);
     }
-    if (this.quads.length === 0) {
+    if (!this._hasNext()) {
       this._end();
     }
   }
