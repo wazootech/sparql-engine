@@ -10,6 +10,9 @@
     "paths": {
       "@/quad-store-stream.ts": ["../src/quad-store-stream.native.ts"],
       "@/store/quad-stream.ts": ["../src/store/quad-stream.native.ts"],
+      "@/store/deferred-quad-stream.ts": [
+        "../src/store/deferred-quad-stream.native.ts"
+      ],
       "@/store/store-statistics.ts": [
         "../src/store/store-statistics.native.ts"
       ],

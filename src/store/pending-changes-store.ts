@@ -1,0 +1,74 @@
+import type {
+  RdfQuad,
+  RdfSource,
+  RdfStream,
+  RdfTerm,
+} from "@/parser/rdf-terms.ts";
+import { matchQuads } from "@/quad-match.ts";
+import { deferredQuadStream } from "@/store/deferred-quad-stream.ts";
+import { MemoryStore } from "@/store/memory-store.ts";
+import { quadDedupKey } from "@/term/quad-narrow.ts";
+
+/**
+ * PendingChangesStore is a read-only view of a store with the changes of an
+ * uncommitted transaction applied. A transaction only buffers its writes, so
+ * the store alone does not show an update operation what the operations before
+ * it did, which SPARQL 1.1 Update requires (section 3: operations run in
+ * order, each on the result of the last). Nothing here reaches the store.
+ */
+export class PendingChangesStore implements RdfSource<RdfQuad> {
+  /** added holds the quads whose last change was an insert. */
+  private readonly added = new MemoryStore();
+
+  /** changed holds the key of every quad that was inserted or deleted. */
+  private readonly changed = new Set<string>();
+
+  public constructor(private readonly store: RdfSource<RdfQuad>) {}
+
+  /** add records an insert; a later delete of the same quad undoes it. */
+  public add(item: RdfQuad): void {
+    this.changed.add(quadDedupKey(item));
+    this.added.addQuad(item);
+  }
+
+  /** delete records a delete; a later insert of the same quad undoes it. */
+  public delete(item: RdfQuad): void {
+    this.changed.add(quadDedupKey(item));
+    this.added.removeQuad(item);
+  }
+
+  public match(
+    subject: RdfTerm | null = null,
+    predicate: RdfTerm | null = null,
+    object: RdfTerm | null = null,
+    graph: RdfTerm | null = null,
+  ): RdfStream<RdfQuad> {
+    return deferredQuadStream(
+      this.currentQuads(subject, predicate, object, graph),
+    );
+  }
+
+  // The store answers for the quads no operation touched, `added` for the rest.
+  private async currentQuads(
+    subject: RdfTerm | null,
+    predicate: RdfTerm | null,
+    object: RdfTerm | null,
+    graph: RdfTerm | null,
+  ): Promise<RdfQuad[]> {
+    const stored = await matchQuads(
+      this.store,
+      subject,
+      predicate,
+      object,
+      graph,
+    );
+    if (this.changed.size === 0) {
+      return stored;
+    }
+    const untouched = stored.filter(
+      (item) => !this.changed.has(quadDedupKey(item)),
+    );
+    const added = this.added.getQuads(subject, predicate, object, graph);
+    return untouched.concat(added);
+  }
+}

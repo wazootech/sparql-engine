@@ -5,6 +5,7 @@ import type {
   RdfQuadObject,
   RdfQuadPredicate,
   RdfQuadSubject,
+  RdfSource,
   RdfStore,
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
@@ -43,6 +44,7 @@ import { DataFactory } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 import { parseTurtleQuads } from "@/parser/turtle-parser.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
+import { PendingChangesStore } from "@/store/pending-changes-store.ts";
 
 const { blankNode, quad, defaultGraph } = DataFactory;
 
@@ -185,8 +187,15 @@ type ResolvedTemplateTerm =
 export class UpdateEvaluator {
   private readonly bgpEvaluator: BgpEvaluator;
 
-  public constructor(private readonly options: UpdateEvaluatorOptions) {
-    this.bgpEvaluator = new BgpEvaluator(options.store, options);
+  /**
+   * The operations read from `source`. It is the store itself, except while one
+   * transaction holds the changes of several operations.
+   */
+  public constructor(
+    private readonly options: UpdateEvaluatorOptions,
+    private readonly source: RdfSource<RdfQuad> = options.store,
+  ) {
+    this.bgpEvaluator = new BgpEvaluator(source, options);
   }
 
   /**
@@ -237,13 +246,28 @@ export class UpdateEvaluator {
       return;
     }
 
+    // The transaction buffers its writes, so a later operation finds the
+    // changes of the earlier ones through `pending`. One operation alone reads
+    // the store directly.
+    const pending =
+      ast.updates.length > 1
+        ? new PendingChangesStore(this.options.store)
+        : undefined;
+    const evaluator =
+      pending === undefined ? this : new UpdateEvaluator(this.options, pending);
     try {
       for (const operation of ast.updates) {
         checkAborted(signal);
-        await this.applyOperation(
+        await evaluator.applyOperation(
           operation,
-          (item) => transaction.add(item),
-          (item) => transaction.delete(item),
+          (item) => {
+            transaction.add(item);
+            pending?.add(item);
+          },
+          (item) => {
+            transaction.delete(item);
+            pending?.delete(item);
+          },
           baseIri,
           signal,
         );
@@ -371,27 +395,16 @@ export class UpdateEvaluator {
     }
   }
 
-  private async fetchGraphQuads(graphRef: {
-    default?: boolean;
-    named?: boolean;
-    all?: boolean;
-    name?: SparqlTerm;
-  }): Promise<RdfQuad[]> {
+  private async fetchGraphQuads(graphRef: GraphRef): Promise<RdfQuad[]> {
     if (!graphRef) return [];
     if (graphRef.default) {
-      return await matchQuads(
-        this.options.store,
-        null,
-        null,
-        null,
-        defaultGraph(),
-      );
+      return await matchQuads(this.source, null, null, null, defaultGraph());
     }
     if (graphRef.name) {
       const gTerm = sparqlTermToRdfTerm(graphRef.name);
-      return await matchQuads(this.options.store, null, null, null, gTerm);
+      return await matchQuads(this.source, null, null, null, gTerm);
     }
-    const all = await matchQuads(this.options.store, null, null, null, null);
+    const all = await matchQuads(this.source, null, null, null, null);
     if (graphRef.named) {
       return all.filter((q) => q.graph.termType !== "DefaultGraph");
     }
@@ -402,12 +415,7 @@ export class UpdateEvaluator {
   }
 
   private async applyClear(
-    graphRef: {
-      default?: boolean;
-      named?: boolean;
-      all?: boolean;
-      name?: SparqlTerm;
-    },
+    graphRef: GraphRef,
     remove: (item: RdfQuad) => unknown,
   ): Promise<void> {
     const quads = await this.fetchGraphQuads(graphRef);
@@ -417,18 +425,8 @@ export class UpdateEvaluator {
   }
 
   private async applyAdd(
-    sourceRef: {
-      default?: boolean;
-      named?: boolean;
-      all?: boolean;
-      name?: SparqlTerm;
-    },
-    destRef: {
-      default?: boolean;
-      named?: boolean;
-      all?: boolean;
-      name?: SparqlTerm;
-    },
+    sourceRef: GraphRef,
+    destRef: GraphRef,
     add: (item: RdfQuad) => unknown,
   ): Promise<void> {
     this.addQuads(await this.fetchGraphQuads(sourceRef), destRef, add);
@@ -436,12 +434,7 @@ export class UpdateEvaluator {
 
   private addQuads(
     sourceQuads: RdfQuad[],
-    destRef: {
-      default?: boolean;
-      named?: boolean;
-      all?: boolean;
-      name?: SparqlTerm;
-    },
+    destRef: GraphRef,
     add: (item: RdfQuad) => unknown,
   ): void {
     const destGraphTerm =
@@ -636,14 +629,14 @@ export class UpdateEvaluator {
       const defaultTerms = usingObj.default ?? [];
       const namedTerms = usingObj.named ?? [];
       const dataset = await buildDatasetStore(
-        this.options.store,
+        this.source,
         defaultTerms.map((t) => sparqlTermToRdfTerm(t)),
         namedTerms.map((t) => sparqlTermToRdfTerm(t)),
       );
       evaluator = this.bgpEvaluator.forStore(dataset);
     } else if (withGraph !== null) {
       const scopedStore = new GraphScopedStore(
-        this.options.store,
+        this.source,
         requireQuadGraph(withGraph),
       );
       evaluator = this.bgpEvaluator.forStore(scopedStore);
@@ -734,7 +727,7 @@ export class UpdateEvaluator {
       const scan = this.deleteScanPositions(triple);
       // A variable graph scans every graph and filters per solution below.
       const candidates = await matchQuads(
-        this.options.store,
+        this.source,
         scan.s,
         scan.p,
         scan.o,
