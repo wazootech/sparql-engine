@@ -106,6 +106,7 @@ export interface WazooSparqlEngineOptions {
   createTransaction?: () => WazooSparqlTransaction; // optional: atomic updates
   reorderPatterns?: boolean; // default true: dynamic join ordering
   functions?: IriFunctionMap; // optional: custom IRI function registry
+  compilePattern?: PatternCompiler; // default: JavaScript regular expressions
   estimator?: JoinCostEstimator; // default: baseline greedy formula
 }
 ```
@@ -114,7 +115,9 @@ export interface WazooSparqlEngineOptions {
 written order of BGP triple patterns. `createTransaction` upgrades updates from
 direct `addQuad`/`removeQuad` calls to one atomic transaction per request.
 `functions` registers custom IRI functions (SPARQL 1.1 §17.4.3.1); see
-[Custom functions & operators](#4-custom-functions--operators). `estimator`
+[Custom functions & operators](#4-custom-functions--operators). `compilePattern`
+supplies the matcher behind `REGEX` and `REPLACE`, to choose the pattern syntax or
+how long a match may take. `estimator`
 swaps the join-cost model behind the greedy reorderer (the default is the
 baseline greedy formula); see [Join-cost estimator](#5-join-cost-estimator).
 

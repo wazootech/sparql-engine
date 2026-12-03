@@ -10,6 +10,7 @@ import type { SparqlQuery } from "@/parser/ast.ts";
 import { SparqlEvaluator } from "@/evaluator/sparql-evaluator.ts";
 import { UpdateEvaluator } from "@/evaluator/update-evaluator.ts";
 import type { IriFunctionMap } from "@/evaluator/expression-evaluator.ts";
+import type { PatternCompiler } from "@/evaluator/pattern-compiler.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 
 export type {
@@ -67,6 +68,14 @@ export interface WazooSparqlEngineOptions {
    * "Unsupported SPARQL expression: functionCall".
    */
   functions?: IriFunctionMap;
+
+  /**
+   * compilePattern prepares the patterns of REGEX and REPLACE, in queries and
+   * updates. By default they are JavaScript regular expressions. Pass another
+   * matcher to choose the pattern syntax or how long a match may take; see
+   * PatternCompiler.
+   */
+  compilePattern?: PatternCompiler;
 
   /**
    * estimator supplies the BGP join-cost estimator (see JoinCostEstimator);
@@ -127,19 +136,8 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
 
   public constructor(private readonly options: WazooSparqlEngineOptions) {
     this.parser = new SparqlParser();
-    this.evaluator = new SparqlEvaluator(options.store, {
-      reorderPatterns: options.reorderPatterns,
-      functions: options.functions,
-      estimator: options.estimator,
-    });
-    this.updateEvaluator = new UpdateEvaluator({
-      store: options.store,
-      createTransaction: options.createTransaction,
-      reorderPatterns: options.reorderPatterns,
-      estimator: options.estimator,
-      readTextFile: options.readTextFile,
-      loadPolicy: options.loadPolicy,
-    });
+    this.evaluator = new SparqlEvaluator(options.store, options);
+    this.updateEvaluator = new UpdateEvaluator(options);
   }
 
   /**
