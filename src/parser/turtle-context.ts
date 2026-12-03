@@ -80,6 +80,8 @@ export interface TurtleParseState {
   reifier: RdfTerm | undefined;
   tripleTerm: RdfTerm | undefined;
   bnodeCounter: number;
+  /** Labels of the document that `freshBlankNode` could also make. */
+  writtenLabels: Set<string>;
   saveStack: TurtleSaveFrame[];
   reifierStack: TurtleReifierFrame[];
   collectionStack: TurtleCollectionFrame[];
@@ -110,6 +112,7 @@ export function createTurtleParseState(): TurtleParseState {
     reifier: undefined,
     tripleTerm: undefined,
     bnodeCounter: 0,
+    writtenLabels: new Set(),
     saveStack: [],
     reifierStack: [],
     collectionStack: [],
@@ -218,12 +221,23 @@ export function rdfTypeTerm(): RdfTerm {
   return turtleContext.factory.namedNode(RDF_TYPE);
 }
 
-/** freshBlankNode mints a blank node unique within the current document. */
+/** findWrittenLabels lists the `_:b1`-like labels anywhere in a document. */
+export function findWrittenLabels(text: string): Set<string> {
+  return new Set(Array.from(text.matchAll(/_:(b\d+)/g), (match) => match[1]));
+}
+
+/**
+ * freshBlankNode mints a blank node unique within the current document. It skips
+ * the labels the document writes, also those after this point.
+ */
 export function freshBlankNode(): RdfTerm {
-  turtleContext.state.bnodeCounter += 1;
-  return turtleContext.factory.blankNode(
-    "b" + turtleContext.state.bnodeCounter,
-  );
+  const { state, factory } = turtleContext;
+  let label: string;
+  do {
+    state.bnodeCounter += 1;
+    label = "b" + state.bnodeCounter;
+  } while (state.writtenLabels.has(label));
+  return factory.blankNode(label);
 }
 
 /** labelledBlankNode builds the blank node of a `_:label` token. */
