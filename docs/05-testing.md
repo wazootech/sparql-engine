@@ -183,8 +183,12 @@ as a CI artifact with the seed recorded in it.
 `bun run mutation` runs [StrykerJS](https://stryker-mutator.io/) on
 `src/quad-store.ts` against `src/quad-store.test.ts` (issue
 [#267](https://github.com/wazootech/sparql-engine/issues/267)). It is
-report-only: no CI job runs it and no score breaks a build. The text report goes
-to stdout and the HTML report to `reports/mutation/mutation.html`.
+report-only: no score breaks a build. The text report goes to stdout, and the
+HTML and JSON reports to `reports/mutation/`.
+
+[`mutation.yml`](../.github/workflows/mutation.yml) runs this and the configs below
+each week. Each job writes its score to the run's summary and keeps its report as
+an artifact. A new config needs a line in that file's matrix.
 
 - It needs Node 22 or newer. Use the package script: a bare `npx stryker` can
   download the unrelated, deprecated `stryker` package instead.

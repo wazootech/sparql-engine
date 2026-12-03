@@ -8,6 +8,6 @@
   "mutate": ["src/quad-store.ts"],
   "coverageAnalysis": "off",
   "concurrency": 2,
-  "reporters": ["clear-text", "html"],
+  "reporters": ["clear-text", "html", "json"],
   "thresholds": { "break": null }
 }
