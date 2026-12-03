@@ -385,22 +385,6 @@ function decodeUnicodeEscape(
   return String.fromCodePoint(codePoint);
 }
 
-// Replaces every `\uXXXX` / `\UXXXXXXXX` escape with its character.
-function decodeUnicodeEscapes(text: string): string {
-  const pattern = /\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})/g;
-  let result = "";
-  let copiedUpTo = 0;
-  let match = pattern.exec(text);
-  while (match !== null) {
-    result +=
-      text.slice(copiedUpTo, match.index) +
-      decodeUnicodeEscape(match[0], match[1], match[2]);
-    copiedUpTo = match.index + match[0].length;
-    match = pattern.exec(text);
-  }
-  return result + text.slice(copiedUpTo);
-}
-
 function echarValue(character: string): string {
   switch (character) {
     case "t":
@@ -418,14 +402,26 @@ function echarValue(character: string): string {
   }
 }
 
-// Replaces every `\t \b \n \r \f \" \' \\` escape with its character.
-function decodeStringEscapes(text: string): string {
-  const pattern = /\\([tbnrf"'\\])/g;
+// The escapes of a string literal, and the ones an IRI may contain.
+const STRING_ESCAPE =
+  /\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})|\\([tbnrf"'\\])/g;
+const IRI_ESCAPE = /\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})/g;
+
+// Replaces every escape with its character in one pass from left to right, so
+// the output of one escape is never read as the start of another: `\\u0041` is
+// a backslash and then the text "u0041", not a backslash and an "A".
+function decodeEscapes(text: string, escape: RegExp): string {
+  const pattern = new RegExp(escape.source, "g");
   let result = "";
   let copiedUpTo = 0;
   let match = pattern.exec(text);
   while (match !== null) {
-    result += text.slice(copiedUpTo, match.index) + echarValue(match[1]!);
+    const character = match[3];
+    result +=
+      text.slice(copiedUpTo, match.index) +
+      (character === undefined
+        ? decodeUnicodeEscape(match[0], match[1], match[2])
+        : echarValue(character));
     copiedUpTo = match.index + match[0].length;
     match = pattern.exec(text);
   }
@@ -439,12 +435,12 @@ function decodeStringEscapes(text: string): string {
 export function unescapeString(raw: string): string {
   const quoteLength = raw.startsWith("'''") || raw.startsWith('"""') ? 3 : 1;
   const body = raw.slice(quoteLength, raw.length - quoteLength);
-  return decodeStringEscapes(decodeUnicodeEscapes(body));
+  return decodeEscapes(body, STRING_ESCAPE);
 }
 
 /** unescapeIri decodes the `\u` / `\U` escapes of the text between `<` and `>`. */
 export function unescapeIri(iri: string): string {
-  const result = decodeUnicodeEscapes(iri);
+  const result = decodeEscapes(iri, IRI_ESCAPE);
   // IRIREF excludes U+0000-U+0020 and <>"{}|^`\\; an escape must not
   // smuggle any of them into the decoded IRI.
   if (/[\u0000-\u0020<>"{}|^`\\]/.test(result)) {
