@@ -16,8 +16,9 @@ import { parseTurtleDocument } from "./turtle-generated.ts";
  * statements carry their named graph; unlabeled triples go to the default
  * graph.
  *
- * Blank nodes are standardized apart per document (a fresh counter per
- * parse), so LOADs of different documents never collide.
+ * Labels are unique within the document only: the counter starts again for each
+ * parse. To store the quads of several documents together, relabel their blank
+ * nodes first, as LOAD does.
  *
  * Parse state lives in the typed `turtleContext` (`turtle-context.ts`), which
  * this function resets before each document; the generated parser reads and
@@ -32,7 +33,7 @@ export function parseTurtleQuads(
   text: string,
   baseIri: string = "",
 ): RdfQuad[] {
-  resetTurtleContext(baseIri);
+  resetTurtleContext(baseIri, text);
   parseTurtleDocument(text);
   return turtleContext.quads;
 }

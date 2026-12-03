@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/sparql-engine",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "description": "Run SPARQL 1.1 and 1.2 queries and updates over your RDF data in TypeScript, on Node.js, Bun, Deno and in the browser. No WebAssembly, no framework.",
   "keywords": [
     "sparql",

@@ -1,3 +1,4 @@
+import { createLabelMaker } from "./turtle-labels.ts";
 import type {
   RdfDirectionalLanguage,
   RdfNamedNode,
@@ -79,7 +80,7 @@ export interface TurtleParseState {
   object: RdfTerm | undefined;
   reifier: RdfTerm | undefined;
   tripleTerm: RdfTerm | undefined;
-  bnodeCounter: number;
+  nextLabel: () => string;
   saveStack: TurtleSaveFrame[];
   reifierStack: TurtleReifierFrame[];
   collectionStack: TurtleCollectionFrame[];
@@ -101,7 +102,7 @@ export interface TurtleParseContext {
 }
 
 /** createTurtleParseState returns the empty statement-level state. */
-export function createTurtleParseState(): TurtleParseState {
+export function createTurtleParseState(text = ""): TurtleParseState {
   return {
     graph: undefined,
     subject: undefined,
@@ -109,7 +110,7 @@ export function createTurtleParseState(): TurtleParseState {
     object: undefined,
     reifier: undefined,
     tripleTerm: undefined,
-    bnodeCounter: 0,
+    nextLabel: createLabelMaker(text),
     saveStack: [],
     reifierStack: [],
     collectionStack: [],
@@ -133,12 +134,12 @@ export const turtleContext: TurtleParseContext = {
  * resetTurtleContext prepares `turtleContext` for a new document: a fresh
  * state, empty prefix map, empty quad buffer, and the given base IRI.
  */
-export function resetTurtleContext(baseIri: string): undefined {
+export function resetTurtleContext(baseIri: string, text: string): undefined {
   turtleContext.factory = DataFactory;
   turtleContext.base = baseIri;
   turtleContext.prefixes = new Map<string, string>();
   turtleContext.quads = [];
-  turtleContext.state = createTurtleParseState();
+  turtleContext.state = createTurtleParseState(text);
 }
 
 function graphTerm(): RdfTerm {
@@ -220,10 +221,7 @@ export function rdfTypeTerm(): RdfTerm {
 
 /** freshBlankNode mints a blank node unique within the current document. */
 export function freshBlankNode(): RdfTerm {
-  turtleContext.state.bnodeCounter += 1;
-  return turtleContext.factory.blankNode(
-    "b" + turtleContext.state.bnodeCounter,
-  );
+  return turtleContext.factory.blankNode(turtleContext.state.nextLabel());
 }
 
 /** labelledBlankNode builds the blank node of a `_:label` token. */
