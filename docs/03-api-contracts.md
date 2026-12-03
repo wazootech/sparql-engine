@@ -227,8 +227,8 @@ One transaction is created per update request; every operation's writes are
 routed through it; `commit()` runs once; any error triggers `rollback()` and
 rethrows. The transaction only buffers, so when a request has several operations
 the engine reads the store with the earlier operations' changes applied on top
-([`PendingChangesStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/pending-changes-store.ts)).
-On `commit()`, the last `add` or `delete` of each quad must win. The reference implementation is
+(`PendingChangesStore` in `src/store/pending-changes-store.ts`). On `commit()`,
+the last `add` or `delete` of each quad must win. The reference implementation is
 [`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite)'s
 `SqliteStore.createTransaction()` (`BEGIN IMMEDIATE` … `COMMIT`, WAL journaling)
 — see `docs/durable-transactions.md`. The same shape is compatible with
