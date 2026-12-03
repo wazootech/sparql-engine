@@ -157,13 +157,14 @@ jobs:
   # and the bun-compile hosts against the in-process core. scriptc links
   # through zig, so zig is installed explicitly. Runs only when the engine,
   # the CLI, the package manifests or this job changes; timings are never compared.
+  # There is no macOS job: GitHub often has no macOS machine free and cancels it.
   native-gate:
     name: native-gate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
