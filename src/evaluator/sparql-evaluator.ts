@@ -27,7 +27,10 @@ import type {
 import { isTemplateTriple, solutionsQuery } from "@/evaluator/query-forms.ts";
 import { expandReifiedTriples } from "@/evaluator/reified.ts";
 import { readBoundTerm } from "@/evaluator/join-bindings.ts";
-import { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
+import {
+  BgpEvaluator,
+  type BgpEvaluatorOptions,
+} from "@/evaluator/bgp-evaluator.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
 import {
   applySelectPipeline,
@@ -38,11 +41,7 @@ import {
   matchQuads,
   simplePredicate,
 } from "@/quad-store.ts";
-import {
-  ExpressionEvaluator,
-  type IriFunctionMap,
-} from "@/evaluator/expression-evaluator.ts";
-import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
+import { ExpressionEvaluator } from "@/evaluator/expression-evaluator.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluator.ts";
 import {
   rdfTermToSparqlValue,
@@ -53,31 +52,8 @@ import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 
-/**
- * SparqlEvaluatorOptions configures SparqlEvaluator.
- */
-export interface SparqlEvaluatorOptions {
-  /**
-   * reorderPatterns statically sorts BGP triple patterns by selectivity before
-   * joining. Defaults to true. See BgpEvaluatorOptions.reorderPatterns.
-   */
-  reorderPatterns?: boolean;
-
-  /**
-   * functions registers custom IRI functions (SPARQL 1.1 §17.4.3.1),
-   * threaded through to every expression evaluator; see
-   * WazooSparqlEngineOptions.functions.
-   */
-  functions?: IriFunctionMap;
-
-  /**
-   * estimator supplies the BGP join-cost estimator (see
-   * JoinCostEstimator); defaults to the baseline formula, whose costs
-   * match the DP join-order search (issue #130). Only affects join
-   * order, never results.
-   */
-  estimator?: JoinCostEstimator;
-}
+/** SparqlEvaluatorOptions configures SparqlEvaluator and every evaluator it creates. */
+export type SparqlEvaluatorOptions = BgpEvaluatorOptions;
 
 /**
  * SparqlEvaluator processes parsed SPARQL AST queries against an RDFJS store.
@@ -95,14 +71,8 @@ export class SparqlEvaluator {
     options: SparqlEvaluatorOptions = {},
   ) {
     this.store = store;
-    this.expressionEvaluator = new ExpressionEvaluator({
-      functions: options.functions,
-    });
-    this.bgpEvaluator = new BgpEvaluator(store, {
-      reorderPatterns: options.reorderPatterns,
-      functions: options.functions,
-      estimator: options.estimator,
-    });
+    this.expressionEvaluator = new ExpressionEvaluator(options);
+    this.bgpEvaluator = new BgpEvaluator(store, options);
   }
 
   /**

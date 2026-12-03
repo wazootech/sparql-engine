@@ -19,6 +19,10 @@ export type {
   IriFunction,
   IriFunctionMap,
 } from "@/evaluator/expression-evaluator.ts";
+export type {
+  PatternCompiler,
+  PatternMatcher,
+} from "@/evaluator/pattern-compiler.ts";
 export { BaselineJoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 export type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 export {

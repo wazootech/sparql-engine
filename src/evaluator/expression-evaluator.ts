@@ -1,3 +1,7 @@
+import {
+  compileJavaScriptPattern,
+  type PatternCompiler,
+} from "@/evaluator/pattern-compiler.ts";
 import { encodeForUri } from "@/evaluator/encode-for-uri.ts";
 import type {
   RdfBaseQuad,
@@ -207,6 +211,12 @@ export interface ExpressionEvaluatorOptions {
    * are consulted before the builtin XSD constructors.
    */
   functions?: IriFunctionMap;
+
+  /**
+   * compilePattern prepares the patterns of REGEX and REPLACE; see
+   * WazooSparqlEngineOptions.compilePattern.
+   */
+  compilePattern?: PatternCompiler;
 }
 
 /**
@@ -242,8 +252,12 @@ export class ExpressionEvaluator {
   /** functions is the registry of custom IRI function evaluators. */
   private readonly functions: IriFunctionMap;
 
+  /** compilePattern prepares the patterns of REGEX and REPLACE. */
+  private readonly compilePattern: PatternCompiler;
+
   public constructor(options: ExpressionEvaluatorOptions = {}) {
     this.functions = options.functions ?? {};
+    this.compilePattern = options.compilePattern ?? compileJavaScriptPattern;
   }
 
   /**
@@ -1567,13 +1581,13 @@ export class ExpressionEvaluator {
   }
 
   /**
-   * regex implements REGEX: the pattern (with optional flags) is compiled as
-   * a JS regular expression and tested against the string. A malformed
+   * regex implements REGEX: the pattern (with optional flags) is compiled, by
+   * default as a JS regular expression, and tested against the string. A malformed
    * pattern or flags, or a non-string argument, is an evaluation error
    * (unbound) — the reference engine throws on malformed patterns, which is
    * a deviation we deliberately do not replicate.
    * (Prior art: XPath/XQuery F&O `fn:matches` semantics, evaluated through
-   * the host ECMAScript regex engine —
+   * the host ECMAScript regex engine unless compilePattern is set —
    * {@link https://www.w3.org/TR/2010/REC-xpath-functions-20101214/ XQuery 1.0 and XPath 2.0 Functions and Operators (Second Edition), W3C Recommendation, 2010},
    * cited on ExpressionEvaluator.)
    */
@@ -1585,24 +1599,23 @@ export class ExpressionEvaluator {
   ): RdfLiteral | undefined {
     const value = this.stringTerm(args[0], binding, aggregates, context);
     const pattern = this.simpleTerm(args[1], binding, aggregates, context);
-    if (value === undefined || pattern === undefined) {
+    const flags = this.flags(args[2], binding, aggregates, context);
+    if (value === undefined || pattern === undefined || flags === undefined) {
       return undefined;
     }
-    let flags = "";
-    if (args.length > 2) {
-      const flagsTerm = this.simpleTerm(args[2], binding, aggregates, context);
-      if (flagsTerm === undefined) {
-        return undefined;
-      }
-      flags = flagsTerm.value;
-    }
-    let expression: RegExp;
-    try {
-      expression = new RegExp(pattern.value, flags);
-    } catch {
-      return undefined;
-    }
-    return booleanLiteral(expression.test(value.value));
+    const matcher = this.compilePattern(pattern.value, flags);
+    return matcher && booleanLiteral(matcher.test(value.value));
+  }
+
+  /** flags reads the optional last argument of REGEX and REPLACE. */
+  private flags(
+    argument: Expression | undefined,
+    binding: TermBinding,
+    aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
+    context?: ExpressionEvaluationContext,
+  ): string | undefined {
+    if (argument === undefined) return "";
+    return this.simpleTerm(argument, binding, aggregates, context)?.value;
   }
 
   /**
@@ -1620,32 +1633,25 @@ export class ExpressionEvaluator {
     const value = this.stringTerm(args[0], binding, aggregates, context);
     const pattern = this.simpleTerm(args[1], binding, aggregates, context);
     const replacement = this.simpleTerm(args[2], binding, aggregates, context);
+    const flags = this.flags(args[3], binding, aggregates, context);
     if (
       value === undefined ||
       pattern === undefined ||
-      replacement === undefined
+      replacement === undefined ||
+      // REPLACE always replaces every match, so "g" is not a flag it has.
+      flags === undefined ||
+      flags.includes("g")
     ) {
       return undefined;
     }
-    let flags = "";
-    if (args.length > 3) {
-      const flagsTerm = this.simpleTerm(args[3], binding, aggregates, context);
-      if (flagsTerm === undefined) {
-        return undefined;
-      }
-      flags = flagsTerm.value;
-    }
-    let expression: RegExp;
-    try {
-      expression = new RegExp(pattern.value, `${flags}g`);
-    } catch {
-      return undefined;
-    }
-    const result = value.value.replace(expression, replacement.value);
-    return this.stringResult(
-      result,
-      this.isLangTagged(value) ? value.language : undefined,
-      this.isLangTagged(value) ? (value.direction ?? "") : undefined,
+    const matcher = this.compilePattern(pattern.value, flags);
+    return (
+      matcher &&
+      this.stringResult(
+        matcher.replace(value.value, replacement.value),
+        this.isLangTagged(value) ? value.language : undefined,
+        this.isLangTagged(value) ? (value.direction ?? "") : undefined,
+      )
     );
   }
 

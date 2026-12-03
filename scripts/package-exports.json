@@ -42,6 +42,8 @@
       "IriFunctionMap",
       "JoinCostEstimator",
       "LoadPolicy",
+      "PatternCompiler",
+      "PatternMatcher",
       "PatternStats",
       "SparqlAskResults",
       "SparqlBinding",

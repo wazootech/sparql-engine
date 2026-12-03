@@ -14,7 +14,7 @@ import { defaultGraphInstance } from "@/term/data-factory.ts";
 import {
   type ExpressionEvaluationContext,
   ExpressionEvaluator,
-  type IriFunctionMap,
+  type ExpressionEvaluatorOptions,
 } from "@/evaluator/expression-evaluator.ts";
 import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
 import {
@@ -92,7 +92,7 @@ interface ExistsSnapshot {
 /**
  * BgpEvaluatorOptions configures BgpEvaluator.
  */
-export interface BgpEvaluatorOptions {
+export interface BgpEvaluatorOptions extends ExpressionEvaluatorOptions {
   /**
    * reorderPatterns dynamically reorders BGP triple patterns by estimated
    * join cost before joining: each pattern is scanned once up front (the
@@ -112,13 +112,6 @@ export interface BgpEvaluatorOptions {
    * @see {@link https://doi.org/10.1145/582095.582099 Selinger et al., "Access Path Selection in a Relational Database Management System," SIGMOD '79, pp. 23–34}
    */
   reorderPatterns?: boolean;
-
-  /**
-   * functions registers custom IRI functions (SPARQL 1.1 §17.4.3.1),
-   * threaded through to the expression evaluator; see
-   * WazooSparqlEngineOptions.functions.
-   */
-  functions?: IriFunctionMap;
 
   /**
    * estimator supplies the join-cost estimator the reorderer uses to pick
@@ -155,9 +148,6 @@ export interface BgpEvaluatorOptions {
 export class BgpEvaluator {
   private readonly reorderPatterns: boolean;
 
-  /** functions is the custom IRI function registry (see options). */
-  private readonly functions: IriFunctionMap;
-
   /** estimator scores pattern joins for the greedy reorderer (see options). */
   private readonly estimator: JoinCostEstimator;
 
@@ -177,14 +167,11 @@ export class BgpEvaluator {
 
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
-    options: BgpEvaluatorOptions = {},
+    private readonly options: BgpEvaluatorOptions = {},
   ) {
     this.reorderPatterns = options.reorderPatterns ?? true;
-    this.functions = options.functions ?? {};
     this.estimator = options.estimator ?? new BaselineJoinCostEstimator();
-    this.expressionEvaluator = new ExpressionEvaluator({
-      functions: options.functions,
-    });
+    this.expressionEvaluator = new ExpressionEvaluator(options);
   }
 
   /**
@@ -852,11 +839,7 @@ export class BgpEvaluator {
    * FROM / FROM NAMED dataset.
    */
   public forStore(store: RdfSource<RdfQuad>): BgpEvaluator {
-    return new BgpEvaluator(store, {
-      reorderPatterns: this.reorderPatterns,
-      functions: this.functions,
-      estimator: this.estimator,
-    });
+    return new BgpEvaluator(store, this.options);
   }
 
   /**
@@ -1173,11 +1156,7 @@ export class BgpEvaluator {
       case "query": {
         const { SparqlEvaluator } =
           await import("@/evaluator/sparql-evaluator.ts");
-        const subEvaluator = new SparqlEvaluator(store, {
-          reorderPatterns: this.reorderPatterns,
-          functions: this.functions,
-          estimator: this.estimator,
-        });
+        const subEvaluator = new SparqlEvaluator(store, this.options);
         const subResults = await subEvaluator.evaluateSelectTermBindings(
           pattern as unknown as import("@/parser/sparql-parser.ts").SelectQuery,
           baseIri,

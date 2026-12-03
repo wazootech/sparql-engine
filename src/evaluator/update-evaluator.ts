@@ -20,7 +20,10 @@ import type { WazooSparqlTransaction } from "@/wazoo-sparql-engine.ts";
 
 import { fetchRemoteDocument } from "@/evaluator/load-remote.ts";
 import type { LoadPolicy } from "@/evaluator/load-policy.ts";
-import { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
+import {
+  BgpEvaluator,
+  type BgpEvaluatorOptions,
+} from "@/evaluator/bgp-evaluator.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
 import { checkAborted } from "@/evaluator/abort.ts";
 import {
@@ -39,7 +42,6 @@ import { templateGraph, templateTriples } from "@/evaluator/update-template.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 import { parseTurtleQuads } from "@/parser/turtle-parser.ts";
-import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 
 const { blankNode, quad, defaultGraph } = DataFactory;
@@ -58,7 +60,7 @@ export type QuadWriteStore = RdfStore & {
 /**
  * UpdateEvaluatorOptions configures UpdateEvaluator.
  */
-export interface UpdateEvaluatorOptions {
+export interface UpdateEvaluatorOptions extends BgpEvaluatorOptions {
   /** store is the RDFJS store to apply updates to. */
   store: RdfStore;
 
@@ -69,20 +71,6 @@ export interface UpdateEvaluatorOptions {
    * directly to the store, which must support addQuad/removeQuad.
    */
   createTransaction?: () => WazooSparqlTransaction;
-
-  /**
-   * reorderPatterns forwards the engine's BGP pattern reordering policy to
-   * the WHERE evaluation of update forms. Defaults to true.
-   */
-  reorderPatterns?: boolean;
-
-  /**
-   * estimator supplies the BGP join-cost estimator (see
-   * JoinCostEstimator); defaults to the baseline formula, whose costs
-   * match the DP join-order search (issue #130). Only affects join
-   * order, never results.
-   */
-  estimator?: JoinCostEstimator;
 
   /**
    * readTextFile reads a local file for `LOAD <file://...>`. Defaults to
@@ -198,10 +186,7 @@ export class UpdateEvaluator {
   private readonly bgpEvaluator: BgpEvaluator;
 
   public constructor(private readonly options: UpdateEvaluatorOptions) {
-    this.bgpEvaluator = new BgpEvaluator(options.store, {
-      reorderPatterns: options.reorderPatterns,
-      estimator: options.estimator,
-    });
+    this.bgpEvaluator = new BgpEvaluator(options.store, options);
   }
 
   /**
