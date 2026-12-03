@@ -1,10 +1,6 @@
 import type { RdfQuad } from "@/parser/rdf-terms.ts";
 
-import {
-  findWrittenLabels,
-  resetTurtleContext,
-  turtleContext,
-} from "./turtle-context.ts";
+import { resetTurtleContext, turtleContext } from "./turtle-context.ts";
 import { parseTurtleDocument } from "./turtle-generated.ts";
 
 /**
@@ -37,8 +33,7 @@ export function parseTurtleQuads(
   text: string,
   baseIri: string = "",
 ): RdfQuad[] {
-  resetTurtleContext(baseIri);
-  turtleContext.state.writtenLabels = findWrittenLabels(text);
+  resetTurtleContext(baseIri, text);
   parseTurtleDocument(text);
   return turtleContext.quads;
 }

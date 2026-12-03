@@ -1,3 +1,4 @@
+import { createLabelMaker } from "./turtle-labels.ts";
 import type {
   RdfDirectionalLanguage,
   RdfNamedNode,
@@ -79,9 +80,7 @@ export interface TurtleParseState {
   object: RdfTerm | undefined;
   reifier: RdfTerm | undefined;
   tripleTerm: RdfTerm | undefined;
-  bnodeCounter: number;
-  /** Labels of the document that `freshBlankNode` could also make. */
-  writtenLabels: Set<string>;
+  nextLabel: () => string;
   saveStack: TurtleSaveFrame[];
   reifierStack: TurtleReifierFrame[];
   collectionStack: TurtleCollectionFrame[];
@@ -103,7 +102,7 @@ export interface TurtleParseContext {
 }
 
 /** createTurtleParseState returns the empty statement-level state. */
-export function createTurtleParseState(): TurtleParseState {
+export function createTurtleParseState(text = ""): TurtleParseState {
   return {
     graph: undefined,
     subject: undefined,
@@ -111,8 +110,7 @@ export function createTurtleParseState(): TurtleParseState {
     object: undefined,
     reifier: undefined,
     tripleTerm: undefined,
-    bnodeCounter: 0,
-    writtenLabels: new Set(),
+    nextLabel: createLabelMaker(text),
     saveStack: [],
     reifierStack: [],
     collectionStack: [],
@@ -136,12 +134,12 @@ export const turtleContext: TurtleParseContext = {
  * resetTurtleContext prepares `turtleContext` for a new document: a fresh
  * state, empty prefix map, empty quad buffer, and the given base IRI.
  */
-export function resetTurtleContext(baseIri: string): undefined {
+export function resetTurtleContext(baseIri: string, text: string): undefined {
   turtleContext.factory = DataFactory;
   turtleContext.base = baseIri;
   turtleContext.prefixes = new Map<string, string>();
   turtleContext.quads = [];
-  turtleContext.state = createTurtleParseState();
+  turtleContext.state = createTurtleParseState(text);
 }
 
 function graphTerm(): RdfTerm {
@@ -221,23 +219,9 @@ export function rdfTypeTerm(): RdfTerm {
   return turtleContext.factory.namedNode(RDF_TYPE);
 }
 
-/** findWrittenLabels lists the `_:b1`-like labels anywhere in a document. */
-export function findWrittenLabels(text: string): Set<string> {
-  return new Set(Array.from(text.matchAll(/_:(b\d+)/g), (match) => match[1]));
-}
-
-/**
- * freshBlankNode mints a blank node unique within the current document. It skips
- * the labels the document writes, also those after this point.
- */
+/** freshBlankNode mints a blank node unique within the current document. */
 export function freshBlankNode(): RdfTerm {
-  const { state, factory } = turtleContext;
-  let label: string;
-  do {
-    state.bnodeCounter += 1;
-    label = "b" + state.bnodeCounter;
-  } while (state.writtenLabels.has(label));
-  return factory.blankNode(label);
+  return turtleContext.factory.blankNode(turtleContext.state.nextLabel());
 }
 
 /** labelledBlankNode builds the blank node of a `_:label` token. */
