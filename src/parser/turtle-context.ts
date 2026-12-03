@@ -402,7 +402,12 @@ function echarValue(character: string): string {
   }
 }
 
-// The escapes of a string literal, and the ones an IRI may contain.
+// STRING_ESCAPE matches one escape in a string literal. Every escape starts with
+// a backslash, and what follows decides which group is set:
+//   1. `\u` and 4 hex digits: the code point of a character, as in `\u00e9`.
+//   2. `\U` and 8 hex digits: the same for any code point, as in `\U0001F600`.
+//   3. One of t b n r f " ' \: a control character, or that character itself.
+// IRI_ESCAPE has only the first two, because an IRI may not contain the third.
 const STRING_ESCAPE =
   /\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})|\\([tbnrf"'\\])/g;
 const IRI_ESCAPE = /\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})/g;
