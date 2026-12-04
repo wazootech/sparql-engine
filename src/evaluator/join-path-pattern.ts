@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathEntry } from "@/evaluator/path-types.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
@@ -13,6 +14,7 @@ import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 export function joinPathPattern(
   currentBindings: TermBinding[],
   entry: PathEntry,
+  limits?: ExecutionLimits,
 ): TermBinding[] {
   const { subject, object, pairs } = entry;
   const subjectIsVariable = subject.termType === "Variable";
@@ -20,6 +22,7 @@ export function joinPathPattern(
   const nextBindings: TermBinding[] = [];
 
   for (const binding of currentBindings) {
+    limits?.countComparisons(binding, pairs.length);
     for (const pair of pairs) {
       // Each endpoint is either bound in this solution or constant in the
       // pattern, and the two cases stay in separate branches. Folding them
@@ -67,6 +70,7 @@ export function joinPathPattern(
         }
       }
       if (valid) {
+        limits?.countRow(newBinding);
         nextBindings.push(newBinding);
       }
     }

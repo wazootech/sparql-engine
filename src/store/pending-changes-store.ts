@@ -1,3 +1,5 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { KEY_WORK } from "@/evaluator/term-size.ts";
 import type {
   RdfQuad,
   RdfSource,
@@ -23,7 +25,10 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
   /** changed holds the key of every quad that was inserted or deleted. */
   private readonly changed = new Set<string>();
 
-  public constructor(private readonly store: RdfSource<RdfQuad>) {}
+  public constructor(
+    private readonly store: RdfSource<RdfQuad>,
+    private readonly limits?: ExecutionLimits,
+  ) {}
 
   /** add records an insert; a later delete of the same quad undoes it. */
   public add(item: RdfQuad): void {
@@ -34,6 +39,8 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
   /** delete records a delete; a later insert of the same quad undoes it. */
   public delete(item: RdfQuad): void {
     this.changed.add(quadDedupKey(item));
+    // A MemoryStore looks for the quad among those that share a term with it.
+    this.limits?.countWork(this.added.size / 8);
     this.added.removeQuad(item);
   }
 
@@ -61,13 +68,15 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
       predicate,
       object,
       graph,
+      this.limits,
     );
     if (this.changed.size === 0) {
       return stored;
     }
-    const untouched = stored.filter(
-      (item) => !this.changed.has(quadDedupKey(item)),
-    );
+    const untouched = stored.filter((item) => {
+      this.limits?.countWork(2 * KEY_WORK + this.limits.quadSize(item) / 16);
+      return !this.changed.has(quadDedupKey(item));
+    });
     const added = this.added.getQuads(subject, predicate, object, graph);
     return untouched.concat(added);
   }

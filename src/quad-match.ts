@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { TriplePredicate } from "@/parser/sparql-parser.ts";
 import type { MemoryStore } from "@/store/memory-store.ts";
@@ -7,6 +8,7 @@ import {
   storeKindOf,
 } from "@/store-kind.ts";
 import { matchQuadsViaStream } from "@/quad-store-stream.ts";
+import { READ_WORK, SCAN_WORK } from "@/evaluator/term-size.ts";
 import { resolveGraphScope } from "@/graph-scoped-store.ts";
 import type { Term as SparqlTerm } from "@/parser/sparql-parser.ts";
 
@@ -23,21 +25,23 @@ export function storeVersion(store: RdfSource<RdfQuad>): number | null {
 
 /**
  * matchQuads collects all quads matching the given pattern from an RDF/JS
- * store, resolving the store's match stream into an array.
+ * store, resolving the store's match stream into an array. They count towards
+ * the limits as they arrive, so a scan stops where the request does.
  */
-export function matchQuads(
+export async function matchQuads(
   store: RdfSource<RdfQuad>,
   s: RdfTerm | null,
   p: RdfTerm | null,
   o: RdfTerm | null,
   g: RdfTerm | null = null,
+  limits?: ExecutionLimits,
 ): Promise<RdfQuad[]> {
   const graphTerm = resolveMatchGraph(store, g);
-  const quads = memoryQuads(store, s, p, o, graphTerm);
+  const quads = memoryQuads(store, s, p, o, graphTerm, limits);
   if (quads !== null) {
-    return Promise.resolve(quads);
+    return quads;
   }
-  return matchQuadsViaStream(store, s, p, o, graphTerm);
+  return await matchQuadsViaStream(store, s, p, o, graphTerm, limits);
 }
 
 /**
@@ -79,8 +83,12 @@ function memoryQuadsOf(
   p: RdfTerm | null,
   o: RdfTerm | null,
   g: RdfTerm | null,
+  limits: ExecutionLimits | undefined,
 ): RdfQuad[] {
-  return memory.getQuads(s, p, o, g);
+  limits?.countWork(SCAN_WORK + READ_WORK * memory.scanSize(s, p, o, g));
+  const quads = memory.getQuads(s, p, o, g);
+  limits?.countBytes(16 * quads.length);
+  return quads;
 }
 
 /**
@@ -97,13 +105,21 @@ function memoryQuads(
   p: RdfTerm | null,
   o: RdfTerm | null,
   g: RdfTerm | null,
+  limits: ExecutionLimits | undefined,
 ): RdfQuad[] | null {
   const kind = storeKindOf(source);
   if (kind === "memory") {
-    return memoryQuadsOf(asMemoryStore(source), s, p, o, g);
+    return memoryQuadsOf(asMemoryStore(source), s, p, o, g, limits);
   }
   if (kind === "graph-scoped") {
-    return memoryQuads(asGraphScopedStore(source).sourceStore, s, p, o, g);
+    return memoryQuads(
+      asGraphScopedStore(source).sourceStore,
+      s,
+      p,
+      o,
+      g,
+      limits,
+    );
   }
   return null;
 }

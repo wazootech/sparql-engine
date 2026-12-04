@@ -10,6 +10,8 @@ export type {
 } from "@/sparql-engine-interface.ts";
 export type { LoadPolicy } from "@/evaluator/load-policy.ts";
 export { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
+export { SparqlLimitError } from "@/sparql-limit-error.ts";
+export type { SparqlLimitKind } from "@/sparql-limit-error.ts";
 export { SparqlSyntaxError } from "@/parser/syntax-error.ts";
 export type {
   WazooSparqlEngineOptions,

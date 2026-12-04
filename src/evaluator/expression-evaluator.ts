@@ -2,6 +2,15 @@ import {
   compileJavaScriptPattern,
   type PatternCompiler,
 } from "@/evaluator/pattern-compiler.ts";
+import {
+  buildTripleTerm,
+  substituteTripleTerm,
+} from "@/evaluator/substitute-triple-term.ts";
+import { dateSeconds, dateTimezone } from "@/evaluator/date-parts.ts";
+import { hashText, type HashAlgorithm } from "@/evaluator/hash-text.ts";
+import { countCodePoints, sliceCodePoints } from "@/evaluator/code-points.ts";
+import { countedResult } from "@/evaluator/counted-result.ts";
+import { countedText, countedReplace } from "@/evaluator/counted-text.ts";
 import { encodeForUri } from "@/evaluator/encode-for-uri.ts";
 import type {
   RdfBaseQuad,
@@ -17,7 +26,6 @@ import type {
   FunctionCallExpression,
   MembershipExpression,
   OperationExpression,
-  Pattern,
   Term as SparqlTerm,
 } from "@/parser/sparql-parser.ts";
 import {
@@ -26,17 +34,7 @@ import {
   RDF_LANG_STRING,
 } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
-import {
-  md5Hex,
-  parseDateTime,
-  sha1Hex,
-  sha256Hex,
-  sha384Hex,
-  sha512Hex,
-  timezoneDurationLexical,
-  XSD_DATETIME,
-  XSD_DAYTIME_DURATION,
-} from "@/term/mod.ts";
+import { XSD_DATETIME } from "@/term/mod.ts";
 import {
   castToBoolean,
   castToDate,
@@ -53,6 +51,8 @@ import { orderTypedValues, typedValuesEqual } from "@/term/typed-value.ts";
 import { booleanOperand } from "@/evaluator/cast-operand.ts";
 import { numericText } from "@/evaluator/numeric-text.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluation-context.ts";
 import {
   canonicalDouble,
   compareNumericValues,
@@ -69,67 +69,19 @@ import {
   XSD_INTEGER,
   XSD_STRING,
 } from "@/term/mod.ts";
-import {
-  narrowQuadObject,
-  narrowQuadPredicate,
-  narrowQuadSubject,
-} from "@/term/quad-narrow.ts";
 
-const { blankNode, literal, namedNode, quad } = DataFactory;
+export type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluation-context.ts";
+
+const { blankNode, literal, namedNode } = DataFactory;
+
+/** OPERATION_WORK is the work of an operation next to reading its values. */
+const OPERATION_WORK = 8;
 
 /**
  * Ebv is the effective boolean value of a term: true, false, or "error"
  * (unbound, type error, or a term whose EBV is undefined per SPARQL 1.1).
  */
 type Ebv = boolean | "error";
-
-/**
- * substituteTripleTerm evaluates a triple-term expression (`<<( s p o )>>`)
- * against a binding: bound variables are substituted into each position
- * (recursively through nested triple terms), and an unbound variable makes
- * the whole expression an error (undefined).
- */
-function substituteTripleTerm(
-  term: RdfBaseQuad,
-  binding: TermBinding,
-): RdfTerm | undefined {
-  const subject = substituteTripleTermPosition(term.subject, binding);
-  if (subject === undefined) {
-    return undefined;
-  }
-  const predicate = substituteTripleTermPosition(term.predicate, binding);
-  if (predicate === undefined) {
-    return undefined;
-  }
-  const object = substituteTripleTermPosition(term.object, binding);
-  if (object === undefined) {
-    return undefined;
-  }
-  const subjectArm = narrowQuadSubject(subject);
-  const predicateArm = narrowQuadPredicate(predicate);
-  const objectArm = narrowQuadObject(object);
-  if (
-    subjectArm === undefined ||
-    predicateArm === undefined ||
-    objectArm === undefined
-  ) {
-    return undefined;
-  }
-  return quad(subjectArm, predicateArm, objectArm);
-}
-
-function substituteTripleTermPosition(
-  term: RdfTerm,
-  binding: TermBinding,
-): RdfTerm | undefined {
-  if (term.termType === "Variable") {
-    return binding[term.value];
-  }
-  if (term.termType === "Quad") {
-    return substituteTripleTerm(term, binding);
-  }
-  return term;
-}
 
 /**
  * ExpressionEvaluator evaluates SPARQL 1.1 expression ASTs against a solution
@@ -146,44 +98,6 @@ function substituteTripleTermPosition(
  * boolean). Unsupported expression kinds (aggregates, IN tuples, other
  * function calls) raise a clear error.
  */
-/**
- * ExpressionEvaluationContext carries the pattern-evaluation hooks EXISTS and
- * NOT EXISTS need, injected by the group evaluator at every expression call
- * site (FILTER, BIND, ORDER BY, HAVING, projection). The expression layer
- * stays pure: it never references a store or pattern evaluator — it only
- * calls back through these hooks, so EXISTS works in every expression
- * position (nested &&, inside OPTIONAL, EXISTS-inside-EXISTS) uniformly.
- */
-export interface ExpressionEvaluationContext {
-  /**
-   * evaluateExists returns whether the given graph pattern has at least one
-   * solution when evaluated with the incoming solution as its only input
-   * (correlated, bound to the current graph scope).
-   */
-  evaluateExists?: (pattern: Pattern, solution: TermBinding) => boolean;
-
-  /**
-   * evaluateNotExists is the negation of evaluateExists; defaults to
-   * negating it when absent.
-   */
-  evaluateNotExists?: (pattern: Pattern, solution: TermBinding) => boolean;
-
-  /**
-   * baseIri is the resolved query base (from the BASE directive), used to
-   * resolve relative IRI strings in IRI()/URI().
-   */
-  baseIri?: string;
-
-  /**
-   * bnodeMap is the per-solution blank-node cache for BNODE(str): the same
-   * string maps to the same blank node within a single solution mapping,
-   * while a fresh map per solution keeps nodes distinct across solutions
-   * (SPARQL 1.1 §17.4.1.5). Absent outside solution-scoped evaluation,
-   * where BNODE(str) falls back to a deterministic label.
-   */
-  bnodeMap?: Map<string, RdfBlankNode>;
-}
-
 /**
  * IriFunction evaluates a custom SPARQL 1.1 extension function (§17.4.3.1)
  * registered under a function IRI. It receives the function's evaluated
@@ -255,6 +169,13 @@ export class ExpressionEvaluator {
   /** compilePattern prepares the patterns of REGEX and REPLACE. */
   private readonly compilePattern: PatternCompiler;
 
+  /**
+   * limits are those of the expression being evaluated. Every public method sets
+   * them, and an expression is evaluated in one synchronous step, so two
+   * requests never mix. Not every function passes its context on.
+   */
+  private limits: ExecutionLimits | undefined;
+
   public constructor(options: ExpressionEvaluatorOptions = {}) {
     this.functions = options.functions ?? {};
     this.compilePattern = options.compilePattern ?? compileJavaScriptPattern;
@@ -269,7 +190,7 @@ export class ExpressionEvaluator {
     binding: TermBinding,
     context?: ExpressionEvaluationContext,
   ): RdfTerm | undefined {
-    return this.evaluateWith(expression, binding, undefined, context);
+    return this.evaluateKept(expression, binding, undefined, context);
   }
 
   /**
@@ -285,7 +206,28 @@ export class ExpressionEvaluator {
     aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
     context?: ExpressionEvaluationContext,
   ): RdfTerm | undefined {
-    return this.evaluateWith(expression, binding, aggregates, context);
+    return this.evaluateKept(expression, binding, aggregates, context);
+  }
+
+  /** evaluateKept counts the value, which the caller keeps, if it is new. */
+  private evaluateKept(
+    expression: Expression,
+    binding: TermBinding,
+    aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
+    context?: ExpressionEvaluationContext,
+  ): RdfTerm | undefined {
+    const limits = context?.limits;
+    this.limits = limits;
+    const start = limits?.startText() ?? 0;
+    const value = this.evaluateWith(expression, binding, aggregates, context);
+    const built = limits?.endText(start) ?? 0;
+    if (
+      value !== undefined &&
+      !("termType" in expression && expression.termType === "Variable")
+    ) {
+      limits?.countTerm(value, built);
+    }
+    return value;
   }
 
   /**
@@ -298,10 +240,12 @@ export class ExpressionEvaluator {
     aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
     context?: ExpressionEvaluationContext,
   ): boolean {
-    return (
-      this.ebv(this.evaluateWith(expression, binding, aggregates, context)) ===
-      true
-    );
+    const limits = context?.limits;
+    this.limits = limits;
+    const start = limits?.startText() ?? 0;
+    const value = this.evaluateWith(expression, binding, aggregates, context);
+    limits?.endText(start);
+    return this.ebv(value) === true;
   }
 
   private evaluateWith(
@@ -312,33 +256,38 @@ export class ExpressionEvaluator {
   ): RdfTerm | undefined {
     if ("termType" in expression) {
       if (expression.termType === "Variable") {
-        return binding[expression.value];
+        return this.counted(binding[expression.value]);
       }
       if (expression.termType === "Quad") {
         // A triple-term expression (`<<( ?s ?p ?o )>>`) substitutes bound
         // variables into each position; an unbound variable errors.
-        return substituteTripleTerm(expression, binding);
+        return this.counted(
+          substituteTripleTerm(expression, binding, this.limits),
+        );
       }
-      return sparqlTermToRdfTerm(expression as SparqlTerm);
+      return this.counted(sparqlTermToRdfTerm(expression as SparqlTerm));
     }
     if (!("type" in expression)) {
       throw new Error("Unsupported SPARQL expression: tuple");
     }
     if (expression.type === "aggregate") {
       if (aggregates !== undefined) {
-        return aggregates(expression);
+        return countedResult(expression, aggregates(expression), this.limits);
       }
       throw new Error("Unsupported SPARQL expression: aggregate");
     }
-    if (expression.type === "functionCall") {
-      return this.evaluateFunctionCall(
-        expression,
-        binding,
-        aggregates,
-        context,
-      );
-    }
-    return this.evaluateOperation(expression, binding, aggregates, context);
+    const value =
+      expression.type === "functionCall"
+        ? this.evaluateFunctionCall(expression, binding, aggregates, context)
+        : this.evaluateOperation(expression, binding, aggregates, context);
+    this.limits?.countWork(OPERATION_WORK);
+    return this.counted(countedResult(expression, value, this.limits));
+  }
+
+  /** counted counts the work of reading a value, as its user will. */
+  private counted(value: RdfTerm | undefined): RdfTerm | undefined {
+    this.limits?.countReading(value);
+    return value;
   }
 
   /**
@@ -350,9 +299,11 @@ export class ExpressionEvaluator {
     binding: TermBinding,
     context?: ExpressionEvaluationContext,
   ): boolean {
-    return (
-      this.ebv(this.evaluateWith(expression, binding, undefined, context)) ===
-      true
+    return this.filterPassesWithAggregates(
+      expression,
+      binding,
+      undefined,
+      context,
     );
   }
 
@@ -528,8 +479,10 @@ export class ExpressionEvaluator {
         ) {
           return undefined;
         }
-        const len = Array.from(value.value).length;
-        return literal(String(len), namedNode(XSD_INTEGER));
+        return literal(
+          String(countCodePoints(value.value)),
+          namedNode(XSD_INTEGER),
+        );
       }
       case "ucase":
       case "lcase":
@@ -613,6 +566,8 @@ export class ExpressionEvaluator {
         if (val === undefined) {
           return undefined;
         }
+        // A character takes at most three bytes, and a byte three characters.
+        this.limits?.countText(9 * val.value.length);
         const encoded = encodeForUri(val.value);
         if (encoded === undefined) {
           return undefined;
@@ -683,9 +638,13 @@ export class ExpressionEvaluator {
           aggregates,
         );
       case "seconds":
-        return this.seconds(arg(0), binding, aggregates);
+        return dateSeconds(
+          this.evaluateWith(arg(0), binding, aggregates, context),
+        );
       case "timezone":
-        return this.timezone(arg(0), binding, aggregates);
+        return dateTimezone(
+          this.evaluateWith(arg(0), binding, aggregates, context),
+        );
       case "md5":
       case "sha1":
       case "sha256":
@@ -803,6 +762,7 @@ export class ExpressionEvaluator {
         if (dir.value !== "ltr" && dir.value !== "rtl") {
           return undefined;
         }
+        this.limits?.countText(lang.value.length);
         return DataFactory.literal(val.value, {
           language: lang.value,
           direction: dir.value,
@@ -1041,6 +1001,7 @@ export class ExpressionEvaluator {
     if (!baseIri) {
       return value;
     }
+    this.limits?.countText(9 * value.length + baseIri.length);
     try {
       return new URL(value, baseIri).href;
     } catch {
@@ -1122,7 +1083,7 @@ export class ExpressionEvaluator {
       }
     }
     return this.stringResult(
-      result,
+      countedText(result, this.limits),
       commonLang ?? undefined,
       commonDir ?? undefined,
     );
@@ -1173,14 +1134,12 @@ export class ExpressionEvaluator {
     if (lenTerm !== undefined && length === null) {
       return undefined;
     }
-    const codePoints = Array.from(str.value);
     const end = length === null ? Number.POSITIVE_INFINITY : start + length;
     const from = Math.max(start, 1) - 1;
-    const to =
-      end === Number.POSITIVE_INFINITY
-        ? codePoints.length
-        : Math.max(0, Math.floor(end) - 1);
-    const sliced = to <= from ? "" : codePoints.slice(from, to).join("");
+    const sliced = countedText(
+      sliceCodePoints(str.value, from, Math.floor(end) - 1),
+      this.limits,
+    );
     return this.stringResult(
       sliced,
       this.isLangTagged(str) ? str.language : undefined,
@@ -1274,6 +1233,7 @@ export class ExpressionEvaluator {
     if (lang.value === "") {
       return undefined;
     }
+    this.limits?.countText(lang.value.length);
     return literal(value.value, lang.value);
   }
 
@@ -1308,7 +1268,10 @@ export class ExpressionEvaluator {
       const args = expression.args.map((arg) =>
         this.evaluateWith(arg, binding, aggregates, context),
       );
-      return registered(args);
+      const value = registered(args);
+      // countedResult counts the text, but not that of a triple or a language.
+      this.limits?.countText(this.limits.termSize(value ?? null));
+      return value;
     }
     const value = this.evaluateWith(
       expression.args[0] as Expression,
@@ -1395,7 +1358,10 @@ export class ExpressionEvaluator {
       if (numeric === null) {
         return undefined;
       }
-      return literal(numericText(numeric, datatype), namedNode(XSD_STRING));
+      return literal(
+        countedText(numericText(numeric, datatype), this.limits),
+        namedNode(XSD_STRING),
+      );
     }
     return literal(term.value, namedNode(XSD_STRING));
   }
@@ -1555,13 +1521,11 @@ export class ExpressionEvaluator {
       return undefined;
     }
     const index = value.value.indexOf(needle.value);
-    let result: string;
-    if (index === -1) {
-      result = "";
-    } else if (before) {
-      result = value.value.slice(0, index);
-    } else {
-      result = value.value.slice(index + needle.value.length);
+    let result = "";
+    if (index !== -1) {
+      const start = before ? 0 : index + needle.value.length;
+      const end = before ? index : value.value.length;
+      result = countedText(value.value.slice(start, end), this.limits);
     }
     // The first argument's language tag survives only when the needle is
     // found; a missing needle yields the bare empty string.
@@ -1648,7 +1612,13 @@ export class ExpressionEvaluator {
     return (
       matcher &&
       this.stringResult(
-        matcher.replace(value.value, replacement.value),
+        countedReplace(
+          matcher,
+          pattern.value,
+          value.value,
+          replacement.value,
+          this.limits,
+        ),
         this.isLangTagged(value) ? value.language : undefined,
         this.isLangTagged(value) ? (value.direction ?? "") : undefined,
       )
@@ -1766,6 +1736,7 @@ export class ExpressionEvaluator {
         aggregates,
         context,
       );
+      this.limits?.countWork(OPERATION_WORK);
       if (candidate === undefined) {
         sawError = true;
         continue;
@@ -1836,14 +1807,19 @@ export class ExpressionEvaluator {
    * struuid implements STRUUID: a fresh UUID as an xsd:string literal.
    */
   private struuid(): RdfLiteral {
-    return literal(crypto.randomUUID(), namedNode(XSD_STRING));
+    return literal(
+      countedText(crypto.randomUUID(), this.limits),
+      namedNode(XSD_STRING),
+    );
   }
 
   /**
    * uuid implements UUID: a fresh urn:uuid: IRI.
    */
   private uuid(): RdfNamedNode {
-    return namedNode(`urn:uuid:${crypto.randomUUID()}`);
+    return namedNode(
+      countedText(`urn:uuid:${crypto.randomUUID()}`, this.limits),
+    );
   }
 
   /**
@@ -1958,64 +1934,11 @@ export class ExpressionEvaluator {
   }
 
   /**
-   * seconds implements SECONDS: the seconds (including any fraction) of an
-   * xsd:dateTime literal as a decimal literal.
-   */
-  private seconds(
-    expression: Expression,
-    binding: TermBinding,
-    aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
-    context?: ExpressionEvaluationContext,
-  ): RdfLiteral | undefined {
-    const value = this.evaluateWith(expression, binding, aggregates, context);
-    if (
-      value === undefined ||
-      value.termType !== "Literal" ||
-      value.datatype?.value !== XSD_DATETIME
-    ) {
-      return undefined;
-    }
-    const parts = parseDateTime(value.value);
-    if (parts === null) {
-      return undefined;
-    }
-    return literal(
-      formatNumber(parts.seconds, XSD_DECIMAL),
-      namedNode(XSD_DECIMAL),
-    );
-  }
-
-  /**
-   * timezone implements TIMEZONE: the signed UTC offset of an xsd:dateTime
-   * literal as an xsd:dayTimeDuration literal; a literal without a timezone
-   * is an evaluation error.
-   */
-  private timezone(
-    expression: Expression,
-    binding: TermBinding,
-    aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
-    context?: ExpressionEvaluationContext,
-  ): RdfLiteral | undefined {
-    const value = this.evaluateWith(expression, binding, aggregates, context);
-    if (value === undefined || value.termType !== "Literal") {
-      return undefined;
-    }
-    const parts = parseCalendar(value.value, value.datatype?.value ?? "");
-    if (parts === null || !parts.hasTimezone) {
-      return undefined;
-    }
-    return literal(
-      timezoneDurationLexical(parts.timezoneMinutes),
-      namedNode(XSD_DAYTIME_DURATION),
-    );
-  }
-
-  /**
    * hash implements MD5 and the SHA family: the digest of the string
    * argument as lowercase hexadecimal, typed xsd:string.
    */
   private hash(
-    algorithm: "md5" | "sha1" | "sha256" | "sha384" | "sha512",
+    algorithm: HashAlgorithm,
     expression: Expression,
     binding: TermBinding,
     aggregates?: (aggregate: AggregateExpression) => RdfTerm | undefined,
@@ -2025,25 +1948,10 @@ export class ExpressionEvaluator {
     if (value === undefined || this.isLangTagged(value)) {
       return undefined;
     }
-    let digest: string;
-    switch (algorithm) {
-      case "md5":
-        digest = md5Hex(value.value);
-        break;
-      case "sha1":
-        digest = sha1Hex(value.value);
-        break;
-      case "sha256":
-        digest = sha256Hex(value.value);
-        break;
-      case "sha384":
-        digest = sha384Hex(value.value);
-        break;
-      case "sha512":
-        digest = sha512Hex(value.value);
-        break;
-    }
-    return literal(digest, namedNode(XSD_STRING));
+    return literal(
+      hashText(algorithm, value.value, this.limits),
+      namedNode(XSD_STRING),
+    );
   }
 
   /**
@@ -2066,17 +1974,7 @@ export class ExpressionEvaluator {
     ) {
       return undefined;
     }
-    const subjectArm = narrowQuadSubject(subject);
-    const predicateArm = narrowQuadPredicate(predicate);
-    const objectArm = narrowQuadObject(object);
-    if (
-      subjectArm === undefined ||
-      predicateArm === undefined ||
-      objectArm === undefined
-    ) {
-      return undefined;
-    }
-    return quad(subjectArm, predicateArm, objectArm);
+    return buildTripleTerm(subject, predicate, object, this.limits);
   }
 
   /**

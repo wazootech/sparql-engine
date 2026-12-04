@@ -443,6 +443,7 @@ SPARQL updates bypass the query evaluator:
 SparqlRequest.query
   → UpdateEvaluator.executeUpdate()   src/evaluator/update-evaluator.ts
       → one transaction per request (createTransaction) OR direct add/remove
+        (held in memory and written together when a limit is set)
         (several operations in one transaction read through PendingChangesStore)
       → applyOperation per UpdateOperation:
           insert / delete (DATA templates)

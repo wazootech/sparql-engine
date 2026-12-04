@@ -1,6 +1,10 @@
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import { buildQuadIndex, probeQuadIndex } from "@/quad-store.ts";
 import type { QuadIndex } from "@/quad-store.ts";
+import {
+  extendedBinding,
+  patternVariables,
+} from "@/evaluator/extended-binding.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { EMPTY_BINDINGS } from "@/evaluator/join-bindings.ts";
 import {
@@ -58,6 +62,7 @@ export function* joinTriplePatternLazy(
   const predicateIsVariable = isQueryVar(predicate);
   const objectIsVariable = isQueryVar(object);
 
+  const variables = patternVariables(subject, predicate, object);
   const candidateQuads = entry.candidates;
 
   let quadIndex: QuadIndex | null = prebuiltIndex ?? null;
@@ -93,41 +98,9 @@ export function* joinTriplePatternLazy(
         : matchingQuads.filter((item) => sameRdfTerm(item.graph, graphScope));
 
     for (const matchQuad of scopedQuads) {
-      const newBinding = { ...binding };
-      let valid = true;
-
-      if (subjectIsVariable) {
-        const varName = getQueryVarName(subject);
-        const val = matchQuad.subject;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid && predicateIsVariable) {
-        const varName = getQueryVarName(predicate);
-        const val = matchQuad.predicate;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid && objectIsVariable) {
-        const varName = getQueryVarName(object);
-        const val = matchQuad.object;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid) {
-        yield newBinding;
+      const extended = extendedBinding(binding, variables, matchQuad);
+      if (extended !== null) {
+        yield extended;
       }
     }
   }

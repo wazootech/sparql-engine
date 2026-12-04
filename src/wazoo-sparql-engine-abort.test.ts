@@ -1,4 +1,5 @@
 import { DataFactory } from "@/term/mod.ts";
+import { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { SparqlEvaluator } from "@/evaluator/sparql-evaluator.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
 import { MemoryStore as Store } from "@/store/memory-store.ts";
@@ -50,14 +51,18 @@ test("WazooSparqlEngine - pre-aborted signal rejects updates too", async () => {
 
 test("WazooSparqlEngine - boundary check aborts evaluation without the race", async () => {
   // No execute() race here: the rejection can only come from the per-boundary
-  // checkAborted at evaluateBgp entry (the signal is threaded through the
+  // check at evaluateBgp entry (the signal is threaded through the
   // evaluator, issue #122 scope 2).
   const evaluator = new SparqlEvaluator(new Store());
   const query = new SparqlParser().parse("SELECT ?s WHERE { ?s ?p ?o }");
   const controller = new AbortController();
   controller.abort(new Error("stop at boundary"));
   await rejected(
-    () => evaluator.evaluateQuery(query, controller.signal),
+    () =>
+      evaluator.evaluateQuery(
+        query,
+        new ExecutionLimits({ signal: controller.signal }),
+      ),
     Error,
     "stop at boundary",
   );

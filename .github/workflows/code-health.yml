@@ -34,12 +34,12 @@ jobs:
           bench/memory-probe.ts 154
           bench/parse-profile.ts 174
           bench/treemap.ts 449
-          src/evaluator/bgp-evaluator.ts 952
-          src/evaluator/expression-evaluator.ts 1609
-          src/evaluator/path-steps-sync.ts 174
-          src/evaluator/path-steps.ts 175
-          src/evaluator/sparql-evaluator.ts 309
-          src/evaluator/update-evaluator.ts 729
+          src/evaluator/bgp-evaluator.ts 801
+          src/evaluator/expression-evaluator.ts 1547
+          src/evaluator/path-steps-sync.ts 164
+          src/evaluator/path-steps.ts 157
+          src/evaluator/sparql-evaluator.ts 278
+          src/evaluator/update-evaluator.ts 723
           src/parser/ast.ts 255
           src/parser/generate-parser.ts 718
           src/parser/lexer-dispatch.ts 225
@@ -47,7 +47,7 @@ jobs:
           src/parser/sparql-context.ts 1633
           src/parser/turtle-context.ts 692
           src/serialize/xml-results-test-helpers.ts 167
-          src/store/memory-store.ts 193
+          src/store/memory-store.ts 171
           src/wazoo-sparql-engine-test-helpers.ts 136
           test/w3c/runner.ts 806
           ALLOW

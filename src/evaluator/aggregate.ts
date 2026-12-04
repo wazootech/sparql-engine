@@ -1,3 +1,5 @@
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { groupingKeyVariableName } from "@/evaluator/grouping-key.ts";
 import { expressionUsesUnboundVariable } from "@/evaluator/expression-utils.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
@@ -11,8 +13,8 @@ import type { TermBinding } from "@/evaluator/join.ts";
 import {
   groupConcat,
   isAggregateWildcard,
+  isNew,
   minMaxAggregate,
-  solutionKey,
   WILDCARD_MARKER,
 } from "@/evaluator/aggregate-helpers.ts";
 import {
@@ -51,11 +53,12 @@ export function groupSolutions(
     expression: Expression,
     binding: TermBinding,
   ) => RdfTerm | undefined,
+  limits?: ExecutionLimits,
 ): SolutionGroup[] {
   const groups = new Map<string, SolutionGroup>();
   for (const solution of solutions) {
     const key: TermBinding = {};
-    const parts: string[] = [];
+    const values: (RdfTerm | undefined)[] = [];
     for (const entry of grouping) {
       const expr = entry.expression ?? (entry as unknown as Expression);
       const value = evaluate(expr, solution);
@@ -63,13 +66,24 @@ export function groupSolutions(
       if (varName !== undefined && value !== undefined) {
         key[varName] = value;
       }
-      parts.push(value === undefined ? "\u0001" : termKey(value));
+      values.push(value);
     }
-    const groupKey = parts.join("\u0002");
+    let size = 0;
+    for (const value of values) {
+      size += limits?.termSize(value ?? null) ?? 0;
+    }
+    limits?.countBytes(16);
+    limits?.countKey(size);
+    const groupKey = values
+      .map((value) => (value === undefined ? "\u0001" : termKey(value)))
+      .join("\u0002");
     let group = groups.get(groupKey);
     if (group === undefined) {
+      limits?.countCopy(key);
       group = { key, solutions: [] };
       groups.set(groupKey, group);
+    } else {
+      limits?.dropKey(size);
     }
     group.solutions.push(solution);
   }
@@ -99,6 +113,7 @@ export function aggregateValue(
     expression: Expression,
     binding: TermBinding,
   ) => RdfTerm | undefined,
+  limits?: ExecutionLimits,
 ): RdfTerm | undefined {
   const wildcard = isAggregateWildcard(aggregate);
   if (wildcard && aggregate.aggregation !== "count") {
@@ -106,13 +121,12 @@ export function aggregateValue(
   }
   const values: (RdfTerm | undefined)[] = [];
   let failed = false;
-  const distinctSeen = new Set<string>();
+  const seen = new CountedKeys(limits);
   for (const solution of solutions) {
+    limits?.countWork(1);
     let value: RdfTerm | undefined;
-    let key: string;
     if (wildcard) {
       value = WILDCARD_MARKER;
-      key = solutionKey(solution);
     } else {
       // The wildcard check is a runtime test (sparqljs emits {} for it);
       // TS still sees the union, so narrow with a cast.
@@ -122,13 +136,9 @@ export function aggregateValue(
         failed ||
         (value === undefined &&
           !expressionUsesUnboundVariable(expression, solution));
-      key = value === undefined ? "\u0001" : termKey(value);
     }
-    if (aggregate.distinct) {
-      if (distinctSeen.has(key)) {
-        continue;
-      }
-      distinctSeen.add(key);
+    if (aggregate.distinct && !isNew(seen, solution, value, wildcard, limits)) {
+      continue;
     }
     values.push(value);
   }
@@ -143,16 +153,18 @@ export function aggregateValue(
     case "count":
       return integerLiteral(defined.length);
     case "sum":
+      limits?.countSum(defined);
       return sumAggregate(defined);
     case "avg":
+      limits?.countSum(defined);
       return avgAggregate(defined);
     case "min":
     case "max":
-      return minMaxAggregate(aggregate.aggregation, defined);
+      return minMaxAggregate(aggregate.aggregation, defined, limits);
     case "sample":
       return defined.length === 0 ? undefined : defined[0];
     case "group_concat":
-      return groupConcat(aggregate.separator, defined);
+      return groupConcat(aggregate.separator, defined, limits);
     default:
       throw new Error(`Unsupported aggregate: ${aggregate.aggregation}`);
   }

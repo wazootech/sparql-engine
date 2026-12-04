@@ -5,6 +5,8 @@ import type {
   SparqlResponse,
 } from "@/sparql-engine-interface.ts";
 import type { LoadPolicy } from "@/evaluator/load-policy.ts";
+import { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { SparqlLimitError } from "@/sparql-limit-error.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
 import type { SparqlQuery } from "@/parser/ast.ts";
 import { SparqlEvaluator } from "@/evaluator/sparql-evaluator.ts";
@@ -145,7 +147,8 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
    * enforcing timeoutMs and signal (issue #122): the request promise
    * rejects on timeout or abort (Comunica's end-of-request shape), and the
    * composed signal is threaded through the evaluator so cancellation also
-   * lands at the next pattern/join boundary.
+   * lands at the next check inside the evaluator. maxRows and a given
+   * timeoutMs are enforced there too, while rows are being produced.
    */
   public async execute(request: SparqlRequest): Promise<SparqlResponse> {
     // One controller composes the timeout and the caller's signal; aborting
@@ -154,9 +157,15 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
     // is cleared on completion, so a fast query never leaves a pending
     // 30-second timer holding the process open.
     const controller = new AbortController();
+    const limits = new ExecutionLimits({
+      maxRows: request.maxRows,
+      timeoutMs: request.timeoutMs,
+      signal: controller.signal,
+    });
+    const timeoutMs = request.timeoutMs ?? DEFAULT_SPARQL_TIMEOUT_MS;
     const timer = setTimeout(() => {
-      controller.abort(new Error("SPARQL query timed out"));
-    }, request.timeoutMs ?? DEFAULT_SPARQL_TIMEOUT_MS);
+      controller.abort(new SparqlLimitError("time", timeoutMs));
+    }, timeoutMs);
     const callerSignal = request.signal;
     const onCallerAbort = (): void => {
       controller.abort(abortReasonForSignal(callerSignal));
@@ -214,13 +223,13 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
         // The parser folds the request base into the AST when the query has
         // no BASE directive, so ast.base is the effective base either way.
         await Promise.race([
-          this.updateEvaluator.executeUpdate(ast, ast.base ?? baseIri, signal),
+          this.updateEvaluator.executeUpdate(ast, ast.base ?? baseIri, limits),
           abortPromise,
         ]);
         return { kind: "void" };
       }
       return await Promise.race([
-        this.evaluator.evaluateQuery(ast, signal),
+        this.evaluator.evaluateQuery(ast, limits),
         abortPromise,
       ]);
     } finally {

@@ -1,6 +1,11 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import { buildQuadIndex, probeQuadIndex } from "@/quad-store.ts";
 import type { QuadIndex } from "@/quad-store.ts";
+import {
+  extendedBinding,
+  patternVariables,
+} from "@/evaluator/extended-binding.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import {
   getQueryVarName,
@@ -38,12 +43,13 @@ export function joinTriplePattern(
   entry: ScanEntry,
   prebuiltIndex?: QuadIndex | null,
   graphScope?: RdfTerm | null,
+  limits?: ExecutionLimits,
 ): TermBinding[] {
   if (entry.reifies) {
-    return joinReifiesPattern(currentBindings, entry);
+    return joinReifiesPattern(currentBindings, entry, limits);
   }
   if (entry.tripleTermObject) {
-    return joinTripleTermObject(currentBindings, entry);
+    return joinTripleTermObject(currentBindings, entry, limits);
   }
   const subject = entry.subject;
   const predicate = entry.predicate;
@@ -53,6 +59,7 @@ export function joinTriplePattern(
   const predicateIsVariable = isQueryVar(predicate);
   const objectIsVariable = isQueryVar(object);
 
+  const variables = patternVariables(subject, predicate, object);
   const candidateQuads = entry.candidates;
 
   const needsIndex =
@@ -95,7 +102,9 @@ export function joinTriplePattern(
             resolvedSubject,
             resolvedPredicate,
             resolvedObject,
+            limits,
           );
+    limits?.countWork(matchingQuads.length + 1);
     const scopedQuads =
       graphScope === undefined || graphScope === null
         ? matchingQuads
@@ -103,41 +112,10 @@ export function joinTriplePattern(
 
     for (let quadIndex2 = 0; quadIndex2 < scopedQuads.length; quadIndex2++) {
       const matchQuad = scopedQuads[quadIndex2];
-      const newBinding = { ...binding };
-      let valid = true;
-
-      if (subjectIsVariable) {
-        const varName = getQueryVarName(subject);
-        const val = matchQuad.subject;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid && predicateIsVariable) {
-        const varName = getQueryVarName(predicate);
-        const val = matchQuad.predicate;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid && objectIsVariable) {
-        const varName = getQueryVarName(object);
-        const val = matchQuad.object;
-        if (newBinding[varName] && !sameRdfTerm(newBinding[varName], val)) {
-          valid = false;
-        } else {
-          newBinding[varName] = val;
-        }
-      }
-
-      if (valid) {
-        nextBindings.push(newBinding);
+      const extended = extendedBinding(binding, variables, matchQuad);
+      if (extended !== null) {
+        limits?.countRow(extended);
+        nextBindings.push(extended);
       }
     }
   }

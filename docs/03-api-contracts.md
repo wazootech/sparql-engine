@@ -22,6 +22,7 @@ export interface SparqlRequest {
   query: string; // raw SPARQL query or update string
   baseIri?: string; // base for relative IRIs; the query's BASE directive wins (Fork B, #117)
   timeoutMs?: number; // aborts execution after this many milliseconds (defaults to 30 seconds)
+  maxRows?: number; // most rows evaluation may produce (no limit by default)
   signal?: AbortSignal; // aborts the request; execute() rejects with the signal's reason
 }
 ```
@@ -34,6 +35,55 @@ export interface SparqlRequest {
 IRIs, and relative `LOAD` sources). The query's own `BASE` directive wins when
 both are present (decision #117, Fork B — the directive is authoritative per
 SPARQL §4.2, matching Comunica).
+
+### Execution limits
+
+`maxRows` and `timeoutMs` limit one request. Set both limits when you run
+queries you didn't write. A request that reaches either one rejects with
+`SparqlLimitError`:
+
+```typescript
+try {
+  await engine.execute({ query, maxRows: 100_000, timeoutMs: 5_000 });
+} catch (error) {
+  if (error instanceof SparqlLimitError) {
+    error.kind; // "rows" or "time"
+    error.limit; // the limit that was reached
+  }
+}
+```
+
+`errorKind` is always `"sparql-limit"`, for callers that cannot rely on
+`instanceof` across bundles.
+
+- **`maxRows`** counts the rows that evaluation builds, not the rows in the
+  result, and adds them up over the whole request, subqueries and `EXISTS`
+  included. Triple patterns, joins, `OPTIONAL`, `BIND`, `VALUES`, and property
+  paths build rows, and so do the triples of `CONSTRUCT`, `DESCRIBE`, and update
+  templates, and the triples an update finds to delete. `FILTER`, `MINUS`,
+  grouping, sorting, and `LIMIT` do not lower the count.
+
+  It also sets how much a request may read, hold, and compute: each row of the
+  limit makes room for a row of ordinary size. A request over long text, wide
+  rows, or many more triples than it returns can reach the limit with fewer
+  rows. The triples that a store other than `MemoryStore` streams count as they
+  arrive, and the engine closes the stream (`destroy()`, where it has one) when
+  they reach the limit.
+
+- **`timeoutMs`** is checked while the request evaluates, and at each scan of
+  the store. The default of 30 seconds is only a timer.
+- **`signal`** is checked at the same points. Work that never yields does not
+  let anything else abort the signal, so it is not a substitute for a limit.
+
+Limits apply to each request, so a service should also bound how many requests it
+runs at once.
+
+An update that reaches a limit before it commits writes nothing. With
+`createTransaction` its transaction is rolled back. Without it, setting
+`maxRows` or `timeoutMs` makes the engine hold all changes of the request and
+write them together at the end. With neither set, it writes each change as it
+goes. A time limit that passes while an asynchronous `commit()` is under
+way rejects the request, but that commit may still complete.
 
 ```typescript
 export type SparqlResponse =
@@ -434,6 +484,8 @@ Values/classes:
 [`numericValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/numeric.ts),
 [`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts),
 [`sameRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts),
+`SparqlLimitError`,
+`SparqlLimitKind`,
 [`sparqlTermToRdfTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts),
 [`serializeJsonResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/json-results.ts),
 [`serializeXmlResults`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/xml-results.ts),

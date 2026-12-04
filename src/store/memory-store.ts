@@ -5,6 +5,7 @@ import type {
   RdfStream,
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
+import { indexPosition, unindexPosition } from "@/store/index-position.ts";
 import { MemoryStream, subscribeQuadData } from "@/store/quad-stream.ts";
 import { sameRdfTerm, termKey } from "@/term/mod.ts";
 import { DataFactory } from "@/term/data-factory.ts";
@@ -26,47 +27,6 @@ function joinQuadKey(
   graphKey: string,
 ): string {
   return subjectKey + "|" + predicateKey + "|" + objectKey + "|" + graphKey;
-}
-
-/**
- * indexPosition appends a quad to the bucket for the given term key.
- */
-function indexPosition(
-  index: Map<string, RdfQuad[]>,
-  key: string,
-  quad: RdfQuad,
-): void {
-  const bucket = index.get(key);
-  if (bucket) {
-    bucket.push(quad);
-  } else {
-    index.set(key, [quad]);
-  }
-}
-
-/**
- * unindexPosition removes a quad from the bucket for the given term key,
- * dropping the key once its bucket empties. `stored` is the instance the store
- * indexed, so buckets are searched by reference: rebuilding each candidate's key
- * would make removing many quads quadratic in far more than reference checks.
- */
-function unindexPosition(
-  index: Map<string, RdfQuad[]>,
-  key: string,
-  stored: RdfQuad,
-): void {
-  const bucket = index.get(key);
-  if (bucket === undefined) {
-    return;
-  }
-  // Recently added quads are the likeliest to be removed.
-  const position = bucket.lastIndexOf(stored);
-  if (position >= 0) {
-    bucket.splice(position, 1);
-    if (bucket.length === 0) {
-      index.delete(key);
-    }
-  }
 }
 
 /**
@@ -183,40 +143,10 @@ export class MemoryStore implements RdfStore<RdfQuad> {
     object?: RdfTerm | null,
     graph?: RdfTerm | null,
   ): RdfQuad[] {
-    // A constrained position with no indexed quads means nothing can match.
-    if (
-      (subject != null && !this.bySubject.has(termKey(subject))) ||
-      (predicate != null && !this.byPredicate.has(termKey(predicate))) ||
-      (object != null && !this.byObject.has(termKey(object))) ||
-      (graph != null && !this.byGraph.has(termKey(graph)))
-    ) {
-      return [];
-    }
-    // Probe the smallest constrained bucket, then filter the rest positionally
-    // (buckets are never empty: unindexPosition drops empty keys).
-    const constrained: RdfQuad[][] = [];
-    if (subject != null) {
-      constrained.push(this.bySubject.get(termKey(subject))!);
-    }
-    if (predicate != null) {
-      constrained.push(this.byPredicate.get(termKey(predicate))!);
-    }
-    if (object != null) {
-      constrained.push(this.byObject.get(termKey(object))!);
-    }
-    if (graph != null) {
-      constrained.push(this.byGraph.get(termKey(graph))!);
-    }
-
-    if (constrained.length === 0) {
+    const bucket = this.smallestBucket(subject, predicate, object, graph);
+    if (bucket === null) {
       // No constraints: every quad matches, in insertion order.
       return [...this.quads.values()];
-    }
-    let bucket = constrained[0];
-    for (const candidate of constrained) {
-      if (candidate.length < bucket.length) {
-        bucket = candidate;
-      }
     }
     return bucket.filter(
       (quad) =>
@@ -225,6 +155,47 @@ export class MemoryStore implements RdfStore<RdfQuad> {
         (object == null || sameRdfTerm(quad.object, object)) &&
         (graph == null || sameRdfTerm(quad.graph, graph)),
     );
+  }
+
+  /** scanSize returns how many quads getQuads reads to answer a pattern. */
+  public scanSize(
+    subject?: RdfTerm | null,
+    predicate?: RdfTerm | null,
+    object?: RdfTerm | null,
+    graph?: RdfTerm | null,
+  ): number {
+    const bucket = this.smallestBucket(subject, predicate, object, graph);
+    return bucket === null ? this.quads.size : bucket.length;
+  }
+
+  /**
+   * smallestBucket returns the fewest indexed quads that hold every match, or
+   * null when no position is constrained.
+   */
+  private smallestBucket(
+    subject?: RdfTerm | null,
+    predicate?: RdfTerm | null,
+    object?: RdfTerm | null,
+    graph?: RdfTerm | null,
+  ): RdfQuad[] | null {
+    let smallest: RdfQuad[] | null = null;
+    const consider = (
+      index: Map<string, RdfQuad[]>,
+      term: RdfTerm | null | undefined,
+    ): void => {
+      if (term != null) {
+        // A constrained position with no indexed quads means nothing matches.
+        const bucket = index.get(termKey(term)) ?? [];
+        if (smallest === null || bucket.length < smallest.length) {
+          smallest = bucket;
+        }
+      }
+    };
+    consider(this.bySubject, subject);
+    consider(this.byPredicate, predicate);
+    consider(this.byObject, object);
+    consider(this.byGraph, graph);
+    return smallest;
   }
 
   public countQuads(

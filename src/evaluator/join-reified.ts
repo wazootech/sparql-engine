@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import type { RdfBaseQuad } from "@/parser/rdf-terms.ts";
 import { matchPatternTerm } from "@/evaluator/scan-entry.ts";
@@ -12,6 +13,7 @@ import { matchPatternTerm } from "@/evaluator/scan-entry.ts";
 export function joinReifiesPattern(
   currentBindings: TermBinding[],
   entry: ScanEntry,
+  limits?: ExecutionLimits,
 ): TermBinding[] {
   const reifier = entry.subject;
   const tripleTerm = entry.object as RdfBaseQuad;
@@ -22,6 +24,7 @@ export function joinReifiesPattern(
     bindingIndex++
   ) {
     const binding = currentBindings[bindingIndex];
+    limits?.countComparisons(binding, entry.candidates.length * 2);
     for (
       let candidateIndex = 0;
       candidateIndex < entry.candidates.length;
@@ -54,6 +57,7 @@ export function joinReifiesPattern(
       }
       const bound = matchPatternTerm(reifier, candidate.subject, extended);
       if (bound !== null) {
+        limits?.countRow(bound);
         out.push(bound);
       }
     }
@@ -70,6 +74,7 @@ export function joinReifiesPattern(
 export function joinTripleTermObject(
   currentBindings: TermBinding[],
   entry: ScanEntry,
+  limits?: ExecutionLimits,
 ): TermBinding[] {
   const out: TermBinding[] = [];
   for (
@@ -78,6 +83,7 @@ export function joinTripleTermObject(
     bindingIndex++
   ) {
     const binding = currentBindings[bindingIndex];
+    limits?.countComparisons(binding, entry.candidates.length * 2);
     for (
       let candidateIndex = 0;
       candidateIndex < entry.candidates.length;
@@ -105,6 +111,7 @@ export function joinTripleTermObject(
       }
       const bound = matchPatternTerm(entry.object, candidate.object, extended);
       if (bound !== null) {
+        limits?.countRow(bound);
         out.push(bound);
       }
     }

@@ -5,19 +5,19 @@ import type {
 import type { SelectQuery } from "@/parser/sparql-parser.ts";
 import type { SelectSolution } from "@/evaluator/select-solution.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import {
-  copyBoundTerm,
-  joinBindingsArrays,
-} from "@/evaluator/join-bindings.ts";
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import { SOLUTION_BYTES } from "@/evaluator/term-size.ts";
+import { copyBoundTerm } from "@/evaluator/join-bindings.ts";
 import { expressionContainsAggregate } from "@/evaluator/expression-utils.ts";
 import { groupSolutions } from "@/evaluator/aggregate.ts";
 import { havingPasses } from "@/evaluator/select-having.ts";
+import { joinValues } from "@/evaluator/join-values.ts";
 import { orderBindings } from "@/evaluator/select-order.ts";
 import {
   projectionAliases,
   projectSolutionToTermBinding,
 } from "@/evaluator/select-project.ts";
-import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
+import { termKey } from "@/term/mod.ts";
 export { pipelineNeedsExistsIndex } from "@/evaluator/select-having.ts";
 export type { SelectSolution } from "@/evaluator/select-solution.ts";
 /**
@@ -42,21 +42,12 @@ export function applySelectPipeline(
   expressionEvaluator: ExpressionEvaluator,
   context: ExpressionEvaluationContext,
 ): TermBinding[] {
+  const { limits } = context;
   let bindings = rawBindings;
 
   // An empty VALUES block has no rows, so nothing joins with it.
   if (query.values !== undefined) {
-    const rows: TermBinding[] = query.values.map((row) => {
-      const binding: TermBinding = {};
-      for (const name of Object.keys(row)) {
-        const term = row[name];
-        if (term !== undefined) {
-          binding[name.slice(1)] = sparqlTermToRdfTerm(term);
-        }
-      }
-      return binding;
-    });
-    bindings = joinBindingsArrays(bindings, rows);
+    bindings = joinValues(bindings, query.values, limits);
   }
 
   const vars: string[] = [];
@@ -82,12 +73,17 @@ export function applySelectPipeline(
     ) ||
     (query.having ?? []).some(expressionContainsAggregate);
 
+  limits?.countBytes(SOLUTION_BYTES * bindings.length);
   let solutions: SelectSolution[];
   if (hasGrouping || hasAggregates) {
     const ungroupedSolutions: TermBinding[] = bindings;
     const groups = hasGrouping
-      ? groupSolutions(bindings, grouping, (expression, binding) =>
-          expressionEvaluator.evaluate(expression, binding, context),
+      ? groupSolutions(
+          bindings,
+          grouping,
+          (expression, binding) =>
+            expressionEvaluator.evaluate(expression, binding, context),
+          limits,
         )
       : [{ key: {} as TermBinding, solutions: ungroupedSolutions }];
     const grouped: SelectSolution[] = groups.map((group) => ({
@@ -116,16 +112,19 @@ export function applySelectPipeline(
       )
     : solutions;
 
-  const projected: TermBinding[] = ordered.map((solution) =>
-    projectSolutionToTermBinding(
+  const projected: TermBinding[] = ordered.map((solution) => {
+    const row = projectSolutionToTermBinding(
       solution,
       wildcard,
       vars,
       projections,
       expressionEvaluator,
       context,
-    ),
-  );
+    );
+    limits?.countWork(1);
+    limits?.countCopy(row);
+    return row;
+  });
 
   let filteredBindings = projected;
   // REDUCED is a permitted hint to drop duplicates; per the REDUCED decision
@@ -133,16 +132,15 @@ export function applySelectPipeline(
   // stronger than the spec floor and matches Comunica/Oxigraph on ≤100-
   // distinct inputs.
   if (query.distinct || query.reduced) {
-    const seen = new Set<string>();
-    filteredBindings = filteredBindings.filter((b) => {
-      const key = Object.keys(b)
-        .sort()
-        .map((k) => `${k}:${termKey(b[k])}`)
-        .join("\u0000");
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    const seen = new CountedKeys(limits);
+    filteredBindings = filteredBindings.filter((b) =>
+      seen.add(limits?.rowSize(b) ?? 0, () =>
+        Object.keys(b)
+          .sort()
+          .map((k) => `${k}:${termKey(b[k])}`)
+          .join("\u0000"),
+      ),
+    );
   }
   if (query.offset !== undefined) {
     filteredBindings = filteredBindings.slice(query.offset);
@@ -150,13 +148,20 @@ export function applySelectPipeline(
   if (query.limit !== undefined) {
     filteredBindings = filteredBindings.slice(0, query.limit);
   }
-  return filteredBindings.map((b) => {
-    const clean: TermBinding = {};
-    for (const k of Object.keys(b)) {
-      if (!k.startsWith("_:")) {
-        copyBoundTerm(b, clean, k);
-      }
+  return filteredBindings.map(withoutBlankNodes);
+}
+
+/** withoutBlankNodes drops what the query's own blank nodes matched. */
+function withoutBlankNodes(binding: TermBinding): TermBinding {
+  const names = Object.keys(binding);
+  if (!names.some((name) => name.startsWith("_:"))) {
+    return binding;
+  }
+  const clean: TermBinding = {};
+  for (const name of names) {
+    if (!name.startsWith("_:")) {
+      copyBoundTerm(binding, clean, name);
     }
-    return clean;
-  });
+  }
+  return clean;
 }

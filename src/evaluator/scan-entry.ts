@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type {
   RdfBaseQuad,
   RdfQuad,
@@ -17,6 +18,7 @@ import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 export function scanEntry(
   store: RdfSource<RdfQuad>,
   pattern: Triple,
+  limits?: ExecutionLimits,
 ): Promise<ScanEntry> {
   const subject = pattern.subject;
   const predicate = simplePredicate(pattern.predicate);
@@ -29,13 +31,15 @@ export function scanEntry(
   // Reifies patterns scan every `rdf:reifies` statement; the join decomposes
   // each candidate's quoted triple term. Everything else matches positionally.
   const candidates = reifies
-    ? matchQuads(store, null, predicate, null)
+    ? matchQuads(store, null, predicate, null, null, limits)
     : tripleTermObject
       ? matchQuads(
           store,
           patternConstant(subject),
           patternConstant(predicate),
           null,
+          null,
+          limits,
         ).then((quads) =>
           quads.filter((quad) => quad.object.termType === "Quad"),
         )
@@ -44,6 +48,8 @@ export function scanEntry(
           patternConstant(subject),
           patternConstant(predicate),
           patternConstant(object),
+          null,
+          limits,
         );
   return candidates.then((cs): ScanEntry => ({
     subject,

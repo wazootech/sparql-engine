@@ -308,3 +308,18 @@ test("MemoryStore - removing many quads does not rebuild keys per candidate", ()
   assert.ok(performance.now() - started < 5_000);
   assert.strictEqual(store.size, 15_000);
 });
+
+test("MemoryStore.scanSize - is the fewest quads that hold every match", () => {
+  const s = DataFactory.namedNode("urn:s");
+  const p = DataFactory.namedNode("urn:p");
+  const store = new MemoryStore();
+  for (const value of ["1", "2", "3"]) {
+    store.addQuad(s, p, DataFactory.literal(value));
+  }
+  store.addQuad(p, p, s);
+  assert.equal(store.scanSize(), 4);
+  assert.equal(store.scanSize(null, p), 4);
+  assert.equal(store.scanSize(s, p), 3);
+  assert.equal(store.scanSize(s, p, s), 1);
+  assert.equal(store.scanSize(s, null, p), 0);
+});

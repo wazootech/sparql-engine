@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { Term as SparqlTerm } from "@/parser/sparql-parser.ts";
 import { sameRdfTerm, termKey } from "@/term/mod.ts";
@@ -94,22 +95,30 @@ export function* mapBindings<T>(
 export function sharedVars(
   left: TermBinding[],
   right: TermBinding[],
+  limits?: ExecutionLimits,
 ): string[] {
   const rightVars = new Set<string>();
   for (const binding of right) {
-    for (const key of Object.keys(binding)) {
+    const keys = Object.keys(binding);
+    limits?.countWork(2 + keys.length);
+    for (const key of keys) {
       rightVars.add(key);
     }
   }
-  const shared: string[] = [];
+  const shared = new Set<string>();
   for (const binding of left) {
-    for (const key of Object.keys(binding)) {
-      if (rightVars.has(key) && !shared.includes(key)) {
-        shared.push(key);
+    if (shared.size === rightVars.size) {
+      break;
+    }
+    const keys = Object.keys(binding);
+    limits?.countWork(2 + keys.length);
+    for (const key of keys) {
+      if (rightVars.has(key)) {
+        shared.add(key);
       }
     }
   }
-  return shared.sort();
+  return [...shared].sort();
 }
 
 /**
@@ -185,28 +194,4 @@ export function passesOptionalFilter(
   filter: BindingFilter | undefined,
 ): boolean {
   return filter === undefined || filter(merged);
-}
-
-/**
- * joinBindingsArrays joins two materialized binding arrays on shared
- * variables (the array-array inner join): every compatible pair merges into
- * one binding. The select pipeline's grouping/ordering steps are inherently
- * materializing, so its streaming left is collected here rather than streamed
- * (issue #74).
- */
-export function joinBindingsArrays(
-  left: TermBinding[],
-  right: TermBinding[],
-): TermBinding[] {
-  const joined: TermBinding[] = [];
-  for (let leftIndex = 0; leftIndex < left.length; leftIndex++) {
-    const l = left[leftIndex];
-    for (let rightIndex = 0; rightIndex < right.length; rightIndex++) {
-      const r = right[rightIndex];
-      if (bindingsCompatible(l, r)) {
-        joined.push({ ...l, ...r });
-      }
-    }
-  }
-  return joined;
 }

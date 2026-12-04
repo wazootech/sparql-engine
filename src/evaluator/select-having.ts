@@ -13,7 +13,7 @@ import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
 
 /**
  * pipelineNeedsExistsIndex reports whether any expression in the query's
- * projection, ORDER BY, or HAVING clauses contains an EXISTS/NOT EXISTS, in
+ * projection, GROUP BY, ORDER BY, or HAVING clauses contains an EXISTS/NOT EXISTS, in
  * which case the caller must prepare the synchronous EXISTS index before
  * applying the pipeline.
  */
@@ -26,6 +26,9 @@ export function pipelineNeedsExistsIndex(query: SelectQuery): boolean {
     projections.some((v) => expressionContainsExists(v.expression)) ||
     (query.order ?? []).some((clause) =>
       expressionContainsExists(clause.expression),
+    ) ||
+    (query.group ?? []).some((entry) =>
+      expressionContainsExists(entry.expression),
     ) ||
     (query.having ?? []).some(expressionContainsExists)
   );
