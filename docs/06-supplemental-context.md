@@ -15,7 +15,7 @@ architecture, parsing, and execution live in
 | Field                 | Value                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Package               | `@wazootech/sparql-engine` (npm), MIT                                                                                          |
-| Runtime               | Node.js 22+, Bun, Deno and the browser (durable `node:sqlite` store lives in `@worlds/sqlite`, server-only)                    |
+| Runtime               | Node.js 22+, Bun, Deno and the browser (durable `node:sqlite` store lives in `@wazootech/worlds-sqlite`, server-only)          |
 | Runtime dependencies  | **zero** — only type-only `@rdfjs/types`                                                                                       |
 | Dev/test dependencies | `@comunica/query-sparql-rdfjs-lite`, `oxigraph` (WASM), `n3`, `mitata`, `@types/node`                                          |
 | Manifest              | `package.json` (`exports["."]` → `./dist/index.js`, built from `src/mod.ts`)                                                   |
@@ -92,8 +92,8 @@ label identity.
 - **WazooSparqlEngine** — the in-repo engine; must be observably interchangeable
   with the parity reference.
 - **SparqlEngineInterface** — the shared execution contract; single source of
-  truth in this package, re-exported by `@worlds/sdk`.
-- **ComunicaSparqlEngine** — the retired `@worlds/sdk` adapter
+  truth in this package, re-exported by `@wazootech/worlds-sdk`.
+- **ComunicaSparqlEngine** — the retired `@wazootech/worlds-sdk` adapter
   (`@worlds/sdk/comunica`) the wazoo engine used to mirror; removed from the
   SDK, kept only as a parity reference.
 - **Parity reference** — the installed `@comunica/query-sparql-rdfjs-lite`; the

@@ -204,8 +204,8 @@ export type QuadWriteStore = rdfjs.Store & {
 ```
 
 [`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts),
-[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite)'s `SqliteStore`,
-and `@worlds/libsql`'s `LibsqlRdfjsStore` all satisfy it. If neither
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite)'s `SqliteStore`,
+and `@wazootech/worlds-libsql`'s `LibsqlRdfjsStore` all satisfy it. If neither
 `createTransaction` nor `addQuad`/`removeQuad` is available, updates throw a
 clear error.
 
@@ -229,10 +229,10 @@ rethrows. The transaction only buffers, so when a request has several operations
 the engine reads the store with the earlier operations' changes applied on top
 (`PendingChangesStore` in `src/store/pending-changes-store.ts`). On `commit()`,
 the last `add` or `delete` of each quad must win. The reference implementation is
-[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite)'s
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite)'s
 `SqliteStore.createTransaction()` (`BEGIN IMMEDIATE` … `COMMIT`, WAL journaling)
 — see `docs/durable-transactions.md`. The same shape is compatible with
-`@worlds/sdk`'s `Transaction`, so existing durable backends pass their
+`@wazootech/worlds-sdk`'s `Transaction`, so existing durable backends pass their
 transaction objects through unchanged.
 
 ### 3. Pattern-evaluation hook (EXISTS)
@@ -454,5 +454,5 @@ the AST types (`src/parser/ast.ts`), and the evaluator internals — all reachab
 from source but outside the public surface, keeping the published package's
 runtime dependency graph empty. The durable `node:sqlite` store that used to
 ship behind a `./sqlite` subpath moved to
-[`@worlds/sqlite`](https://github.com/wazootech/worlds-sqlite) (2026-08-17) — no
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite) (2026-08-17) — no
 engine entrypoint pulls `node:sqlite` anymore.
