@@ -54,5 +54,5 @@ transaction objects.
 `@wazootech/worlds-sdk` re-exports these types from this package (no duplication). Behavioral deltas vs the retired adapter: `ComunicaSparqlEngine`
 enforced `timeoutMs` and accepted a request-level `baseIri`; the wazoo engine
 honors request `baseIri` (the query's `BASE` directive wins when both are
-present — decision #117, Fork B) and does not yet enforce a timeout (tracked in
-#122). Keep these differences in mind when swapping engines.
+present — decision #117, Fork B) and enforces `timeoutMs` and an optional
+`maxRows` while it evaluates. Keep these differences in mind when swapping engines.

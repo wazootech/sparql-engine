@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import {
   bindingsCompatible,
   EMPTY_BINDINGS,
@@ -6,10 +7,10 @@ import {
 import type { BindingFilter, TermBinding } from "@/evaluator/join-bindings.ts";
 import { passesOptionalFilter } from "@/evaluator/join-bindings.ts";
 import {
-  buildHashIndex,
   compatibleCandidates,
   JOIN_PRODUCT_THRESHOLD,
 } from "@/evaluator/join-hash-index.ts";
+import { buildHashIndex } from "@/evaluator/hash-index.ts";
 
 /**
  * leftJoin implements the OPTIONAL algebra: every left binding is extended
@@ -29,6 +30,7 @@ export function leftJoin(
   left: Iterable<TermBinding>,
   right: TermBinding[],
   filter?: BindingFilter,
+  limits?: ExecutionLimits,
 ): Iterable<TermBinding> {
   if (right.length === 0) {
     return Array.isArray(left) ? left.slice() : left;
@@ -38,9 +40,9 @@ export function leftJoin(
       return EMPTY_BINDINGS;
     }
     if (left.length * right.length <= JOIN_PRODUCT_THRESHOLD) {
-      return [...leftJoinNested(left, right, filter)];
+      return [...leftJoinNested(left, right, filter, limits)];
     }
-    return [...leftJoinHash(left, right, filter)];
+    return [...leftJoinHash(left, right, filter, limits)];
   }
   // Native builds (scriptc) only thread array bindings through group evaluation.
   return EMPTY_BINDINGS;
@@ -50,14 +52,17 @@ function* leftJoinNested(
   left: TermBinding[],
   right: TermBinding[],
   filter?: BindingFilter,
+  limits?: ExecutionLimits,
 ): Generator<TermBinding> {
   for (const l of left) {
     let matched = false;
+    limits?.countComparisons(l, right.length);
     for (const r of right) {
       if (!bindingsCompatible(l, r)) {
         continue;
       }
       const merged = { ...l, ...r };
+      limits?.countRow(merged);
       if (passesOptionalFilter(merged, filter)) {
         yield merged;
         matched = true;
@@ -73,19 +78,21 @@ function* leftJoinHash(
   left: TermBinding[],
   right: TermBinding[],
   filter?: BindingFilter,
+  limits?: ExecutionLimits,
 ): Generator<TermBinding> {
-  const joinVars = sharedVars(left, right);
+  const joinVars = sharedVars(left, right, limits);
   if (joinVars.length === 0) {
-    for (const binding of leftJoinNested(left, right, filter)) {
+    for (const binding of leftJoinNested(left, right, filter, limits)) {
       yield binding;
     }
     return;
   }
-  const index = buildHashIndex(right, joinVars);
+  const index = buildHashIndex(right, joinVars, limits);
   for (const l of left) {
     let matched = false;
-    for (const r of compatibleCandidates(l, joinVars, index, right)) {
+    for (const r of compatibleCandidates(l, joinVars, index, right, limits)) {
       const merged = { ...l, ...r };
+      limits?.countRow(merged);
       if (passesOptionalFilter(merged, filter)) {
         yield merged;
         matched = true;

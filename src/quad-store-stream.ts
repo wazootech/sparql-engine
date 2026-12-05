@@ -1,9 +1,11 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { QuadEventSource } from "@/store/quad-event-source.ts";
 
 /**
- * matchQuadsViaStream drains an RDF/JS store.match stream into an array. The
- * JavaScript-runtime build uses this for generic Source implementations; scriptc replaces this module
+ * matchQuadsViaStream drains an RDF/JS store.match stream into an array, or
+ * closes the stream when the quads reach a limit. The JavaScript-runtime build
+ * uses this for generic Source implementations; scriptc replaces this module
  * with quad-store-stream.native.ts (see cli/tsconfig.json).
  */
 export function matchQuadsViaStream(
@@ -12,16 +14,33 @@ export function matchQuadsViaStream(
   predicate: RdfTerm | null,
   object: RdfTerm | null,
   graph: RdfTerm | null,
+  limits?: ExecutionLimits,
 ): Promise<RdfQuad[]> {
   return new Promise<RdfQuad[]>((resolve, reject) => {
-    const quads: RdfQuad[] = [];
+    limits?.countScan();
+    let quads: RdfQuad[] = [];
+    let stopped = false;
     const stream = store.match(
       subject,
       predicate,
       object,
       graph,
-    ) as unknown as QuadEventSource;
-    stream.on("data", (quad: RdfQuad) => quads.push(quad));
+    ) as unknown as QuadEventSource & { destroy?: () => void };
+    stream.on("data", (quad: RdfQuad) => {
+      if (stopped) {
+        return;
+      }
+      try {
+        limits?.countScannedQuad(quad);
+        quads.push(quad);
+      } catch (error) {
+        stopped = true;
+        quads = [];
+        reject(error);
+        // RDF/JS streams need not have destroy; Node and web-backed ones do.
+        stream.destroy?.();
+      }
+    });
     stream.on("end", () => resolve(quads));
     stream.on("error", reject);
   });

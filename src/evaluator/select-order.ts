@@ -8,12 +8,20 @@ import type { SelectSolution } from "@/evaluator/select-solution.ts";
 import { aggregateResolver } from "@/evaluator/select-resolver.ts";
 import { compareRdfTerms } from "@/term/mod.ts";
 
+/** SortRow is a solution with its sort values, as far as they are known. */
+interface SortRow {
+  solution: SelectSolution;
+  values: (RdfTerm | undefined)[];
+  work: number;
+}
+
 /**
  * orderBindings sorts term bindings by the query's ORDER BY clauses, using
  * the term module's ordering (unbound lowest, then blank nodes, IRIs, and
  * literals; literals by datatype, numeric value, then lexical form, with
  * rdf:dirLangString values tie-broken by base direction). Comparison is
- * stable, so ties keep the evaluation order. Any expression the expression
+ * stable, so ties keep the evaluation order. Each solution's sort values are
+ * evaluated once, when a comparison first needs them. Any expression the expression
  * evaluator supports (variables, constants, builtin function calls) can be
  * sorted on; genuinely unsupported expressions raise a clear error.
  *
@@ -31,63 +39,56 @@ export function orderBindings(
   context?: ExpressionEvaluationContext,
   projectionAliasMap: Map<string, Expression> = new Map(),
 ): SelectSolution[] {
-  const aliasValue = (
+  const sortValue = (
     solution: SelectSolution,
-    alias: Expression,
+    expression: Expression,
   ): RdfTerm | undefined => {
     const resolver =
       solution.group === null
         ? undefined
         : aggregateResolver(solution, expressionEvaluator, context);
     return resolver === undefined
-      ? expressionEvaluator.evaluate(alias, solution.binding, context)
+      ? expressionEvaluator.evaluate(expression, solution.binding, context)
       : expressionEvaluator.evaluateWithAggregates(
-          alias,
+          expression,
           solution.binding,
           resolver,
           context,
         );
   };
-  const comparators = order.map((clause) => ({
-    descending: clause.descending === true,
-    resolve: (solution: SelectSolution): RdfTerm | undefined => {
-      if (
-        "termType" in clause.expression &&
-        clause.expression.termType === "Variable"
-      ) {
-        const alias = projectionAliasMap.get(clause.expression.value);
-        if (alias !== undefined) {
-          return aliasValue(solution, alias);
+  const resolve = (
+    solution: SelectSolution,
+    expression: Expression,
+  ): RdfTerm | undefined => {
+    const alias =
+      "termType" in expression && expression.termType === "Variable"
+        ? projectionAliasMap.get(expression.value)
+        : undefined;
+    return sortValue(solution, alias ?? expression);
+  };
+  const limits = context?.limits;
+  limits?.countBytes(solutions.length * (80 + 24 * order.length));
+  const rows: SortRow[] = solutions.map((solution) => ({
+    solution,
+    values: [],
+    work: 1,
+  }));
+  const compare = (a: SortRow, b: SortRow): number => {
+    for (let index = 0; index < order.length; index++) {
+      for (const row of [a, b]) {
+        if (row.values.length === index) {
+          const value = resolve(row.solution, order[index].expression);
+          row.values.push(value);
+          row.work += limits?.readingWork(value) ?? 0;
         }
       }
-      const resolver =
-        solution.group === null
-          ? undefined
-          : aggregateResolver(solution, expressionEvaluator, context);
-      return resolver === undefined
-        ? expressionEvaluator.evaluate(
-            clause.expression,
-            solution.binding,
-            context,
-          )
-        : expressionEvaluator.evaluateWithAggregates(
-            clause.expression,
-            solution.binding,
-            resolver,
-            context,
-          );
-    },
-  }));
-  return [...solutions].sort((a, b) => {
-    for (const comparator of comparators) {
-      const result = compareRdfTerms(
-        comparator.resolve(a),
-        comparator.resolve(b),
-      );
+      limits?.countWork(a.work + b.work);
+      const result = compareRdfTerms(a.values[index], b.values[index]);
       if (result !== 0) {
-        return comparator.descending ? -result : result;
+        return order[index].descending === true ? -result : result;
       }
     }
     return 0;
-  });
+  };
+  return rows.sort(compare).map((row) => row.solution);
 }

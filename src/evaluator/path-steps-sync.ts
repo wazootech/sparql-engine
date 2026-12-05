@@ -1,8 +1,20 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathElement } from "@/evaluator/path-types.ts";
-import { collectNpsExclusions, npsEnds } from "@/evaluator/path-nps-items.ts";
+import { npsEnds, npsExclusions } from "@/evaluator/path-nps-items.ts";
 import { matchQuadsSync } from "@/evaluator/path-sync.ts";
-import { sameRdfTerm, termKey } from "@/term/mod.ts";
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import { sameRdfTerm } from "@/term/mod.ts";
+
+/**
+ * SyncPathScan is what a path reads and what it may use: the quads of one graph
+ * scope and the request's limits. Every node a path reaches, and the start of
+ * each ? or *, counts as a row.
+ */
+export interface SyncPathScan {
+  candidates: RdfQuad[];
+  limits: ExecutionLimits | undefined;
+}
 
 /**
  * pathStepsSync evaluates one step of a property path from a single anchor
@@ -18,7 +30,7 @@ import { sameRdfTerm, termKey } from "@/term/mod.ts";
  * and negated property sets).
  */
 export function pathStepsSync(
-  candidates: RdfQuad[],
+  scan: SyncPathScan,
   path: PathElement,
   direction: "forward" | "backward",
   term: RdfTerm,
@@ -26,54 +38,36 @@ export function pathStepsSync(
   // A plain IRI is a link path: forward matches outgoing edges, backward
   // matches incoming edges.
   if ("termType" in path) {
-    return direction === "forward"
-      ? matchQuadsSync(candidates, term, path, null).map((q) => q.object)
-      : matchQuadsSync(candidates, null, path, term).map((q) => q.subject);
+    const forward = direction === "forward";
+    scan.limits?.countWork(scan.candidates.length);
+    const quads = matchQuadsSync(
+      scan.candidates,
+      forward ? term : null,
+      path,
+      forward ? null : term,
+    );
+    scan.limits?.countRows(quads.length);
+    return quads.map((q) => (forward ? q.object : q.subject));
   }
 
   switch (path.pathType) {
     case "^":
       // The inverse of a path runs the inner path in the opposite direction.
       return pathStepsSync(
-        candidates,
+        scan,
         path.items[0],
         direction === "forward" ? "backward" : "forward",
         term,
       );
     case "/": {
-      if (direction === "forward") {
-        let current = [term];
-        for (const item of path.items) {
-          const next: RdfTerm[] = [];
-          for (const node of current) {
-            for (const target of pathStepsSync(
-              candidates,
-              item,
-              "forward",
-              node,
-            )) {
-              next.push(target);
-            }
-          }
-          current = next;
-          if (current.length === 0) {
-            break;
-          }
-        }
-        return current;
-      }
+      const items =
+        direction === "forward" ? path.items : path.items.slice().reverse();
       let current = [term];
-      for (let i = path.items.length - 1; i >= 0; i--) {
-        const item = path.items[i];
+      for (const item of items) {
         const next: RdfTerm[] = [];
         for (const node of current) {
-          for (const source of pathStepsSync(
-            candidates,
-            item,
-            "backward",
-            node,
-          )) {
-            next.push(source);
+          for (const end of pathStepsSync(scan, item, direction, node)) {
+            next.push(end);
           }
         }
         current = next;
@@ -89,7 +83,7 @@ export function pathStepsSync(
       // are concatenated, not deduplicated.
       const results: RdfTerm[] = [];
       for (const item of path.items) {
-        for (const target of pathStepsSync(candidates, item, direction, term)) {
+        for (const target of pathStepsSync(scan, item, direction, term)) {
           results.push(target);
         }
       }
@@ -97,9 +91,10 @@ export function pathStepsSync(
     }
     case "?": {
       // Zero-or-one: the anchor itself plus the inner path's targets.
+      scan.limits?.countRows(1);
       const results: RdfTerm[] = [term];
       for (const target of pathStepsSync(
-        candidates,
+        scan,
         path.items[0],
         direction,
         term,
@@ -112,20 +107,19 @@ export function pathStepsSync(
     }
     case "*": {
       // Zero-or-more: reflexive-transitive closure of the inner path.
+      scan.limits?.countRows(1);
       const results: RdfTerm[] = [term];
-      const visited = new Set<string>([termKey(term)]);
+      const visited = new CountedKeys(scan.limits);
+      visited.addTerm(term);
       const queue: RdfTerm[] = [term];
-      while (queue.length > 0) {
-        const current = queue.shift()!;
+      for (const current of queue) {
         for (const target of pathStepsSync(
-          candidates,
+          scan,
           path.items[0],
           direction,
           current,
         )) {
-          const key = termKey(target);
-          if (!visited.has(key)) {
-            visited.add(key);
+          if (visited.addTerm(target)) {
             results.push(target);
             queue.push(target);
           }
@@ -139,28 +133,25 @@ export function pathStepsSync(
       // one or more steps, so when the walk returns to it it is emitted once
       // (and never re-queued, keeping the traversal finite).
       const results: RdfTerm[] = [];
-      const visited = new Set<string>();
+      const visited = new CountedKeys(scan.limits);
       const queue: RdfTerm[] = [term];
-      const startKey = termKey(term);
       let startEmitted = false;
-      while (queue.length > 0) {
-        const current = queue.shift()!;
+      // The loop also visits the terms that it adds.
+      for (const current of queue) {
         for (const target of pathStepsSync(
-          candidates,
+          scan,
           path.items[0],
           direction,
           current,
         )) {
-          const key = termKey(target);
-          if (key === startKey) {
+          if (sameRdfTerm(target, term)) {
             if (!startEmitted) {
               startEmitted = true;
               results.push(target);
             }
             continue;
           }
-          if (!visited.has(key)) {
-            visited.add(key);
+          if (visited.addTerm(target)) {
             results.push(target);
             queue.push(target);
           }
@@ -171,31 +162,39 @@ export function pathStepsSync(
     case "!": {
       // A negated property set is the union of its forward and inverse halves,
       // so one end reached by both appears twice (SPARQL 1.1 §18.2.2.1).
-      const exclusions = collectNpsExclusions(path.items);
+      const exclusions = npsExclusions(path.items, scan.limits);
       const forward = direction === "forward";
+      scan.limits?.countWork(2 * scan.candidates.length);
       const results: RdfTerm[] = [];
       if (exclusions.direct.size > 0) {
         const quads = matchQuadsSync(
-          candidates,
+          scan.candidates,
           forward ? term : null,
           null,
           forward ? null : term,
         );
-        results.push(
-          ...npsEnds(quads, exclusions.direct, forward ? "object" : "subject"),
+        npsEnds(
+          quads,
+          exclusions.direct,
+          forward ? "object" : "subject",
+          results,
         );
       }
       if (exclusions.hasInverse) {
         const quads = matchQuadsSync(
-          candidates,
+          scan.candidates,
           forward ? null : term,
           null,
           forward ? term : null,
         );
-        results.push(
-          ...npsEnds(quads, exclusions.inverse, forward ? "subject" : "object"),
+        npsEnds(
+          quads,
+          exclusions.inverse,
+          forward ? "subject" : "object",
+          results,
         );
       }
+      scan.limits?.countRows(results.length);
       return results;
     }
     default:

@@ -1,4 +1,8 @@
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
+import { PAIR_BYTES } from "@/evaluator/term-size.ts";
+import { graphNodesSync } from "@/evaluator/path-sync.ts";
 import { isMultisetPath } from "@/evaluator/path-types.ts";
 import type { PathEntry, PathPair } from "@/evaluator/path-types.ts";
 import type {
@@ -28,17 +32,19 @@ export async function scanPathEntry(
   path: PropertyPath,
   subject: SparqlTerm,
   object: SparqlTerm,
+  limits?: ExecutionLimits,
 ): Promise<PathEntry> {
+  const scan = { store, limits };
   const pairs: PathPair[] = [];
-  const seen = new Set<string>();
+  const seen = new CountedKeys(limits);
   const allowDuplicates = isMultisetPath(path);
   const addPair = (s: RdfTerm, o: RdfTerm): void => {
+    limits?.countBytes(PAIR_BYTES);
     if (allowDuplicates) {
       pairs.push({ subject: s, object: o });
     } else {
-      const key = `${termKey(s)}\u0000${termKey(o)}`;
-      if (!seen.has(key)) {
-        seen.add(key);
+      const size = (limits?.termSize(s) ?? 0) + (limits?.termSize(o) ?? 0);
+      if (seen.add(size, () => `${termKey(s)}\u0000${termKey(o)}`)) {
         pairs.push({ subject: s, object: o });
       }
     }
@@ -49,38 +55,24 @@ export async function scanPathEntry(
 
   if (subjectConstant) {
     const from = sparqlTermToRdfTerm(subject);
-    for (const target of await pathSteps(store, path, "forward", from)) {
+    for (const target of await pathSteps(scan, path, "forward", from)) {
       addPair(from, target);
     }
   } else if (objectConstant) {
     const to = sparqlTermToRdfTerm(object);
-    for (const source of await pathSteps(store, path, "backward", to)) {
+    for (const source of await pathSteps(scan, path, "backward", to)) {
       addPair(source, to);
     }
   } else {
     // Both endpoints unbound: evaluate forward from every graph node. The
     // reflexive forms (? and *) include the (node, node) pair themselves.
-    for (const node of await graphNodes(store)) {
-      for (const target of await pathSteps(store, path, "forward", node)) {
+    const quads = await matchQuads(store, null, null, null, null, limits);
+    for (const node of graphNodesSync(quads, limits)) {
+      for (const target of await pathSteps(scan, path, "forward", node)) {
         addPair(node, target);
       }
     }
   }
 
   return { subject, object, pairs };
-}
-
-/**
- * graphNodes returns every term appearing as a subject or object of any quad
- * in the store — the node set the reflexive path forms (? and *) are defined
- * over (per SPARQL 1.1 §9.1, matching Comunica, literals count as nodes).
- */
-async function graphNodes(store: RdfSource<RdfQuad>): Promise<RdfTerm[]> {
-  const quads = await matchQuads(store, null, null, null);
-  const nodes = new Map<string, RdfTerm>();
-  for (const quad of quads) {
-    nodes.set(termKey(quad.subject), quad.subject);
-    nodes.set(termKey(quad.object), quad.object);
-  }
-  return [...nodes.values()];
 }

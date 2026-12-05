@@ -1,3 +1,5 @@
+import type { CountedKeys } from "@/evaluator/counted-keys.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import {
   compareRdfTerms,
@@ -13,12 +15,15 @@ const { literal, namedNode } = DataFactory;
 export function minMaxAggregate(
   aggregation: "min" | "max",
   defined: RdfTerm[],
+  limits?: ExecutionLimits,
 ): RdfTerm | undefined {
   if (defined.length === 0) {
     return undefined;
   }
   let best = defined[0];
   for (const value of defined) {
+    limits?.countReading(value);
+    limits?.countReading(best);
     const comparison = compareRdfTerms(value, best);
     if (aggregation === "min" ? comparison < 0 : comparison > 0) {
       best = value;
@@ -30,6 +35,7 @@ export function minMaxAggregate(
 export function groupConcat(
   separator: string | undefined,
   defined: RdfTerm[],
+  limits?: ExecutionLimits,
 ): RdfTerm {
   const parts: string[] = [];
   for (const value of defined) {
@@ -38,7 +44,13 @@ export function groupConcat(
     }
     // Blank nodes have no string form per SPARQL str(); they are excluded.
   }
-  return literal(parts.join(separator ?? " "), namedNode(XSD_STRING));
+  const between = separator ?? " ";
+  let length = between.length * parts.length;
+  for (const part of parts) {
+    length += part.length;
+  }
+  limits?.countText(length);
+  return literal(parts.join(between), namedNode(XSD_STRING));
 }
 
 /**
@@ -65,4 +77,22 @@ export function solutionKey(solution: TermBinding): string {
     .sort()
     .map((name) => `${name}=${termKey(solution[name])}`)
     .join("|");
+}
+
+/** isNew tells whether DISTINCT has not seen a value, or a whole solution. */
+export function isNew(
+  seen: CountedKeys,
+  solution: TermBinding,
+  value: RdfTerm | undefined,
+  wildcard: boolean,
+  limits?: ExecutionLimits,
+): boolean {
+  if (wildcard) {
+    return seen.add(limits?.rowSize(solution) ?? 0, () =>
+      solutionKey(solution),
+    );
+  }
+  return seen.add(limits?.termSize(value ?? null) ?? 0, () =>
+    value === undefined ? "\u0001" : termKey(value),
+  );
 }

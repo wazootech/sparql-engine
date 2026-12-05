@@ -26,7 +26,10 @@ import {
   type BgpEvaluatorOptions,
 } from "@/evaluator/bgp-evaluator.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
-import { checkAborted } from "@/evaluator/abort.ts";
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { defaultReadTextFile } from "@/evaluator/read-text-file.ts";
+import { QUAD_BYTES, STORED_QUAD_BYTES } from "@/evaluator/term-size.ts";
 import {
   buildDatasetStore,
   buildQuadIndex,
@@ -39,11 +42,20 @@ import { quadDedupKey, requireQuadGraph } from "@/term/quad-narrow.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 import { expandReifiedTriples } from "@/evaluator/reified.ts";
 import { isTemplateTriple } from "@/evaluator/query-forms.ts";
-import { templateGraph, templateTriples } from "@/evaluator/update-template.ts";
+import { graphRefOf, type GraphRef } from "@/evaluator/graph-ref.ts";
+import {
+  templateGraph,
+  templateWork,
+  triplesWork,
+  templateTriples,
+} from "@/evaluator/update-template.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
 import { parseTurtleQuads } from "@/parser/turtle-parser.ts";
-import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
+import {
+  MemoryTransaction,
+  writableMemoryStore,
+} from "@/store/memory-transaction.ts";
 import { PendingChangesStore } from "@/store/pending-changes-store.ts";
 
 const { blankNode, quad, defaultGraph } = DataFactory;
@@ -91,28 +103,6 @@ export interface UpdateEvaluatorOptions extends BgpEvaluatorOptions {
 }
 
 /**
- * defaultReadTextFile reads a file through the host runtime when that runtime
- * is Deno or Bun. It reaches them through globalThis rather than the bare
- * globals so the module type-checks under either toolchain, and it imports no
- * `node:` builtin so the published package graph stays free of them.
- */
-function defaultReadTextFile(path: string): Promise<string> {
-  const host = globalThis as {
-    Deno?: { readTextFile(path: string): Promise<string> };
-    Bun?: { file(path: string): { text(): Promise<string> } };
-  };
-  if (host.Deno !== undefined) {
-    return host.Deno.readTextFile(path);
-  }
-  if (host.Bun !== undefined) {
-    return host.Bun.file(path).text();
-  }
-  throw new Error(
-    "LOAD of a local file needs the readTextFile option outside Deno and Bun",
-  );
-}
-
-/**
  * LoadInput is what applyLoad reads. The parser supplies a LOAD's IRI term and
  * optional INTO graph; a hand-built request may instead carry the source as a
  * bare IRI string, so the source stays unknown until it is read defensively.
@@ -121,45 +111,6 @@ interface LoadInput {
   silent?: boolean;
   source?: string;
   destination?: SparqlTerm;
-}
-
-type GraphRef = {
-  default?: boolean;
-  named?: boolean;
-  all?: boolean;
-  name?: SparqlTerm;
-};
-
-/**
- * GraphSpec is the graph-target shape the parser builds for CLEAR/DROP (a
- * keyword flag: default / named / all) and for COPY/MOVE/ADD (type "graph" plus
- * either a default flag or a name). The AST types declare the type-keyed form
- * while the parser emits the flag form, so both are read here.
- */
-interface GraphSpec {
-  type?: "graph" | "default" | "named" | "all";
-  default?: boolean;
-  named?: boolean;
-  all?: boolean;
-  name?: SparqlTerm;
-}
-
-/**
- * graphRefOf converts a grammar graph spec into a GraphRef. The flags are read
- * first because that is the shape the parser emits; the type-keyed arms cover
- * the declared AST form.
- */
-function graphRefOf(spec: GraphSpec): GraphRef {
-  if (spec.default === true || spec.type === "default") {
-    return { default: true };
-  }
-  if (spec.named === true || spec.type === "named") {
-    return { named: true };
-  }
-  if (spec.all === true || spec.type === "all") {
-    return { all: true };
-  }
-  return spec.name === undefined ? { default: true } : { name: spec.name };
 }
 
 /**
@@ -204,91 +155,119 @@ export class UpdateEvaluator {
    * it resolves relative LOAD source IRIs and is the base for relative IRIs
    * inside the loaded document, while a BASE directive in the query wins
    * over it.
+   *
+   * An update stopped by a limit writes nothing. Without createTransaction, an
+   * update with a limit is held back as a whole; one without writes as it goes,
+   * so one that fails keeps the operations before it.
    */
   public async executeUpdate(
     ast: UpdateQuery,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<void> {
     const transaction = this.options.createTransaction?.();
-    if (!transaction) {
-      if (storeKindOf(this.options.store) !== "memory") {
-        throw new Error(
-          "This store does not support SPARQL updates: pass a MemoryStore, " +
-            "or provide createTransaction",
-        );
-      }
-      const writeStore = asMemoryStore(this.options.store);
-      if (
-        typeof writeStore.addQuad !== "function" ||
-        typeof writeStore.removeQuad !== "function"
-      ) {
-        throw new Error(
-          "This store does not support SPARQL updates: pass a store with " +
-            "addQuad/removeQuad or provide createTransaction",
-        );
-      }
-      // Each update operation is a cancellation checkpoint (issue #122).
-      for (const operation of ast.updates) {
-        checkAborted(signal);
-        await this.applyOperation(
-          operation,
-          (item: RdfQuad) => {
-            writeStore.addQuad(item);
-          },
-          (item: RdfQuad) => {
-            writeStore.removeQuad(item);
-          },
+    if (transaction) {
+      try {
+        await this.applyTogether(
+          ast.updates,
+          (item) => void transaction.add(item),
+          (item) => void transaction.delete(item),
           baseIri,
-          signal,
+          limits,
         );
+        limits?.check();
+        await transaction.commit();
+      } catch (error) {
+        transaction.rollback();
+        throw error;
       }
       return;
     }
 
-    // The transaction buffers its writes, so a later operation finds the
-    // changes of the earlier ones through `pending`. One operation alone reads
-    // the store directly.
+    const store = writableMemoryStore(this.options.store);
+    if (limits?.isSet !== true) {
+      for (const operation of ast.updates) {
+        limits?.check();
+        await this.applyOperation(
+          operation,
+          (item) => void store.addQuad(item),
+          (item) => void store.removeQuad(item),
+          baseIri,
+          limits,
+        );
+      }
+      return;
+    }
+    const changes = new MemoryTransaction(store);
+    await this.applyTogether(
+      ast.updates,
+      (item) => changes.add(item),
+      (item) => changes.delete(item),
+      baseIri,
+      limits,
+    );
+    limits.check();
+    changes.commit();
+  }
+
+  /**
+   * applyTogether routes operations to sinks that buffer. A later one
+   * finds the changes of the earlier ones through `pending`. One operation alone
+   * reads the store directly.
+   */
+  private async applyTogether(
+    operations: UpdateOperation[],
+    add: (item: RdfQuad) => void,
+    remove: (item: RdfQuad) => void,
+    baseIri?: string,
+    limits?: ExecutionLimits,
+  ): Promise<void> {
     const pending =
-      ast.updates.length > 1
-        ? new PendingChangesStore(this.options.store)
+      operations.length > 1
+        ? new PendingChangesStore(this.options.store, limits)
         : undefined;
     const evaluator =
       pending === undefined ? this : new UpdateEvaluator(this.options, pending);
-    try {
-      for (const operation of ast.updates) {
-        checkAborted(signal);
-        await evaluator.applyOperation(
-          operation,
-          (item) => {
-            transaction.add(item);
-            pending?.add(item);
-          },
-          (item) => {
-            transaction.delete(item);
-            pending?.delete(item);
-          },
-          baseIri,
-          signal,
-        );
-      }
-      await transaction.commit();
-    } catch (error) {
-      transaction.rollback();
-      throw error;
+    for (const operation of operations) {
+      limits?.check();
+      await evaluator.applyOperation(
+        operation,
+        (item) => {
+          add(item);
+          pending?.add(item);
+        },
+        (item) => {
+          remove(item);
+          pending?.delete(item);
+        },
+        baseIri,
+        limits,
+      );
     }
   }
 
   /**
    * applyOperation routes one update operation to the given add/remove sinks.
+   * Each quad it computes, copies or finds to delete counts as a row; the quads
+   * written out in INSERT DATA and DELETE DATA do not.
    */
   private async applyOperation(
     operation: UpdateOperation,
     add: (item: RdfQuad) => void,
     remove: (item: RdfQuad) => void,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<void> {
+    // The changes of earlier operations are held once more, to read them.
+    const copies = this.source === this.options.store ? 1 : 2;
+    const addRow = (item: RdfQuad): void => {
+      limits?.countChange(item, copies * (STORED_QUAD_BYTES + QUAD_BYTES));
+      add(item);
+    };
+    const removeRow = (item: RdfQuad): void => {
+      limits?.countChange(item, QUAD_BYTES);
+      remove(item);
+    };
     const opType: string | undefined = operation.updateType ?? operation.type;
     if (opType === undefined) {
       throw new Error(`Unsupported SPARQL update operation: missing type`);
@@ -318,11 +297,17 @@ export class UpdateEvaluator {
           return;
         }
         case "insertdelete": {
-          await this.applyDeleteInsert(operation, add, remove, baseIri, signal);
+          await this.applyDeleteInsert(
+            operation,
+            addRow,
+            removeRow,
+            baseIri,
+            limits,
+          );
           return;
         }
         case "deletewhere": {
-          await this.applyDeleteWhere(operation, remove, baseIri, signal);
+          await this.applyDeleteWhere(operation, removeRow, baseIri, limits);
           return;
         }
         default:
@@ -334,17 +319,18 @@ export class UpdateEvaluator {
     switch (operation.type) {
       case "clear":
       case "drop": {
-        await this.applyClear(graphRefOf(operation.graph), remove);
+        await this.applyClear(graphRefOf(operation.graph), removeRow, limits);
         return;
       }
       case "create": {
         return;
       }
       case "add": {
-        await this.applyAdd(
-          graphRefOf(operation.source),
+        const added = graphRefOf(operation.source);
+        this.addQuads(
+          await this.fetchGraphQuads(added, limits),
           graphRefOf(operation.destination),
-          add,
+          addRow,
         );
         return;
       }
@@ -353,9 +339,9 @@ export class UpdateEvaluator {
         // graph to itself is a no-op rather than an emptying.
         const sourceRef = graphRefOf(operation.source);
         const destRef = graphRefOf(operation.destination);
-        const sourceQuads = await this.fetchGraphQuads(sourceRef);
-        await this.applyClear(destRef, remove);
-        this.addQuads(sourceQuads, destRef, add);
+        const sourceQuads = await this.fetchGraphQuads(sourceRef, limits);
+        await this.applyClear(destRef, removeRow, limits);
+        this.addQuads(sourceQuads, destRef, addRow);
         return;
       }
       case "move": {
@@ -365,10 +351,10 @@ export class UpdateEvaluator {
         if (this.sameGraphRef(sourceRef, destRef)) {
           return;
         }
-        const sourceQuads = await this.fetchGraphQuads(sourceRef);
-        await this.applyClear(destRef, remove);
-        this.addQuads(sourceQuads, destRef, add);
-        await this.applyClear(sourceRef, remove);
+        const sourceQuads = await this.fetchGraphQuads(sourceRef, limits);
+        await this.applyClear(destRef, removeRow, limits);
+        this.addQuads(sourceQuads, destRef, addRow);
+        await this.applyClear(sourceRef, removeRow, limits);
         return;
       }
       case "load": {
@@ -385,8 +371,9 @@ export class UpdateEvaluator {
             source: sourceIri,
             destination: operation.destination,
           },
-          add,
+          addRow,
           baseIri,
+          limits,
         );
         return;
       }
@@ -395,41 +382,38 @@ export class UpdateEvaluator {
     }
   }
 
-  private async fetchGraphQuads(graphRef: GraphRef): Promise<RdfQuad[]> {
+  private async fetchGraphQuads(
+    graphRef: GraphRef,
+    limits?: ExecutionLimits,
+  ): Promise<RdfQuad[]> {
     if (!graphRef) return [];
-    if (graphRef.default) {
-      return await matchQuads(this.source, null, null, null, defaultGraph());
-    }
-    if (graphRef.name) {
-      const gTerm = sparqlTermToRdfTerm(graphRef.name);
-      return await matchQuads(this.source, null, null, null, gTerm);
-    }
-    const all = await matchQuads(this.source, null, null, null, null);
-    if (graphRef.named) {
-      return all.filter((q) => q.graph.termType !== "DefaultGraph");
-    }
-    if (graphRef.all) {
-      return all;
-    }
-    return [];
+    const graph = graphRef.default
+      ? defaultGraph()
+      : graphRef.name
+        ? sparqlTermToRdfTerm(graphRef.name)
+        : null;
+    if (graph === null && !graphRef.named && !graphRef.all) return [];
+    const quads = await matchQuads(
+      this.source,
+      null,
+      null,
+      null,
+      graph,
+      limits,
+    );
+    return graph === null && graphRef.named
+      ? quads.filter((q) => q.graph.termType !== "DefaultGraph")
+      : quads;
   }
 
   private async applyClear(
     graphRef: GraphRef,
     remove: (item: RdfQuad) => unknown,
+    limits?: ExecutionLimits,
   ): Promise<void> {
-    const quads = await this.fetchGraphQuads(graphRef);
-    for (const q of quads) {
-      remove(q);
+    for (const item of await this.fetchGraphQuads(graphRef, limits)) {
+      remove(item);
     }
-  }
-
-  private async applyAdd(
-    sourceRef: GraphRef,
-    destRef: GraphRef,
-    add: (item: RdfQuad) => unknown,
-  ): Promise<void> {
-    this.addQuads(await this.fetchGraphQuads(sourceRef), destRef, add);
   }
 
   private addQuads(
@@ -452,6 +436,7 @@ export class UpdateEvaluator {
     op: LoadInput,
     add: (item: RdfQuad) => unknown,
     baseIri?: string,
+    limits?: ExecutionLimits,
   ): Promise<void> {
     const silent = Boolean(op.silent);
     let sourceIri = op.source;
@@ -549,6 +534,8 @@ export class UpdateEvaluator {
         );
       }
     } catch (err) {
+      // SILENT hides a document that fails, not a request that must stop.
+      limits?.check();
       if (silent) return;
       throw err;
     }
@@ -614,7 +601,7 @@ export class UpdateEvaluator {
     add: (item: RdfQuad) => void,
     remove: (item: RdfQuad) => void,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<void> {
     const withGraph = operation.graph
       ? sparqlTermToRdfTerm(operation.graph)
@@ -632,6 +619,7 @@ export class UpdateEvaluator {
         this.source,
         defaultTerms.map((t) => sparqlTermToRdfTerm(t)),
         namedTerms.map((t) => sparqlTermToRdfTerm(t)),
+        limits,
       );
       evaluator = this.bgpEvaluator.forStore(dataset);
     } else if (withGraph !== null) {
@@ -645,14 +633,17 @@ export class UpdateEvaluator {
     const bindings = await evaluator.evaluateBgp(
       operation.where ?? [],
       baseIri,
-      signal,
+      limits,
     );
 
     for (const pattern of operation.delete ?? []) {
-      checkAborted(signal);
-      await this.deleteMatches(pattern, bindings, remove, withGraph);
+      limits?.check();
+      await this.deleteMatches(pattern, bindings, remove, withGraph, limits);
     }
+    limits?.check();
+    const insertWork = templateWork(operation.insert ?? []);
     for (const binding of bindings) {
+      limits?.countWork(insertWork);
       const bnodeMap = new Map<string, RdfBlankNode>();
       for (const pattern of operation.insert ?? []) {
         for (const item of this.instantiateInsertPattern(
@@ -675,17 +666,17 @@ export class UpdateEvaluator {
     operation: InsertDeleteOperation,
     remove: (item: RdfQuad) => unknown,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<void> {
     const wherePatterns = (operation.delete ?? []) as Pattern[];
     const bindings = await this.bgpEvaluator.evaluateBgp(
       wherePatterns,
       baseIri,
-      signal,
+      limits,
     );
     for (const pattern of operation.delete ?? []) {
-      checkAborted(signal);
-      await this.deleteMatches(pattern, bindings, remove);
+      limits?.check();
+      await this.deleteMatches(pattern, bindings, remove, null, limits);
     }
   }
 
@@ -708,6 +699,7 @@ export class UpdateEvaluator {
     bindings: TermBinding[],
     remove: (item: RdfQuad) => unknown,
     withGraph: RdfTerm | null = null,
+    limits?: ExecutionLimits,
   ): Promise<void> {
     if (bindings.length === 0) {
       return;
@@ -722,8 +714,8 @@ export class UpdateEvaluator {
         ? this.convertTerm(graphName, null)
         : (withGraph ?? defaultGraph())
       : null;
-    const triples: Triple[] = templateTriples(pattern);
-    for (const triple of triples) {
+    for (const triple of templateTriples(pattern)) {
+      const work = triplesWork([triple]);
       const scan = this.deleteScanPositions(triple);
       // A variable graph scans every graph and filters per solution below.
       const candidates = await matchQuads(
@@ -732,13 +724,15 @@ export class UpdateEvaluator {
         scan.p,
         scan.o,
         variableGraph ? null : fixedGraph,
+        limits,
       );
       const index = buildQuadIndex(candidates);
       // Quads are removed at most once across all solutions: a second
       // removeQuad for the same quad is a store no-op that still costs an
       // index scan, and buffering duplicate deletes wastes transaction space.
-      const removed = new Set<string>();
+      const removed = new CountedKeys(limits);
       for (const binding of bindings) {
+        limits?.countWork(work);
         let graph: RdfTerm | null = fixedGraph;
         if (variableGraph) {
           const bound = binding[graphName!.value];
@@ -766,17 +760,17 @@ export class UpdateEvaluator {
           subject.kind === "wildcard" ? null : subject.term,
           predicate.kind === "wildcard" ? null : predicate.term,
           object.kind === "wildcard" ? null : object.term,
+          limits,
         );
+        limits?.countWork(matches.length);
         for (const item of matches) {
           if (variableGraph && !sameRdfTerm(item.graph, graph!)) {
             continue;
           }
-          const key = quadDedupKey(item);
-          if (removed.has(key)) {
-            continue;
+          const size = limits?.quadSize(item) ?? 0;
+          if (removed.add(size, () => quadDedupKey(item))) {
+            remove(item);
           }
-          removed.add(key);
-          remove(item);
         }
       }
     }

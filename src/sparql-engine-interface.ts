@@ -22,13 +22,36 @@ export interface SparqlRequest {
   /** Base IRI for the query execution. */
   baseIri?: string;
 
-  /** Query timeout in milliseconds (defaults to 30 seconds). */
+  /**
+   * Query timeout in milliseconds (defaults to 30 seconds). The request rejects
+   * with a SparqlLimitError of kind `time`. A timeout you set is checked while
+   * the request evaluates; the default is only a timer. Set maxRows too when you
+   * run queries you didn't write.
+   */
   timeoutMs?: number;
+
+  /**
+   * maxRows is the most rows the request may produce while it is evaluated.
+   * There is no limit by default. The request rejects with a SparqlLimitError
+   * of kind `rows` on the first row past the limit.
+   *
+   * It is one total for the whole request, not the size of the result. Each
+   * solution that a triple pattern, a join, BIND or VALUES builds counts, and
+   * so does each node a property path reaches and each triple built by
+   * CONSTRUCT, DESCRIBE or an update, or found by an update to delete.
+   * Subqueries and EXISTS count too. FILTER, MINUS, grouping, sorting and
+   * projection add no rows.
+   *
+   * It also sets how much the request may read, hold and compute, in proportion
+   * to maxRows. A request over long text, wide rows or many more triples than it
+   * returns can reach the limit with fewer rows.
+   */
+  maxRows?: number;
 
   /**
    * signal aborts the request: the execute promise rejects (with the
    * signal's reason when it is an Error, else a generic abort error) and
-   * the evaluation is cancelled at the next pattern/join boundary. The
+   * the evaluation is cancelled at its next check. The
    * engine composes it with the timeout — whichever fires first wins.
    */
   signal?: AbortSignal;

@@ -1,9 +1,4 @@
-import type {
-  RdfQuad,
-  RdfQuadGraph,
-  RdfSource,
-  RdfTerm,
-} from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type {
   Expression,
   Pattern,
@@ -27,10 +22,17 @@ import {
   simplePredicate,
   storeVersion,
 } from "@/quad-store.ts";
-import { checkAborted } from "@/evaluator/abort.ts";
-
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import {
-  bindingsCompatible,
+  existsCandidates,
+  existsScope,
+  type ExistsScope,
+  type ExistsSnapshot,
+  namedGraphTerms,
+} from "@/evaluator/exists-scope.ts";
+import { joinValues } from "@/evaluator/join-values.ts";
+import { scanEntries } from "@/evaluator/scan-entries.ts";
+import {
   innerJoin,
   isPropertyPath,
   joinPathPattern,
@@ -53,7 +55,7 @@ import type {
   TermBinding,
 } from "@/evaluator/join.ts";
 import { requireQuadGraph } from "@/term/quad-narrow.ts";
-import { sameRdfTerm, sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
+import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 import {
   BaselineJoinCostEstimator,
   estimateBaselineJoinCost,
@@ -67,27 +69,9 @@ import {
   DP_MAX_PATTERNS,
   searchBestJoinOrder,
 } from "@/planner/join-order-search.ts";
-import {
-  expandReifiedTriples,
-  isReifiesPattern,
-  RDF_REIFIES,
-} from "@/evaluator/reified.ts";
+import { expandReifiedTriples, isReifiesPattern } from "@/evaluator/reified.ts";
 
 export type { TermBinding } from "@/evaluator/join.ts";
-
-/**
- * ExistsSnapshot is one drained, indexed view of the evaluator's store. Each
- * query evaluation resolves its own snapshot once (from the version-cached
- * fields or a fresh drain) and threads it explicitly through the EXISTS
- * hooks — never re-reading the shared cache mid-evaluation — so concurrent
- * execute() calls on one engine cannot swap the snapshot out from under each
- * other (issue #72).
- */
-interface ExistsSnapshot {
-  quads: RdfQuad[];
-  index: QuadIndex;
-  version: number | null;
-}
 
 /**
  * BgpEvaluatorOptions configures BgpEvaluator.
@@ -152,15 +136,11 @@ export class BgpEvaluator {
   private readonly estimator: JoinCostEstimator;
 
   /**
-   * existsQuads and existsIndex are the drained, indexed snapshot of the
-   * evaluator's store that the synchronous EXISTS hooks probe. They are
-   * cached across queries and rebuilt by prepareExistsIndex only when the
-   * store's mutation version changes (or when the store exposes no version).
+   * existsSnapshot is the drained, indexed snapshot of the evaluator's store
+   * that the synchronous EXISTS hooks probe. It is cached across queries and
+   * rebuilt by prepareExistsIndex when the store's mutation version changes.
    */
-  private existsQuads: RdfQuad[] | null = null;
-  private existsIndex: QuadIndex | null = null;
-  /** existsVersion is the store version the snapshot was drained from. */
-  private existsVersion: number | null = null;
+  private existsSnapshot: ExistsSnapshot | null = null;
 
   /** expressionEvaluator evaluates FILTER expressions against solutions. */
   private readonly expressionEvaluator: ExpressionEvaluator;
@@ -184,21 +164,8 @@ export class BgpEvaluator {
   public async evaluateBgp(
     patterns: Pattern[],
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
-    checkAborted(signal);
-    // EXISTS support: when any pattern in the tree uses EXISTS/NOT EXISTS,
-    // the store's quads are drained once into a synchronous index that the
-    // injected hooks probe (the decided sync-hook contract). The snapshot is
-    // cached across queries and invalidated by the store's mutation version,
-    // so updates between queries never see stale data and repeated queries
-    // against an unchanged store skip the drain entirely. The resolved
-    // snapshot is captured for this call and threaded down — a concurrent
-    // call's rebuild never swaps it mid-evaluation.
-    if (patternListContainsExists(patterns)) {
-      checkAborted(signal);
-      await this.prepareExistsIndex();
-    }
     // The top-level evaluation runs against the default graph (matching
     // Comunica, whose plain patterns never see named-graph quads); GRAPH
     // patterns scope further inside. One statistics source is created per
@@ -216,7 +183,7 @@ export class BgpEvaluator {
       defaultScope,
       stats,
       baseIri,
-      signal,
+      limits,
     );
   }
 
@@ -229,7 +196,7 @@ export class BgpEvaluator {
    * resolving at the same time each drain and keep their own snapshot.
    * The SparqlEvaluator calls it for projection / ORDER BY / HAVING
    * expressions when they contain EXISTS even though the WHERE clause does
-   * not.
+   * not. A snapshot of a store without a version is not kept.
    *
    * Prior art: evaluating a correlated EXISTS as a semi-join — probe the
    * (once-drained, once-indexed) candidate set per outer solution instead
@@ -240,26 +207,18 @@ export class BgpEvaluator {
    * @see {@link https://doi.org/10.1145/322234.322238 Bernstein & Chiu, "Using Semi-Joins to Solve Relational Queries," JACM 28(1), 1981, pp. 25–40}
    * @see {@link https://dblp.org/rec/journals/debu/GuptaM95.html Gupta & Mumick, "Maintenance of Materialized Views: Problems, Techniques and Applications," IEEE Data Eng. Bulletin 18(2), 1995, pp. 3–18}
    */
-  public async prepareExistsIndex(): Promise<ExistsSnapshot> {
+  public async prepareExistsIndex(
+    limits?: ExecutionLimits,
+  ): Promise<ExistsSnapshot> {
     const version = storeVersion(this.store);
-    if (
-      this.existsIndex !== null &&
-      this.existsQuads !== null &&
-      version !== null &&
-      this.existsVersion === version
-    ) {
-      return {
-        quads: this.existsQuads,
-        index: this.existsIndex,
-        version: this.existsVersion,
-      };
+    const cached = this.existsSnapshot;
+    if (cached !== null && version !== null && cached.version === version) {
+      return cached;
     }
-    const quads = await matchQuads(this.store, null, null, null);
-    const index = buildQuadIndex(quads);
-    this.existsQuads = quads;
-    this.existsIndex = index;
-    this.existsVersion = version;
-    return { quads, index, version };
+    const quads = await matchQuads(this.store, null, null, null, null, limits);
+    const snapshot = { quads, index: buildQuadIndex(quads), version };
+    this.existsSnapshot = version === null ? null : snapshot;
+    return snapshot;
   }
 
   /**
@@ -305,31 +264,23 @@ export class BgpEvaluator {
     solution: TermBinding,
     graph?: RdfTerm,
     baseIri?: string,
+    limits?: ExecutionLimits,
   ): boolean {
     // Capture the current snapshot once at entry, so a concurrent call's
     // rebuild (issue #72) cannot swap it while this probe is in flight.
-    const index = this.existsIndex;
-    const quads = this.existsQuads;
-    if (index === null || quads === null) {
+    const snapshot = this.existsSnapshot;
+    if (snapshot === null) {
       throw new Error(
         "EXISTS requires a prepared pattern index: call prepareExistsIndex() first",
       );
     }
-    const scopeGraph = graph ?? defaultGraphInstance;
     // The snapshot is filtered to the graph scope exactly once per
     // evaluateExists call; the recursive probes reuse these candidates (see
     // evaluateExistsScoped) instead of re-filtering per nested EXISTS.
-    const candidates = quads.filter((item) =>
-      sameRdfTerm(item.graph, scopeGraph),
-    );
     return this.evaluateExistsScoped(
       pattern,
       solution,
-      candidates,
-      scopeGraph,
-      index,
-      quads,
-      baseIri,
+      existsScope(snapshot, graph ?? defaultGraphInstance, baseIri, limits),
     );
   }
 
@@ -343,24 +294,10 @@ export class BgpEvaluator {
   private evaluateExistsScoped(
     pattern: Pattern,
     solution: TermBinding,
-    candidates: RdfQuad[],
-    graph: RdfTerm,
-    index: QuadIndex,
-    quads: RdfQuad[],
-    baseIri?: string,
+    scope: ExistsScope,
   ): boolean {
     const patterns = pattern.type === "group" ? pattern.patterns : [pattern];
-    return (
-      this.evaluateExistsGroup(
-        patterns,
-        [solution],
-        candidates,
-        graph,
-        index,
-        quads,
-        baseIri,
-      ).length > 0
-    );
+    return this.evaluateExistsGroup(patterns, [solution], scope).length > 0;
   }
 
   /**
@@ -375,26 +312,14 @@ export class BgpEvaluator {
   private evaluateExistsGroup(
     patterns: Pattern[],
     bindings: TermBinding[],
-    candidates: RdfQuad[],
-    graph: RdfTerm,
-    index: QuadIndex,
-    quads: RdfQuad[],
-    baseIri?: string,
+    scope: ExistsScope,
   ): TermBinding[] {
     // The synchronous EXISTS path stays eager (the decided sync-hook
     // contract): every pattern form returns a materialized array, including
     // the join generators collected at each pattern's return.
     let result = bindings;
     for (const pattern of patterns) {
-      result = this.evaluateExistsPattern(
-        pattern,
-        result,
-        candidates,
-        graph,
-        index,
-        quads,
-        baseIri,
-      );
+      result = this.evaluateExistsPattern(pattern, result, scope);
     }
     return result;
   }
@@ -402,24 +327,15 @@ export class BgpEvaluator {
   private evaluateExistsPattern(
     pattern: Pattern,
     bindings: TermBinding[],
-    candidates: RdfQuad[],
-    graph: RdfTerm,
-    index: QuadIndex,
-    quads: RdfQuad[],
-    baseIri?: string,
+    scope: ExistsScope,
   ): TermBinding[] {
+    const { candidates, graph, index, quads, baseIri, limits } = scope;
+    limits?.countPattern();
     const context: ExpressionEvaluationContext = {
       evaluateExists: (subPattern, solution) =>
-        this.evaluateExistsScoped(
-          subPattern,
-          solution,
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
-        ),
+        this.evaluateExistsScoped(subPattern, solution, scope),
       baseIri,
+      limits,
     };
     // The dispatch arms are exhaustive, so the default arm has no typed
     // pattern left to read a discriminant from; keep it as a plain string.
@@ -438,8 +354,9 @@ export class BgpEvaluator {
               triple.predicate,
               triple.subject,
               triple.object,
+              limits,
             );
-            result = joinPathPattern(result, entry);
+            result = joinPathPattern(result, entry, limits);
             continue;
           }
           const predicate = simplePredicate(triple.predicate);
@@ -458,15 +375,7 @@ export class BgpEvaluator {
             // scan every `rdf:reifies` statement in the scope, and
             // triple-term objects scan every quad with a triple-term object
             // (both subsets of the scoped candidates).
-            candidates: reifies
-              ? candidates.filter(
-                  (item) =>
-                    item.predicate.termType === "NamedNode" &&
-                    item.predicate.value === RDF_REIFIES,
-                )
-              : tripleTermObject
-                ? candidates.filter((item) => item.object.termType === "Quad")
-                : candidates,
+            candidates: existsCandidates(scope, reifies, tripleTermObject),
           };
           // The join probes the once-per-query snapshot index with each
           // solution's resolved positions (constants and bound variables)
@@ -476,17 +385,20 @@ export class BgpEvaluator {
           // shared cache mid-evaluation (issue #72). The group materializes
           // the generator at the pattern boundary, so the sync path stays
           // eager.
-          result = joinTriplePattern(result, entry, index, graph);
+          result = joinTriplePattern(result, entry, index, graph, limits);
         }
         return result;
       }
       case "filter":
-        return bindings.filter((binding) =>
-          this.expressionEvaluator.filterPasses(
-            pattern.expression,
-            binding,
-            context,
-          ),
+        return filterBindingsArray(
+          bindings,
+          (binding) =>
+            this.expressionEvaluator.filterPasses(
+              pattern.expression,
+              binding,
+              context,
+            ),
+          limits,
         );
       case "graph": {
         const name = pattern.name;
@@ -496,18 +408,10 @@ export class BgpEvaluator {
         // the empty type).
         const nameTermType: string = name.termType;
         if (name.termType === "NamedNode") {
-          const graphTerm = sparqlTermToRdfTerm(name);
-          const scopedCandidates = quads.filter((item) =>
-            sameRdfTerm(item.graph, graphTerm),
-          );
           return this.evaluateExistsGroup(
             pattern.patterns,
             bindings,
-            scopedCandidates,
-            graphTerm,
-            index,
-            quads,
-            baseIri,
+            existsScope(scope, sparqlTermToRdfTerm(name), baseIri, limits),
           );
         }
         if (name.termType === "Variable") {
@@ -518,35 +422,24 @@ export class BgpEvaluator {
           for (const binding of bindings) {
             const boundGraph = binding[name.value];
             if (boundGraph !== undefined) {
-              const scopedCandidates = quads.filter((item) =>
-                sameRdfTerm(item.graph, boundGraph),
+              const inner = this.evaluateExistsGroup(
+                pattern.patterns,
+                [binding],
+                existsScope(scope, boundGraph, baseIri, limits),
               );
-              result.push(
-                ...this.evaluateExistsGroup(
-                  pattern.patterns,
-                  [binding],
-                  scopedCandidates,
-                  boundGraph,
-                  index,
-                  quads,
-                  baseIri,
-                ),
-              );
+              for (const innerBinding of inner) {
+                result.push(innerBinding);
+              }
             } else {
+              limits?.countWork(quads.length);
               for (const graphTerm of namedGraphTerms(quads)) {
-                const scopedCandidates = quads.filter((item) =>
-                  sameRdfTerm(item.graph, graphTerm),
-                );
                 const inner = this.evaluateExistsGroup(
                   pattern.patterns,
                   [binding],
-                  scopedCandidates,
-                  graphTerm,
-                  index,
-                  quads,
-                  baseIri,
+                  existsScope(scope, graphTerm, baseIri, limits),
                 );
                 for (const innerBinding of inner) {
+                  limits?.countRow(innerBinding);
                   innerBinding[name.value] = graphTerm;
                   result.push(innerBinding);
                 }
@@ -560,7 +453,7 @@ export class BgpEvaluator {
         );
       }
       case "bind":
-        return bindings.map((binding) => {
+        return mapBindingsArray(bindings, (binding) => {
           const value = this.expressionEvaluator.evaluate(
             pattern.expression,
             binding,
@@ -570,33 +463,15 @@ export class BgpEvaluator {
             value === undefined ||
             binding[pattern.variable.value] !== undefined
           ) {
+            limits?.countWork(1);
             return binding;
           }
-          return { ...binding, [pattern.variable.value]: value };
+          const extended = { ...binding, [pattern.variable.value]: value };
+          limits?.countRow(extended);
+          return extended;
         });
-      case "values": {
-        const rows: TermBinding[] = pattern.values.map((row) => {
-          const binding: TermBinding = {};
-          for (const rowName of Object.keys(row)) {
-            const term = row[rowName];
-            if (term !== undefined) {
-              binding[rowName.slice(1)] = sparqlTermToRdfTerm(term);
-            }
-          }
-          return binding;
-        });
-        const joined: TermBinding[] = [];
-        for (let leftIndex = 0; leftIndex < bindings.length; leftIndex++) {
-          const left = bindings[leftIndex];
-          for (let rightIndex = 0; rightIndex < rows.length; rightIndex++) {
-            const right = rows[rightIndex];
-            if (bindingsCompatible(left, right)) {
-              joined.push({ ...left, ...right });
-            }
-          }
-        }
-        return joined;
-      }
+      case "values":
+        return joinValues(bindings, pattern.values, limits);
       case "optional": {
         // The OPTIONAL group's own FILTER expressions are hoisted out and
         // evaluated against each merged binding (left joined with right), so
@@ -612,32 +487,17 @@ export class BgpEvaluator {
             innerPatterns.push(inner);
           }
         }
-        const right = this.evaluateExistsGroup(
-          innerPatterns,
-          [{}],
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
-        );
+        const right = this.evaluateExistsGroup(innerPatterns, [{}], scope);
         return leftJoin(
           bindings,
           right,
           this.optionalExpressionFilter(filters, context),
+          limits,
         ) as unknown as TermBinding[];
       }
       case "minus": {
-        const right = this.evaluateExistsGroup(
-          pattern.patterns,
-          [{}],
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
-        );
-        return minus(bindings, right) as unknown as TermBinding[];
+        const right = this.evaluateExistsGroup(pattern.patterns, [{}], scope);
+        return minus(bindings, right, limits) as unknown as TermBinding[];
       }
       case "union": {
         // Each branch evaluates independently over the graph scope; the union
@@ -645,35 +505,18 @@ export class BgpEvaluator {
         // with the incoming solutions — mirroring Join(P, Union(Q1, Q2)).
         const branchResults: TermBinding[][] = [];
         for (const branch of pattern.patterns) {
-          branchResults.push(
-            this.evaluateExistsGroup(
-              [branch],
-              [{}],
-              candidates,
-              graph,
-              index,
-              quads,
-              baseIri,
-            ),
-          );
+          branchResults.push(this.evaluateExistsGroup([branch], [{}], scope));
         }
         return innerJoin(
           bindings,
           branchResults.flat(),
+          limits,
         ) as unknown as TermBinding[];
       }
       case "group":
         // A nested { ... } block recurses over the same scope, mirroring the
         // main path's group case.
-        return this.evaluateExistsGroup(
-          pattern.patterns,
-          bindings,
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
-        );
+        return this.evaluateExistsGroup(pattern.patterns, bindings, scope);
       case "query": {
         // A subquery inside EXISTS evaluates independently of the enclosing
         // solutions (SPARQL 1.1 §18.2.4: subqueries are evaluated first,
@@ -686,25 +529,14 @@ export class BgpEvaluator {
         const selectQuery = pattern as unknown as SelectQuery;
         const subContext: ExpressionEvaluationContext = {
           evaluateExists: (subPattern, solution) =>
-            this.evaluateExistsScoped(
-              subPattern,
-              solution,
-              candidates,
-              graph,
-              index,
-              quads,
-              baseIri,
-            ),
+            this.evaluateExistsScoped(subPattern, solution, scope),
           baseIri: baseIri ?? selectQuery.base,
+          limits,
         };
         const subRaw = this.evaluateExistsGroup(
           selectQuery.where ?? [],
           [{}],
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
+          scope,
         );
         // The synchronous EXISTS index is guaranteed prepared here — this
         // code only runs from evaluateExists, which guards on it — so
@@ -715,7 +547,11 @@ export class BgpEvaluator {
           this.expressionEvaluator,
           subContext,
         );
-        return innerJoin(bindings, subResults) as unknown as TermBinding[];
+        return innerJoin(
+          bindings,
+          subResults,
+          limits,
+        ) as unknown as TermBinding[];
       }
       default:
         throw new Error(
@@ -755,12 +591,14 @@ export class BgpEvaluator {
   private existsContext(
     store: RdfSource<RdfQuad>,
     baseIri?: string,
+    limits?: ExecutionLimits,
   ): ExpressionEvaluationContext {
     const graph = resolveGraphScope(store);
     return {
       evaluateExists: (pattern: Pattern, solution: TermBinding) =>
-        this.evaluateExists(pattern, solution, graph, baseIri),
+        this.evaluateExists(pattern, solution, graph, baseIri, limits),
       baseIri,
+      limits,
     };
   }
 
@@ -776,31 +614,26 @@ export class BgpEvaluator {
     store: RdfSource<RdfQuad>,
     snapshot: ExistsSnapshot | null,
     baseIri?: string,
+    limits?: ExecutionLimits,
   ): ExpressionEvaluationContext {
     if (snapshot === null) {
       throw new Error(
         "EXISTS requires a prepared pattern index: call prepareExistsIndex() first",
       );
     }
-    const graph = resolveGraphScope(store);
     // The scoped candidates and index are captured once per context, so a
     // concurrent call's rebuild never swaps them mid-evaluation (issue #72).
-    const candidates = snapshot.quads.filter((item) =>
-      sameRdfTerm(item.graph, graph),
+    const scope = existsScope(
+      snapshot,
+      resolveGraphScope(store),
+      baseIri,
+      limits,
     );
-    const { index, quads } = snapshot;
     return {
       evaluateExists: (pattern: Pattern, solution: TermBinding) =>
-        this.evaluateExistsScoped(
-          pattern,
-          solution,
-          candidates,
-          graph,
-          index,
-          quads,
-          baseIri,
-        ),
+        this.evaluateExistsScoped(pattern, solution, scope),
       baseIri,
+      limits,
     };
   }
 
@@ -814,22 +647,17 @@ export class BgpEvaluator {
    */
   public pipelineExistsContext(
     snapshot: ExistsSnapshot,
+    limits?: ExecutionLimits,
   ): ExpressionEvaluationContext {
-    const graph = defaultGraphInstance;
-    const candidates = snapshot.quads.filter((item) =>
-      sameRdfTerm(item.graph, graph),
+    const scope = existsScope(
+      snapshot,
+      defaultGraphInstance,
+      undefined,
+      limits,
     );
-    const { index, quads } = snapshot;
     return {
       evaluateExists: (pattern, solution) =>
-        this.evaluateExistsScoped(
-          pattern,
-          solution,
-          candidates,
-          graph,
-          index,
-          quads,
-        ),
+        this.evaluateExistsScoped(pattern, solution, scope),
     };
   }
 
@@ -867,14 +695,14 @@ export class BgpEvaluator {
     store: RdfSource<RdfQuad>,
     stats: PatternStatistics,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
-    checkAborted(signal);
+    limits?.check();
     // Resolve the EXISTS snapshot once for this group and thread it down, so
     // every hook in the group shares one snapshot reference (issue #72). The
     // version cache makes repeated resolutions cheap for the sequential case.
     const snapshot = patternListContainsExists(patterns)
-      ? await this.prepareExistsIndex()
+      ? await this.prepareExistsIndex(limits)
       : null;
     const nonFilters: Pattern[] = [];
     const filters: Pattern[] = [];
@@ -891,7 +719,7 @@ export class BgpEvaluator {
     // the request is aborted (the per-triple check inside joinBgp covers
     // the joins within a BGP block).
     for (const pattern of nonFilters) {
-      checkAborted(signal);
+      limits?.check();
       result = await this.evaluatePattern(
         pattern,
         result,
@@ -899,11 +727,11 @@ export class BgpEvaluator {
         snapshot,
         stats,
         baseIri,
-        signal,
+        limits,
       );
     }
     for (const filterPattern of filters) {
-      checkAborted(signal);
+      limits?.check();
       result = await this.evaluatePattern(
         filterPattern,
         result,
@@ -911,7 +739,7 @@ export class BgpEvaluator {
         snapshot,
         stats,
         baseIri,
-        signal,
+        limits,
       );
     }
     // Materialize exactly once at the group boundary (an array result — the
@@ -929,7 +757,7 @@ export class BgpEvaluator {
     snapshot: ExistsSnapshot | null,
     stats: PatternStatistics,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
     switch (pattern.type) {
       case "bgp":
@@ -939,18 +767,21 @@ export class BgpEvaluator {
           store,
           snapshot,
           stats,
-          signal,
+          limits,
         );
       case "filter": {
         const context = expressionContainsExists(pattern.expression)
-          ? this.scopedExistsContext(store, snapshot, baseIri)
-          : this.existsContext(store, baseIri);
-        return filterBindingsArray(bindings, (binding) =>
-          this.expressionEvaluator.filterPasses(
-            pattern.expression,
-            binding,
-            context,
-          ),
+          ? this.scopedExistsContext(store, snapshot, baseIri, limits)
+          : this.existsContext(store, baseIri, limits);
+        return filterBindingsArray(
+          bindings,
+          (binding) =>
+            this.expressionEvaluator.filterPasses(
+              pattern.expression,
+              binding,
+              context,
+            ),
+          limits,
         );
       }
       case "optional": {
@@ -973,15 +804,16 @@ export class BgpEvaluator {
           store,
           stats,
           baseIri,
-          signal,
+          limits,
         );
         const context = filters.some(expressionContainsExists)
-          ? this.scopedExistsContext(store, snapshot, baseIri)
-          : this.existsContext(store, baseIri);
+          ? this.scopedExistsContext(store, snapshot, baseIri, limits)
+          : this.existsContext(store, baseIri, limits);
         return leftJoin(
           bindings,
           right,
           this.optionalExpressionFilter(filters, context),
+          limits,
         ) as unknown as TermBinding[];
       }
       case "minus": {
@@ -991,9 +823,9 @@ export class BgpEvaluator {
           store,
           stats,
           baseIri,
-          signal,
+          limits,
         );
-        return minus(bindings, right) as unknown as TermBinding[];
+        return minus(bindings, right, limits) as unknown as TermBinding[];
       }
       case "union": {
         // Each branch evaluates independently over the graph; the union is
@@ -1008,13 +840,14 @@ export class BgpEvaluator {
               store,
               stats,
               baseIri,
-              signal,
+              limits,
             ),
           );
         }
         return innerJoin(
           bindings,
           branchResults.flat(),
+          limits,
         ) as unknown as TermBinding[];
       }
       case "values": {
@@ -1022,27 +855,7 @@ export class BgpEvaluator {
         // the incoming solutions (Join(P, Values(...))): a row's shared
         // variables must agree with the binding it extends, and duplicate
         // rows survive as duplicates.
-        const rows: TermBinding[] = pattern.values.map((row) => {
-          const binding: TermBinding = {};
-          for (const name of Object.keys(row)) {
-            const term = row[name];
-            if (term !== undefined) {
-              binding[name.slice(1)] = sparqlTermToRdfTerm(term);
-            }
-          }
-          return binding;
-        });
-        const joined: TermBinding[] = [];
-        for (let leftIndex = 0; leftIndex < bindings.length; leftIndex++) {
-          const left = bindings[leftIndex];
-          for (let rightIndex = 0; rightIndex < rows.length; rightIndex++) {
-            const right = rows[rightIndex];
-            if (bindingsCompatible(left, right)) {
-              joined.push({ ...left, ...right });
-            }
-          }
-        }
-        return joined;
+        return joinValues(bindings, pattern.values, limits);
       }
       case "bind": {
         // BIND is Extend(P, var, expr) per SPARQL 1.1 §18.2.2.2: the
@@ -1050,8 +863,8 @@ export class BgpEvaluator {
         // evaluation error or a variable already bound (from an outer
         // scope) leaves the solution unchanged.
         const context = expressionContainsExists(pattern.expression)
-          ? this.scopedExistsContext(store, snapshot, baseIri)
-          : this.existsContext(store, baseIri);
+          ? this.scopedExistsContext(store, snapshot, baseIri, limits)
+          : this.existsContext(store, baseIri, limits);
         return mapBindingsArray(bindings, (binding) => {
           const value = this.expressionEvaluator.evaluate(
             pattern.expression,
@@ -1062,9 +875,12 @@ export class BgpEvaluator {
             value === undefined ||
             binding[pattern.variable.value] !== undefined
           ) {
+            limits?.countWork(1);
             return binding;
           }
-          return { ...binding, [pattern.variable.value]: value };
+          const extended = { ...binding, [pattern.variable.value]: value };
+          limits?.countRow(extended);
+          return extended;
         });
       }
       case "graph": {
@@ -1083,7 +899,7 @@ export class BgpEvaluator {
         }
         const graphTerms: RdfTerm[] = [];
         if (graphName.termType === "Variable") {
-          for (const term of await namedGraphs(this.store)) {
+          for (const term of await namedGraphs(this.store, limits)) {
             graphTerms.push(term);
           }
         } else {
@@ -1107,7 +923,7 @@ export class BgpEvaluator {
             scopedStore,
             stats,
             baseIri,
-            signal,
+            limits,
           );
           for (const binding of inner) {
             if (graphName.termType === "Variable") {
@@ -1117,13 +933,15 @@ export class BgpEvaluator {
               if (existing !== undefined && !sameRdfTerm(existing, graphTerm)) {
                 continue;
               }
-              results.push({ ...binding, [graphName.value]: graphTerm });
+              const extended = { ...binding, [graphName.value]: graphTerm };
+              limits?.countRow(extended);
+              results.push(extended);
             } else {
               results.push(binding);
             }
           }
         }
-        return innerJoin(bindings, results) as unknown as TermBinding[];
+        return innerJoin(bindings, results, limits) as unknown as TermBinding[];
       }
       case "group": {
         const groupResult = await this.evaluateGroup(
@@ -1132,9 +950,13 @@ export class BgpEvaluator {
           store,
           stats,
           baseIri,
-          signal,
+          limits,
         );
-        return innerJoin(bindings, groupResult) as unknown as TermBinding[];
+        return innerJoin(
+          bindings,
+          groupResult,
+          limits,
+        ) as unknown as TermBinding[];
       }
       case "service": {
         const silent = Boolean(pattern.silent);
@@ -1145,10 +967,12 @@ export class BgpEvaluator {
             store,
             stats,
             baseIri,
-            signal,
+            limits,
           );
-          return innerJoin(bindings, inner) as unknown as TermBinding[];
+          return innerJoin(bindings, inner, limits) as unknown as TermBinding[];
         } catch (err) {
+          // SILENT hides a failing service, not a request that must stop.
+          limits?.check();
           if (silent) return bindings;
           throw err;
         }
@@ -1160,9 +984,13 @@ export class BgpEvaluator {
         const subResults = await subEvaluator.evaluateSelectTermBindings(
           pattern as unknown as import("@/parser/sparql-parser.ts").SelectQuery,
           baseIri,
-          signal,
+          limits,
         );
-        return innerJoin(bindings, subResults) as unknown as TermBinding[];
+        return innerJoin(
+          bindings,
+          subResults,
+          limits,
+        ) as unknown as TermBinding[];
       }
       default:
         throw new Error(
@@ -1186,7 +1014,7 @@ export class BgpEvaluator {
     store: RdfSource<RdfQuad>,
     snapshot: ExistsSnapshot | null,
     stats: PatternStatistics,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
     // Reified-triple patterns (`<< s p o >>`, annotation `{| ... |}`) expand
     // into plain `rdf:reifies` triples before any scanning or reordering.
@@ -1205,6 +1033,7 @@ export class BgpEvaluator {
         store,
         prebuiltIndex,
         stats,
+        limits,
       );
     }
     // A single-pattern BGP has no chain to stream, so it takes the eager
@@ -1221,28 +1050,38 @@ export class BgpEvaluator {
           triple.predicate,
           triple.subject,
           triple.object,
+          limits,
         );
-        return joinPathPattern(input, entry) as unknown as TermBinding[];
+        return joinPathPattern(
+          input,
+          entry,
+          limits,
+        ) as unknown as TermBinding[];
       }
-      const entry = await scanEntry(store, triple);
-      return joinTriplePattern(input, entry, prebuiltIndex);
+      const entry = await scanEntry(store, triple, limits);
+      return joinTriplePattern(input, entry, prebuiltIndex, null, limits);
     }
     let result: TermBinding[] = bindings;
     for (const triple of expanded) {
       // Per-join cancellation checkpoint (issue #122): each BGP join is a
       // boundary, so an aborted request stops the chain at the next triple.
-      checkAborted(signal);
+      limits?.check();
       if (isPropertyPath(triple.predicate)) {
         const entry = await scanPathEntry(
           store,
           triple.predicate,
           triple.subject,
           triple.object,
+          limits,
         );
-        result = joinPathPattern(result, entry) as unknown as TermBinding[];
+        result = joinPathPattern(
+          result,
+          entry,
+          limits,
+        ) as unknown as TermBinding[];
       } else {
-        const entry = await scanEntry(store, triple);
-        result = joinTriplePattern(result, entry, prebuiltIndex);
+        const entry = await scanEntry(store, triple, limits);
+        result = joinTriplePattern(result, entry, prebuiltIndex, null, limits);
       }
     }
     return result;
@@ -1265,11 +1104,9 @@ export class BgpEvaluator {
     store: RdfSource<RdfQuad>,
     prebuiltIndex: QuadIndex | null,
     stats: PatternStatistics,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
-    const remaining = await Promise.all(
-      triplePatterns.map((pattern) => scanEntry(store, pattern)),
-    );
+    const remaining = await scanEntries(store, triplePatterns, limits);
     // Resolve each pattern's statistics once for this BGP (cached by the
     // per-query source by pattern signature), never inside the join loop.
     const perEntryStats = await Promise.all(
@@ -1297,8 +1134,14 @@ export class BgpEvaluator {
       });
       if (order !== null) {
         for (const index of order) {
-          checkAborted(signal);
-          result = joinTriplePattern(result, remaining[index], prebuiltIndex);
+          limits?.check();
+          result = joinTriplePattern(
+            result,
+            remaining[index],
+            prebuiltIndex,
+            null,
+            limits,
+          );
         }
         return result;
       }
@@ -1306,11 +1149,12 @@ export class BgpEvaluator {
     while (remaining.length > 0) {
       // Per-join cancellation checkpoint (issue #122): the greedy reorder
       // loop checks once per joined pattern.
-      checkAborted(signal);
+      limits?.check();
       let bestIndex = 0;
       let bestCost = Number.POSITIVE_INFINITY;
       for (let index = 0; index < remaining.length; index++) {
         const pattern = remaining[index];
+        limits?.countWork(result.length);
         const cost =
           baselineEstimator !== null
             ? estimateBaselineJoinCost(
@@ -1337,7 +1181,7 @@ export class BgpEvaluator {
         }
       }
       const [chosen] = remaining.splice(bestIndex, 1);
-      result = joinTriplePattern(result, chosen, prebuiltIndex);
+      result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
     }
     return result;
   }
@@ -1384,24 +1228,4 @@ function patternContainsExists(pattern: Pattern): boolean {
     default:
       return false;
   }
-}
-
-/**
- * namedGraphTerms returns every named graph term present in the drained quad
- * snapshot (the synchronous twin of namedGraphs, for the EXISTS evaluator).
- */
-function namedGraphTerms(quads: RdfQuad[]): RdfQuadGraph[] {
-  const seen = new Map<string, RdfQuadGraph>();
-  const out: RdfQuadGraph[] = [];
-  for (let index = 0; index < quads.length; index++) {
-    const item = quads[index];
-    if (item.graph.termType !== "DefaultGraph") {
-      const key = termKey(item.graph);
-      if (!seen.has(key)) {
-        seen.set(key, item.graph);
-        out.push(item.graph);
-      }
-    }
-  }
-  return out;
 }

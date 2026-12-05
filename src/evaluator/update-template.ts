@@ -1,5 +1,6 @@
 /**
- * update-template.ts reads the quad templates of SPARQL 1.1 Update operations.
+ * update-template.ts reads the templates of updates, and the work that those of
+ * updates and CONSTRUCT take.
  */
 
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
@@ -9,6 +10,8 @@ import type {
   Triple,
 } from "@/parser/sparql-parser.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
+import { expandReifiedTriples } from "@/evaluator/reified.ts";
+import { simplePredicate } from "@/quad-store.ts";
 import { sparqlTermToRdfTerm } from "@/term/mod.ts";
 
 /** templateTriples lists the triples of a BGP or named-graph template. */
@@ -20,6 +23,47 @@ export function templateTriples(pattern: Pattern): Triple[] {
     ).patterns?.flatMap((inner) => inner.triples ?? []) ??
     []
   );
+}
+
+/** TRIPLE_WORK is the work of filling in a triple, without its terms. */
+const TRIPLE_WORK = 4;
+
+/** BUILT_TERM_WORK is the work of building a blank node or a triple term. */
+const BUILT_TERM_WORK = 8;
+
+/** termWork returns the work of filling in one term, parts included. */
+function termWork(term: SparqlTerm): number {
+  if (term.termType === "Quad") {
+    return (
+      BUILT_TERM_WORK +
+      termWork(term.subject) +
+      termWork(term.predicate) +
+      termWork(term.object)
+    );
+  }
+  return term.termType === "BlankNode" ? BUILT_TERM_WORK : 1;
+}
+
+/** triplesWork returns the work of filling in triples for one solution. */
+export function triplesWork(triples: Triple[]): number {
+  let work = 0;
+  for (const triple of triples) {
+    work +=
+      TRIPLE_WORK +
+      termWork(triple.subject) +
+      termWork(simplePredicate(triple.predicate)) +
+      termWork(triple.object);
+  }
+  return work;
+}
+
+/** templateWork returns the work of filling in templates for one solution. */
+export function templateWork(patterns: Pattern[]): number {
+  let work = 1;
+  for (const pattern of patterns) {
+    work += triplesWork(expandReifiedTriples(templateTriples(pattern)));
+  }
+  return work;
 }
 
 /**

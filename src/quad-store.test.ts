@@ -30,24 +30,15 @@ const quads: rdfjs.Quad[] = [
   quad(sandra, age, literal("30")),
 ];
 
-test("buildQuadIndex indexes every quad under all three positions", () => {
+test("a quad index buckets the positions that were probed", () => {
   const index = buildQuadIndex(quads);
-  assert.deepStrictEqual(
-    index.bySubject.get("uri:http://example.org/ethan")!.length,
-    3,
-  );
-  assert.deepStrictEqual(
-    index.byPredicate.get("uri:http://example.org/name")!.length,
-    2,
-  );
-  assert.deepStrictEqual(
-    index.byObject.get("uri:http://example.org/gregory")!.length,
+  probeQuadIndex(index, quads, ethan, null, gregory);
+  assert.equal(index.bySubject?.get("uri:http://example.org/ethan")?.length, 3);
+  assert.equal(
+    index.byObject?.get("uri:http://example.org/gregory")?.length,
     1,
   );
-  assert.deepStrictEqual(
-    index.bySubject.get("uri:http://example.org/gregory")!.length,
-    2,
-  );
+  assert.equal(index.byPredicate, null);
 });
 
 test("probeQuadIndex returns candidates when nothing is constrained", () => {

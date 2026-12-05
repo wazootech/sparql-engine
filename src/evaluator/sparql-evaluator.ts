@@ -18,15 +18,16 @@ import type {
 } from "@/parser/sparql-parser.ts";
 import type {
   SparqlAskResults,
-  SparqlBinding,
   SparqlConstructResults,
   SparqlResponse,
   SparqlSelectResults,
-  SparqlValue,
 } from "@/sparql-engine-interface.ts";
 import { isTemplateTriple, solutionsQuery } from "@/evaluator/query-forms.ts";
 import { expandReifiedTriples } from "@/evaluator/reified.ts";
-import { readBoundTerm } from "@/evaluator/join-bindings.ts";
+import { triplesWork } from "@/evaluator/update-template.ts";
+import { selectResults } from "@/evaluator/select-results.ts";
+import { CountedKeys } from "@/evaluator/counted-keys.ts";
+import { QUAD_BYTES } from "@/evaluator/term-size.ts";
 import {
   BgpEvaluator,
   type BgpEvaluatorOptions,
@@ -42,12 +43,9 @@ import {
   simplePredicate,
 } from "@/quad-store.ts";
 import { ExpressionEvaluator } from "@/evaluator/expression-evaluator.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluator.ts";
-import {
-  rdfTermToSparqlValue,
-  sparqlTermToRdfTerm,
-  termKey,
-} from "@/term/mod.ts";
+import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import { freshBlankNode } from "@/term/fresh-blank-node.ts";
@@ -84,29 +82,22 @@ export class SparqlEvaluator {
    */
   private async bgpEvaluatorFor(
     from: { default: SparqlTerm[]; named: SparqlTerm[] } | undefined,
+    limits?: ExecutionLimits,
   ): Promise<BgpEvaluator> {
-    if (
-      from === undefined ||
-      (from.default.length === 0 && from.named.length === 0)
-    ) {
-      return this.bgpEvaluator;
-    }
-    const dataset = await buildDatasetStore(
-      this.store,
-      from.default.map((term) => sparqlTermToRdfTerm(term)),
-      from.named.map((term) => sparqlTermToRdfTerm(term)),
-    );
-    return this.bgpEvaluator.forStore(dataset);
+    const source = await this.datasetFor(from, limits);
+    return source === this.store
+      ? this.bgpEvaluator
+      : this.bgpEvaluator.forStore(source);
   }
 
   /**
    * evaluateQuery processes a parsed SPARQL query and produces a typed SparqlResponse.
-   * The optional signal aborts evaluation at the next pattern/join boundary
-   * (issue #122); the engine's execute() also races it end-of-request.
+   * The optional limits stop evaluation when the request is aborted or reaches
+   * one of them; the engine's execute() also races the end of the request.
    */
   public async evaluateQuery(
     query: SparqlQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<SparqlResponse> {
     switch (query.type) {
       case "query":
@@ -114,19 +105,19 @@ export class SparqlEvaluator {
           case "SELECT":
             return {
               kind: "select",
-              data: await this.evaluateSelect(query, signal),
+              data: await this.evaluateSelect(query, limits),
             };
           case "ASK":
-            return { kind: "ask", data: await this.evaluateAsk(query, signal) };
+            return { kind: "ask", data: await this.evaluateAsk(query, limits) };
           case "CONSTRUCT":
             return {
               kind: "construct",
-              data: await this.evaluateConstruct(query, signal),
+              data: await this.evaluateConstruct(query, limits),
             };
           case "DESCRIBE":
             return {
               kind: "construct",
-              data: await this.evaluateDescribe(query, signal),
+              data: await this.evaluateDescribe(query, limits),
             };
           default:
             throw new Error(
@@ -143,13 +134,13 @@ export class SparqlEvaluator {
   public async evaluateSelectTermBindings(
     query: SelectQuery,
     baseIri?: string,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
-    const evaluator = await this.bgpEvaluatorFor(query.from);
+    const evaluator = await this.bgpEvaluatorFor(query.from, limits);
     const rawBindings = await evaluator.evaluateBgp(
       query.where || [],
       baseIri,
-      signal,
+      limits,
     );
     // Projection / HAVING / ORDER BY expressions share one default-graph
     // scoped candidate set across every solution (once per query) instead of
@@ -157,11 +148,11 @@ export class SparqlEvaluator {
     // actually use EXISTS in the pipeline prepare the index.
     const needsPipelineExists = pipelineNeedsExistsIndex(query);
     const pipelineSnapshot = needsPipelineExists
-      ? await evaluator.prepareExistsIndex()
+      ? await evaluator.prepareExistsIndex(limits)
       : null;
     const effectiveBase = baseIri ?? query.base;
     const existsContext: ExpressionEvaluationContext = needsPipelineExists
-      ? evaluator.pipelineExistsContext(pipelineSnapshot!)
+      ? evaluator.pipelineExistsContext(pipelineSnapshot!, limits)
       : {
           evaluateExists: (pattern: Pattern, solution: TermBinding) =>
             evaluator.evaluateExists(
@@ -169,11 +160,14 @@ export class SparqlEvaluator {
               solution,
               undefined,
               effectiveBase,
+              limits,
             ),
         };
     // Assigned after construction: scriptc has no layout for a two-arm
     // conditional spread (one arm must be empty).
     existsContext.baseIri = effectiveBase;
+    existsContext.limits = limits;
+    limits?.check();
     // The post-BGP SELECT pipeline (VALUES, grouping/aggregates, HAVING,
     // ORDER BY, projection, DISTINCT/REDUCED, OFFSET/LIMIT) is shared with
     // the synchronous EXISTS subquery path — one implementation, two call
@@ -188,44 +182,21 @@ export class SparqlEvaluator {
 
   private async evaluateSelect(
     query: SelectQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<SparqlSelectResults> {
     const termBindings = await this.evaluateSelectTermBindings(
       query,
       query.base,
-      signal,
+      limits,
     );
-    const projected: SparqlBinding[] = termBindings.map(termBindingToWire);
-
-    const vars: string[] = [];
-    let wildcard = false;
-    for (const v of query.variables) {
-      if (v.termType === "Variable") {
-        vars.push(v.value);
-      } else if (v.termType === "Wildcard") {
-        wildcard = true;
-      } else if (v.termType === "VariableExpression") {
-        vars.push(v.variable.value);
-      }
-    }
-
-    return {
-      head: {
-        vars: wildcard
-          ? Array.from(
-              new Set(projected.flatMap((binding) => Object.keys(binding))),
-            )
-          : vars,
-      },
-      results: { bindings: projected },
-    };
+    return selectResults(query, termBindings, limits);
   }
 
   private async evaluateAsk(
     query: AskQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<SparqlAskResults> {
-    const bindings = await this.formSolutions(query, signal);
+    const bindings = await this.formSolutions(query, limits);
     return {
       head: { link: null },
       boolean: bindings.length > 0,
@@ -235,22 +206,22 @@ export class SparqlEvaluator {
   /** formSolutions evaluates the solutions of a query form other than SELECT. */
   private formSolutions(
     query: AskQuery | ConstructQuery | DescribeQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
     return this.evaluateSelectTermBindings(
       solutionsQuery(query),
       query.base,
-      signal,
+      limits,
     );
   }
 
   /**
-   * describeStoreFor returns the RDF/JS source to describe against: the
-   * shared store, or the materialized active dataset for a query with
-   * FROM / FROM NAMED clauses (mirrors bgpEvaluatorFor).
+   * datasetFor returns the RDF/JS source a query reads: the shared store, or
+   * the materialized active dataset for a query with FROM / FROM NAMED clauses.
    */
-  private async describeStoreFor(
+  private async datasetFor(
     from: { default: SparqlTerm[]; named: SparqlTerm[] } | undefined,
+    limits?: ExecutionLimits,
   ): Promise<RdfSource<RdfQuad>> {
     if (
       from === undefined ||
@@ -262,6 +233,7 @@ export class SparqlEvaluator {
       this.store,
       from.default.map((term) => sparqlTermToRdfTerm(term)),
       from.named.map((term) => sparqlTermToRdfTerm(term)),
+      limits,
     );
   }
 
@@ -277,21 +249,23 @@ export class SparqlEvaluator {
    */
   private async evaluateDescribe(
     query: DescribeQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<SparqlConstructResults> {
     // A DESCRIBE with neither WHERE nor VALUES has no solutions to read.
     const bindings =
       query.where?.length || query.values?.length
-        ? await this.formSolutions(query, signal)
+        ? await this.formSolutions(query, limits)
         : [];
 
-    const resources = new Set<RdfTerm>();
+    const resources: RdfTerm[] = [];
+    const described = new CountedKeys(limits);
     const collect = (term: RdfTerm | undefined): void => {
       if (
         term !== undefined &&
-        (term.termType === "NamedNode" || term.termType === "BlankNode")
+        (term.termType === "NamedNode" || term.termType === "BlankNode") &&
+        described.add(limits?.termSize(term) ?? 0, () => termKey(term))
       ) {
-        resources.add(term);
+        resources.push(term);
       }
     };
     for (const variable of query.variables) {
@@ -299,7 +273,7 @@ export class SparqlEvaluator {
       if (targetType === "NamedNode") {
         // DESCRIBE <iri> — the WHERE clause does not add resources.
         const iri = (variable as { value: string }).value;
-        resources.add(DataFactory.namedNode(iri));
+        collect(DataFactory.namedNode(iri));
       } else if (variable.termType === "Variable") {
         const name = variable.value;
         for (const binding of bindings) {
@@ -314,18 +288,24 @@ export class SparqlEvaluator {
       }
     }
 
-    const source = await this.describeStoreFor(query.from);
-    const quads: RdfQuad[] = [];
-    for (const resource of resources) {
-      quads.push(...(await matchQuads(source, resource, null, null)));
-    }
-    const seen = new Set<string>();
+    const source = await this.datasetFor(query.from, limits);
+    const seen = new CountedKeys(limits);
     const graph: RdfQuad[] = [];
-    for (const quad of quads) {
-      const key = quadDedupKey(quad);
-      if (!seen.has(key)) {
-        seen.add(key);
-        graph.push(quad);
+    for (const resource of resources) {
+      const quads = await matchQuads(
+        source,
+        resource,
+        null,
+        null,
+        null,
+        limits,
+      );
+      for (const quad of quads) {
+        limits?.countRows(1);
+        const size = limits?.quadSize(quad) ?? 0;
+        if (seen.add(size, () => quadDedupKey(quad))) {
+          graph.push(quad);
+        }
       }
     }
     return { quads: graph };
@@ -333,17 +313,18 @@ export class SparqlEvaluator {
 
   private async evaluateConstruct(
     query: ConstructQuery,
-    signal?: AbortSignal,
+    limits?: ExecutionLimits,
   ): Promise<SparqlConstructResults> {
     if (!query.template) {
       return { quads: [] };
     }
-    const bindings = await this.formSolutions(query, signal);
+    const bindings = await this.formSolutions(query, limits);
 
     // Reified-triple templates (`<< s p o >>`, annotation `{| ... |}`)
     // expand into a reifier blank node joined to its `rdf:reifies` triple
     // term, so the template instantiates the RDF 1.2 reifier representation.
     const template = expandReifiedTriples(query.template);
+    const work = triplesWork(template);
 
     // SPARQL 1.1 §16.2: the CONSTRUCT result is an RDF graph — a set of
     // triples — so duplicate instantiations collapse. The template
@@ -351,13 +332,14 @@ export class SparqlEvaluator {
     // (issue #74 lazy slice): the intermediate full-instantiation array is
     // never materialized, so peak holds the dedup key set plus the graph
     // instead of that plus every constructed quad.
-    const seen = new Set<string>();
+    const seen = new CountedKeys(limits);
     const graph: RdfQuad[] = [];
     for (const binding of bindings) {
       // Blank nodes in a CONSTRUCT template are fresh per solution mapping
       // (SPARQL 1.1 §16.2.1): the parser expands RDF collections and _:b
       // template terms into shared labels, so remap them per binding.
       const bnodeMap = new Map<string, RdfBlankNode>();
+      limits?.countWork(work);
       for (const t of template) {
         const s = this.resolveConstructTerm(t.subject, binding, bnodeMap);
         const p = this.resolveConstructTerm(
@@ -372,11 +354,10 @@ export class SparqlEvaluator {
             s as RdfQuadSubject,
             p as RdfQuadPredicate,
             o as RdfQuadObject,
-            DataFactory.defaultGraph(),
           );
-          const key = termKey(quad);
-          if (!seen.has(key)) {
-            seen.add(key);
+          limits?.countRows(1);
+          if (seen.add(limits?.quadSize(quad) ?? 0, () => termKey(quad))) {
+            limits?.countBytes(QUAD_BYTES);
             graph.push(quad);
           }
         }
@@ -424,28 +405,4 @@ export class SparqlEvaluator {
     }
     return sparqlTermToRdfTerm(term);
   }
-}
-
-/**
- * termBindingToWire converts a term-space binding to the SparqlValue wire
- * format. Every variable name is a declared string, so no key is coerced in
- * the native build (issue #247).
- */
-function termBindingToWire(binding: TermBinding): SparqlBinding {
-  const wire: SparqlBinding = {};
-  for (const variableName of Object.keys(binding)) {
-    const boundTerm = readBoundTerm(binding, variableName);
-    if (boundTerm !== undefined) {
-      writeWireValue(wire, variableName, rdfTermToSparqlValue(boundTerm));
-    }
-  }
-  return wire;
-}
-
-function writeWireValue(
-  wire: SparqlBinding,
-  variableName: string,
-  value: SparqlValue,
-): void {
-  wire[variableName] = value;
 }

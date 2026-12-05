@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import {
   bindingsCompatible,
   EMPTY_BINDINGS,
@@ -5,10 +6,10 @@ import {
 } from "@/evaluator/join-bindings.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import {
-  buildHashIndex,
   compatibleCandidates,
   JOIN_PRODUCT_THRESHOLD,
 } from "@/evaluator/join-hash-index.ts";
+import { buildHashIndex } from "@/evaluator/hash-index.ts";
 
 /**
  * innerJoin merges two binding sets with a natural join: every compatible
@@ -27,6 +28,7 @@ import {
 export function innerJoin(
   left: Iterable<TermBinding>,
   right: TermBinding[],
+  limits?: ExecutionLimits,
 ): Iterable<TermBinding> {
   if (right.length === 0) {
     return EMPTY_BINDINGS;
@@ -36,9 +38,9 @@ export function innerJoin(
       return EMPTY_BINDINGS;
     }
     if (left.length * right.length <= JOIN_PRODUCT_THRESHOLD) {
-      return [...innerJoinNested(left, right)];
+      return [...innerJoinNested(left, right, limits)];
     }
-    return [...innerJoinHash(left, right)];
+    return [...innerJoinHash(left, right, limits)];
   }
   return EMPTY_BINDINGS;
 }
@@ -46,11 +48,15 @@ export function innerJoin(
 function* innerJoinNested(
   left: TermBinding[],
   right: TermBinding[],
+  limits?: ExecutionLimits,
 ): Generator<TermBinding> {
   for (const l of left) {
+    limits?.countComparisons(l, right.length);
     for (const r of right) {
       if (bindingsCompatible(l, r)) {
-        yield { ...l, ...r };
+        const merged = { ...l, ...r };
+        limits?.countRow(merged);
+        yield merged;
       }
     }
   }
@@ -59,18 +65,21 @@ function* innerJoinNested(
 function* innerJoinHash(
   left: TermBinding[],
   right: TermBinding[],
+  limits?: ExecutionLimits,
 ): Generator<TermBinding> {
-  const joinVars = sharedVars(left, right);
+  const joinVars = sharedVars(left, right, limits);
   if (joinVars.length === 0) {
-    for (const binding of innerJoinNested(left, right)) {
+    for (const binding of innerJoinNested(left, right, limits)) {
       yield binding;
     }
     return;
   }
-  const index = buildHashIndex(right, joinVars);
+  const index = buildHashIndex(right, joinVars, limits);
   for (const l of left) {
-    for (const r of compatibleCandidates(l, joinVars, index, right)) {
-      yield { ...l, ...r };
+    for (const r of compatibleCandidates(l, joinVars, index, right, limits)) {
+      const merged = { ...l, ...r };
+      limits?.countRow(merged);
+      yield merged;
     }
   }
 }

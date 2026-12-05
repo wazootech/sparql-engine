@@ -63,6 +63,8 @@ export function projectSolutionToTermBinding(
     solution.group === null
       ? undefined
       : aggregateResolver(solution, expressionEvaluator, solutionContext);
+  // An expression sees the solution and the values projected before it.
+  const merged: TermBinding = { ...binding };
   for (const varName of vars) {
     const bound = readBoundTerm(binding, varName);
     if (bound) {
@@ -70,22 +72,18 @@ export function projectSolutionToTermBinding(
     }
     const projection = projections.get(varName);
     if (projection !== undefined && !(varName in result)) {
-      const mergedBinding = { ...binding, ...result };
       const value =
         resolver === undefined
-          ? expressionEvaluator.evaluate(
-              projection,
-              mergedBinding,
-              solutionContext,
-            )
+          ? expressionEvaluator.evaluate(projection, merged, solutionContext)
           : expressionEvaluator.evaluateWithAggregates(
               projection,
-              mergedBinding,
+              merged,
               resolver,
               solutionContext,
             );
       if (value !== undefined) {
         writeBoundTerm(result, varName, value);
+        writeBoundTerm(merged, varName, value);
       }
     }
   }

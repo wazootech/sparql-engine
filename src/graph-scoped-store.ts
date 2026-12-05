@@ -1,3 +1,5 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { quadTextBytes, STORED_QUAD_BYTES } from "@/evaluator/term-size.ts";
 import type {
   RdfQuad,
   RdfQuadGraph,
@@ -94,8 +96,9 @@ export class GraphScopedStore implements RdfSource<RdfQuad> {
  */
 export async function namedGraphs(
   store: RdfSource<RdfQuad>,
+  limits?: ExecutionLimits,
 ): Promise<RdfQuadGraph[]> {
-  const quads = await matchQuads(store, null, null, null);
+  const quads = await matchQuads(store, null, null, null, null, limits);
   const graphs = new Map<string, RdfQuadGraph>();
   for (const item of quads) {
     if (item.graph.termType !== "DefaultGraph") {
@@ -119,12 +122,21 @@ export async function buildDatasetStore(
   store: RdfSource<RdfQuad>,
   from: readonly RdfTerm[],
   fromNamed: readonly RdfTerm[],
+  limits?: ExecutionLimits,
 ): Promise<RdfStore> {
   const dataset = new MemoryStore();
+  const countStored = (item: RdfQuad): void => {
+    if (limits?.measures === true) {
+      const size = quadTextBytes(item);
+      limits.countBytes(STORED_QUAD_BYTES + 2 * size);
+      limits.countWork(4 + size / 8);
+    }
+  };
   const seen = new Set<string>();
   for (const graph of from) {
-    const quads = await matchQuads(store, null, null, null, graph);
+    const quads = await matchQuads(store, null, null, null, graph, limits);
     for (const item of quads) {
+      countStored(item);
       const key = quadDedupKey(item);
       if (!seen.has(key)) {
         seen.add(key);
@@ -140,8 +152,9 @@ export async function buildDatasetStore(
     }
   }
   for (const graph of fromNamed) {
-    const quads = await matchQuads(store, null, null, null, graph);
+    const quads = await matchQuads(store, null, null, null, graph, limits);
     for (const item of quads) {
+      countStored(item);
       dataset.addQuad(item);
     }
   }

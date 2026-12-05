@@ -1,3 +1,4 @@
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 
 /**
@@ -10,6 +11,7 @@ export function matchQuadsViaStream(
   _predicate: RdfTerm | null,
   _object: RdfTerm | null,
   _graph: RdfTerm | null,
+  _limits?: ExecutionLimits,
 ): Promise<RdfQuad[]> {
   throw new Error(
     "matchQuads requires a MemoryStore-backed source in native builds",
