@@ -1,4 +1,4 @@
-import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
+import type { RdfBaseQuad, RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import { escapeBlankNodeLabel } from "@/serialize/turtle-escape.ts";
 
 /** BlankNodeLabels maps each blank node label of a document to the label written for it. */
@@ -14,7 +14,7 @@ export type BlankNodeLabels = Map<string, string>;
 export function blankNodeLabels(quads: RdfQuad[]): BlankNodeLabels {
   const labels = new Set<string>();
   for (const quad of quads) {
-    collectLabels(quad, labels);
+    collectQuadLabels(quad, labels);
   }
   const written: BlankNodeLabels = new Map();
   const taken = new Set<string>();
@@ -37,13 +37,18 @@ export function blankNodeLabels(quads: RdfQuad[]): BlankNodeLabels {
   return written;
 }
 
-// Adds the label of every blank node in a term, triple terms included.
+// Adds the label of every blank node in a quad, triple terms included.
+function collectQuadLabels(quad: RdfBaseQuad, labels: Set<string>): void {
+  collectLabels(quad.subject, labels);
+  collectLabels(quad.object, labels);
+  collectLabels(quad.graph, labels);
+}
+
+// Adds the label of a blank node, or of every blank node in a triple term.
 function collectLabels(term: RdfTerm, labels: Set<string>): void {
   if (term.termType === "BlankNode") {
     labels.add(term.value);
   } else if (term.termType === "Quad") {
-    collectLabels(term.subject, labels);
-    collectLabels(term.object, labels);
-    collectLabels(term.graph, labels);
+    collectQuadLabels(term, labels);
   }
 }
