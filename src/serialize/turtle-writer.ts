@@ -1,6 +1,7 @@
-import type { RdfQuad } from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
+import { blankNodeLabels } from "@/serialize/blank-node-labels.ts";
 import { escapeIri } from "@/serialize/turtle-escape.ts";
-import { term } from "@/serialize/turtle-term.ts";
+import { term as writeTerm } from "@/serialize/turtle-term.ts";
 
 /**
  * TurtleWriterFormat selects the serialization dialect:
@@ -13,6 +14,9 @@ import { term } from "@/serialize/turtle-term.ts";
  *   RDF 1.1 N-Triples cannot express them (lossless over lenient).
  */
 export type TurtleFormat = "turtle" | "n-quads" | "n-triples";
+
+/** TermWriter writes one term of the document being serialized. */
+type TermWriter = (t: RdfTerm, prefixes?: Record<string, string>) => string;
 
 /** TurtleWriterOptions configures serializeTurtle. */
 export interface TurtleWriterOptions {
@@ -46,6 +50,8 @@ export function serializeTurtle(
   if (quadArray.length === 0) {
     return "";
   }
+  const labels = blankNodeLabels(quadArray);
+  const term: TermWriter = (t, prefixes = {}) => writeTerm(t, prefixes, labels);
 
   if (format === "n-quads") {
     return (
@@ -98,11 +104,13 @@ export function serializeTurtle(
   }
 
   const lines = [...prefixLines];
-  const defaultStatements = statementLines(defaultGraph, prefixes);
+  const defaultStatements = statementLines(defaultGraph, prefixes, term);
   lines.push(...defaultStatements);
   for (const [graphKey, graphQuads] of byGraph) {
     lines.push(`${graphKey} {`);
-    lines.push(...statementLines(graphQuads, prefixes).map((l) => `  ${l}`));
+    lines.push(
+      ...statementLines(graphQuads, prefixes, term).map((l) => `  ${l}`),
+    );
     lines.push("}");
   }
 
@@ -116,6 +124,7 @@ export function serializeTurtle(
 function statementLines(
   quads: RdfQuad[],
   prefixes: Record<string, string>,
+  term: TermWriter,
 ): string[] {
   const bySubject = new Map<string, RdfQuad[]>();
   for (const q of quads) {

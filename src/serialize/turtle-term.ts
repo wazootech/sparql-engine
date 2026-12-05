@@ -1,4 +1,5 @@
 import type { RdfLiteral, RdfTerm } from "@/parser/rdf-terms.ts";
+import type { BlankNodeLabels } from "@/serialize/blank-node-labels.ts";
 import {
   escapeBlankNodeLabel,
   escapeIri,
@@ -8,23 +9,28 @@ import {
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 const RDF_LANG_STRING = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
 
-/** term serializes a single RDF/JS term (Turtle term grammar). */
+/**
+ * term serializes a single RDF/JS term (Turtle term grammar). A blank node is
+ * written with its label from `labels` when the document picked one.
+ */
 export function term(
   t: RdfTerm,
   prefixes: Record<string, string> = {},
+  labels?: BlankNodeLabels,
 ): string {
   switch (t.termType) {
     case "NamedNode":
       return iriTerm(t.value, prefixes);
     case "BlankNode":
-      return `_:${escapeBlankNodeLabel(t.value)}`;
+      return `_:${labels?.get(t.value) ?? escapeBlankNodeLabel(t.value)}`;
     case "Literal":
       return literalTerm(t, prefixes);
     case "Quad":
-      return `<<( ${term(t.subject, prefixes)} ${term(t.predicate, prefixes)} ${term(
-        t.object,
+      return `<<( ${term(t.subject, prefixes, labels)} ${term(
+        t.predicate,
         prefixes,
-      )} )>>`;
+        labels,
+      )} ${term(t.object, prefixes, labels)} )>>`;
     default:
       throw new Error(
         `Cannot serialize ${t.termType} term in Turtle: ${t.value}`,
