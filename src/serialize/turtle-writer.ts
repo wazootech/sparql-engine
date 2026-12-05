@@ -51,7 +51,7 @@ export function serializeTurtle(
     return "";
   }
   const labels = blankNodeLabels(quadArray);
-  const term: TermWriter = (t, prefixes = {}) => writeTerm(t, prefixes, labels);
+  const term: TermWriter = (t, prefixes = {}) => writeTerm(t, labels, prefixes);
 
   if (format === "n-quads") {
     return (

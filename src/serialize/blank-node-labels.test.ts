@@ -10,12 +10,15 @@ test("blankNodeLabels keeps a safe label and suffixes an escaped one that collid
   const labels = blankNodeLabels([
     quad(blankNode("a..b"), p, blankNode("a._x2E_b")),
     quad(blankNode("a._x2E_b_1"), p, blankNode(".c")),
+    // Escapes to "a._x2E_b_2", which "a..b" took first.
+    quad(blankNode("a..b_2"), p, blankNode("a..b")),
   ]);
   assert.deepStrictEqual(Object.fromEntries(labels), {
     "a._x2E_b": "a._x2E_b",
     "a._x2E_b_1": "a._x2E_b_1",
     "a..b": "a._x2E_b_2",
     ".c": "_x2E_c",
+    "a..b_2": "a._x2E_b_2_1",
   });
 });
 
