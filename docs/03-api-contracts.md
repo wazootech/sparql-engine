@@ -71,7 +71,8 @@ try {
   they reach the limit.
 
 - **`timeoutMs`** is checked while the request evaluates, and at each scan of
-  the store. The default of 30 seconds is only a timer.
+  the store, so a query that never yields still stops near its deadline. The
+  default of 30 seconds is checked the same way.
 - **`signal`** is checked at the same points. Work that never yields does not
   let anything else abort the signal, so it is not a substitute for a limit.
 
@@ -82,7 +83,7 @@ An update that reaches a limit before it commits writes nothing. With
 `createTransaction` its transaction is rolled back. Without it, setting
 `maxRows` or `timeoutMs` makes the engine hold all changes of the request and
 write them together at the end. With neither set, it writes each change as it
-goes. A time limit that passes while an asynchronous `commit()` is under
+goes, and the changes made before the default time limit passes stay. A time limit that passes while an asynchronous `commit()` is under
 way rejects the request, but that commit may still complete.
 
 ```typescript

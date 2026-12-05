@@ -160,6 +160,7 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
     const limits = new ExecutionLimits({
       maxRows: request.maxRows,
       timeoutMs: request.timeoutMs,
+      defaultTimeoutMs: DEFAULT_SPARQL_TIMEOUT_MS,
       signal: controller.signal,
     });
     const timeoutMs = request.timeoutMs ?? DEFAULT_SPARQL_TIMEOUT_MS;
