@@ -72,7 +72,7 @@ import {
 
 export type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluation-context.ts";
 
-const { blankNode, literal, namedNode } = DataFactory;
+const { literal, namedNode } = DataFactory;
 
 /** OPERATION_WORK is the work of an operation next to reading its values. */
 const OPERATION_WORK = 8;
@@ -1774,8 +1774,9 @@ export class ExpressionEvaluator {
   /**
    * bnode implements BNODE: no argument mints a fresh blank node; a string
    * argument reuses one blank node per distinct string within a single
-   * solution mapping (the context's bnodeMap), minting distinct nodes
-   * across solutions. Non-string arguments are type errors.
+   * solution mapping (the context's bnodeMap, else the request's map for
+   * the solution), minting distinct nodes across solutions. Non-string
+   * arguments are type errors.
    */
   private bnode(
     args: Expression[],
@@ -1790,17 +1791,17 @@ export class ExpressionEvaluator {
     if (value === undefined) {
       return undefined;
     }
-    const bnodeMap = context?.bnodeMap;
-    if (bnodeMap !== undefined) {
-      const existing = bnodeMap.get(value.value);
-      if (existing !== undefined) {
-        return existing;
-      }
-      const fresh = freshBlankNode();
-      bnodeMap.set(value.value, fresh);
-      return fresh;
+    const bnodeMap =
+      context?.bnodeMap ??
+      context?.limits?.blankNodes.of(binding) ??
+      new Map<string, RdfBlankNode>();
+    const existing = bnodeMap.get(value.value);
+    if (existing !== undefined) {
+      return existing;
     }
-    return blankNode(value.value);
+    const fresh = freshBlankNode();
+    bnodeMap.set(value.value, fresh);
+    return fresh;
   }
 
   /**

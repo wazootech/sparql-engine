@@ -3,7 +3,13 @@
  * uses (SPARQL 1.1 §18.2.1), for the parser's validation pass.
  */
 
-import type { Expression, Pattern, Term } from "@/parser/ast.ts";
+import type {
+  Expression,
+  Pattern,
+  SelectQuery,
+  Term,
+  ValuePatternRow,
+} from "@/parser/ast.ts";
 
 /** addTermVariables adds a term's variables, including a triple term's. */
 export function addTermVariables(term: Term, into: Set<string>): undefined {
@@ -74,11 +80,7 @@ export function addInScope(pattern: Pattern, into: Set<string>): undefined {
   } else if (pattern.type === "bind") {
     into.add(pattern.variable.value);
   } else if (pattern.type === "values") {
-    for (const row of pattern.values) {
-      for (const key of Object.keys(row)) {
-        into.add(key.slice(1));
-      }
-    }
+    addValuesInScope(pattern.values, into);
   } else if (
     pattern.type === "group" ||
     pattern.type === "optional" ||
@@ -89,16 +91,7 @@ export function addInScope(pattern: Pattern, into: Set<string>): undefined {
     addTermVariables(pattern.name, into);
     addAllInScope(pattern.patterns, into);
   } else if (pattern.type === "query") {
-    // A subquery exposes only what it projects.
-    for (const item of pattern.variables) {
-      if ("variable" in item) {
-        into.add(item.variable.value);
-      } else if (item.termType === "Variable") {
-        into.add(item.value);
-      } else {
-        addAllInScope(pattern.where ?? [], into);
-      }
-    }
+    addProjected(pattern, into);
   }
   // FILTER and MINUS bring nothing into scope.
 }
@@ -110,5 +103,32 @@ export function addAllInScope(
 ): undefined {
   for (const pattern of patterns) {
     addInScope(pattern, into);
+  }
+}
+
+/** addValuesInScope adds the variables of VALUES rows, written as `?name` keys. */
+function addValuesInScope(rows: ValuePatternRow[], into: Set<string>): void {
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      into.add(key.slice(1));
+    }
+  }
+}
+
+/**
+ * addProjected adds the variables a SELECT query projects; a subquery exposes
+ * only these. For `*` that is every variable in scope in its WHERE clause and
+ * its trailing VALUES block (SPARQL 1.1 §18.2.4.1), whatever the data holds.
+ */
+export function addProjected(query: SelectQuery, into: Set<string>): undefined {
+  for (const item of query.variables) {
+    if ("variable" in item) {
+      into.add(item.variable.value);
+    } else if (item.termType === "Variable") {
+      into.add(item.value);
+    } else {
+      addAllInScope(query.where ?? [], into);
+      addValuesInScope(query.values ?? [], into);
+    }
   }
 }

@@ -373,7 +373,8 @@ joins the pair set against the incoming bindings.
   [`TermBinding`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)s
   with
   [`rdfTermToSparqlValue`](https://github.com/wazootech/sparql-engine/blob/main/src/term/convert.ts)
-  and builds the `head.vars` list (`*` widens to the union of bound variables).
+  and builds the `head.vars` list (`*` lists every variable in scope in the
+  `WHERE` clause and its `VALUES` block, whether or not any row binds it).
 - **ASK** — `bindings.length > 0` (SPARQL 1.1 §16.3).
 - **CONSTRUCT** — `evaluateConstruct()` instantiates the template per solution:
   variables resolve from the binding, template blank nodes mint fresh labels per

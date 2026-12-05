@@ -35,8 +35,9 @@ export interface ExpressionEvaluationContext {
    * bnodeMap is the per-solution blank-node cache for BNODE(str): the same
    * string maps to the same blank node within a single solution mapping,
    * while a fresh map per solution keeps nodes distinct across solutions
-   * (SPARQL 1.1 §17.4.1.5). Absent outside solution-scoped evaluation,
-   * where BNODE(str) falls back to a deterministic label.
+   * (SPARQL 1.1 §17.4.2.9). When it is absent, BNODE(str) uses the map the
+   * request keeps for the solution (`limits.blankNodes`), which BIND hands on
+   * to the solution it extends.
    */
   bnodeMap?: Map<string, RdfBlankNode>;
 

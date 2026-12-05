@@ -34,7 +34,7 @@ jobs:
           bench/memory-probe.ts 154
           bench/parse-profile.ts 174
           bench/treemap.ts 449
-          src/evaluator/bgp-evaluator.ts 801
+          src/evaluator/bgp-evaluator.ts 791
           src/evaluator/expression-evaluator.ts 1547
           src/evaluator/path-steps-sync.ts 127
           src/evaluator/path-steps.ts 129
