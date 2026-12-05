@@ -44,6 +44,7 @@ import {
   scanPathEntrySync,
 } from "@/evaluator/join.ts";
 import { applySelectPipeline } from "@/evaluator/select-pipeline.ts";
+import { extendSolution } from "@/evaluator/extend-solution.ts";
 import {
   copyBindingsArray,
   filterBindingsArray,
@@ -453,23 +454,18 @@ export class BgpEvaluator {
         );
       }
       case "bind":
-        return mapBindingsArray(bindings, (binding) => {
-          const value = this.expressionEvaluator.evaluate(
-            pattern.expression,
+        return mapBindingsArray(bindings, (binding) =>
+          extendSolution(
             binding,
-            context,
-          );
-          if (
-            value === undefined ||
-            binding[pattern.variable.value] !== undefined
-          ) {
-            limits?.countWork(1);
-            return binding;
-          }
-          const extended = { ...binding, [pattern.variable.value]: value };
-          limits?.countRow(extended);
-          return extended;
-        });
+            pattern.variable.value,
+            this.expressionEvaluator.evaluate(
+              pattern.expression,
+              binding,
+              context,
+            ),
+            limits,
+          ),
+        );
       case "values":
         return joinValues(bindings, pattern.values, limits);
       case "optional": {
@@ -865,23 +861,18 @@ export class BgpEvaluator {
         const context = expressionContainsExists(pattern.expression)
           ? this.scopedExistsContext(store, snapshot, baseIri, limits)
           : this.existsContext(store, baseIri, limits);
-        return mapBindingsArray(bindings, (binding) => {
-          const value = this.expressionEvaluator.evaluate(
-            pattern.expression,
+        return mapBindingsArray(bindings, (binding) =>
+          extendSolution(
             binding,
-            context,
-          );
-          if (
-            value === undefined ||
-            binding[pattern.variable.value] !== undefined
-          ) {
-            limits?.countWork(1);
-            return binding;
-          }
-          const extended = { ...binding, [pattern.variable.value]: value };
-          limits?.countRow(extended);
-          return extended;
-        });
+            pattern.variable.value,
+            this.expressionEvaluator.evaluate(
+              pattern.expression,
+              binding,
+              context,
+            ),
+            limits,
+          ),
+        );
       }
       case "graph": {
         // GRAPH <iri> evaluates the inner patterns against the named graph;

@@ -2,6 +2,7 @@ import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { readBoundTerm } from "@/evaluator/join-bindings.ts";
 import type { SelectQuery } from "@/parser/sparql-parser.ts";
+import { addProjected } from "@/parser/sparql-scope.ts";
 import type {
   SparqlBinding,
   SparqlSelectResults,
@@ -18,34 +19,13 @@ export function selectResults(
   solutions: TermBinding[],
   limits?: ExecutionLimits,
 ): SparqlSelectResults {
-  const names: string[] = [];
-  let wildcard = false;
-  for (const variable of query.variables) {
-    if (variable.termType === "Variable") {
-      names.push(variable.value);
-    } else if (variable.termType === "Wildcard") {
-      wildcard = true;
-    } else if (variable.termType === "VariableExpression") {
-      names.push(variable.variable.value);
-    }
-  }
+  const names = new Set<string>();
+  addProjected(query, names);
   const bindings = solutions.map((solution) => {
     limits?.countOutput(solution);
     return termBindingToWire(solution);
   });
-  const vars = wildcard ? boundNames(solutions) : names;
-  return { head: { vars }, results: { bindings } };
-}
-
-/** boundNames lists every variable that a solution binds, in order. */
-function boundNames(solutions: TermBinding[]): string[] {
-  const names = new Set<string>();
-  for (const solution of solutions) {
-    for (const name of Object.keys(solution)) {
-      names.add(name);
-    }
-  }
-  return [...names];
+  return { head: { vars: [...names] }, results: { bindings } };
 }
 
 /**

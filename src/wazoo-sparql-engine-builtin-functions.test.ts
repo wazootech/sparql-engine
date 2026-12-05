@@ -82,19 +82,17 @@ test("WazooSparqlEngine - BNODE mints fresh and labeled blank nodes", async () =
       throw new Error("BNODE() must mint a fresh node per call");
     }
   }
-  // BNODE("x") with the same label yields the same node within a query.
-  const labeled = await bindValue(
-    engine,
-    `SELECT ?a ?b WHERE { BIND(BNODE("x") AS ?a) BIND(BNODE("x") AS ?b) }`,
-    "a",
-  );
-  const labeledB = await bindValue(
-    engine,
-    `SELECT ?a ?b WHERE { BIND(BNODE("x") AS ?a) BIND(BNODE("x") AS ?b) }`,
-    "b",
-  );
+  // BNODE("x") with the same label yields the same node within a solution,
+  // and a new one in the next query.
+  const query = `SELECT ?a ?b WHERE { BIND(BNODE("x") AS ?a) BIND(BNODE("x") AS ?b) }`;
+  const labeled = await bindValue(engine, query, "a");
+  const labeledB = await bindValue(engine, query, "b");
   assert.deepStrictEqual(labeled?.type, "bnode");
-  assert.deepStrictEqual(labeled?.value, labeledB?.value);
+  assert.notDeepStrictEqual(labeled?.value, labeledB?.value);
+  const result = await engine.execute({ query });
+  assert.ok(result.kind === "select");
+  const [row] = result.data.results.bindings;
+  assert.strictEqual(row?.a?.value, row?.b?.value);
 });
 
 test("WazooSparqlEngine - ABS, CEIL, FLOOR, ROUND preserve the datatype", async () => {

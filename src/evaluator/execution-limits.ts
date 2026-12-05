@@ -1,5 +1,6 @@
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import { RequestBudget } from "@/evaluator/request-budget.ts";
+import { SolutionBlankNodes } from "@/evaluator/solution-blank-nodes.ts";
 import {
   KEY_BYTES,
   KEY_WORK,
@@ -21,12 +22,16 @@ import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 /**
  * ExecutionLimits counts what one request does and stops it at its limits. One
  * instance is shared by everything the request evaluates, nested groups,
- * subqueries and EXISTS included, so a limit covers the whole request.
+ * subqueries and EXISTS included, so a limit covers the whole request. It also
+ * keeps the request's BNODE(str) nodes, which must not outlive it.
  *
  * Operators count what they build before they keep it, and the work they do
  * besides, at which they look at the clock.
  */
 export class ExecutionLimits extends RequestBudget {
+  /** blankNodes holds the BNODE(str) nodes of each solution of the request. */
+  public readonly blankNodes = new SolutionBlankNodes();
+
   /** countRow records one solution that an operator built. */
   public countRow(row: TermBinding): void {
     this.countRows(1);

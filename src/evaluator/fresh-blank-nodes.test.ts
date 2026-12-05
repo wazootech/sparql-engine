@@ -28,6 +28,11 @@ const updates: Array<[string, (name: string) => string]> = [
       `INSERT { ?b <urn:name> "${name}" } WHERE { BIND(BNODE() AS ?b) }`,
   ],
   [
+    "a bound BNODE(label)",
+    (name) =>
+      `INSERT { ?b <urn:name> "${name}" } WHERE { BIND(BNODE("x") AS ?b) }`,
+  ],
+  [
     "a projected BNODE(label)",
     (name) =>
       `INSERT { ?b <urn:name> "${name}" } WHERE { SELECT (BNODE("x") AS ?b) {} }`,
@@ -43,6 +48,23 @@ for (const [form, update] of updates) {
     assert.equal(await countPeople(store), 2);
   });
 }
+
+test("a bound BNODE(label) is one node per solution", async () => {
+  const engine = new WazooSparqlEngine({ store: new MemoryStore() });
+  await engine.execute({
+    query: "INSERT DATA { <urn:a> <urn:p> 1 . <urn:b> <urn:p> 2 }",
+  });
+  const result = await engine.execute({
+    query:
+      'SELECT ?a ?b WHERE { ?s <urn:p> ?o BIND(BNODE("x") AS ?a) ' +
+      'FILTER(isBlank(?a)) BIND(BNODE("x") AS ?b) BIND(BNODE("y") AS ?c) }',
+  });
+  assert.ok(result.kind === "select");
+  const rows = result.data.results.bindings;
+  assert.equal(rows.length, 2);
+  for (const row of rows) assert.equal(row.a?.value, row.b?.value);
+  assert.notEqual(rows[0]!.a?.value, rows[1]!.a?.value);
+});
 
 test("LOAD makes new nodes in every engine that writes to one store", async () => {
   const store = new MemoryStore();
