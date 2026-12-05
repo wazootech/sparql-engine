@@ -226,6 +226,22 @@ test("ExecutionLimits - work below one check never reads the clock", () => {
   thrown(() => limits.countWork(1), SparqlLimitError);
 });
 
+test("ExecutionLimits - the default timeout is checked but not set", () => {
+  const limits = new ExecutionLimits({ defaultTimeoutMs: 0 });
+  assert.equal(limits.isSet, false);
+  const error = thrown(
+    () => limits.countWork(WORK_PER_CHECK),
+    SparqlLimitError,
+  );
+  assert.deepEqual([error.kind, error.limit], ["time", 0]);
+  const chosen = new ExecutionLimits({
+    timeoutMs: 60_000,
+    defaultTimeoutMs: 0,
+  });
+  assert.equal(chosen.isSet, true);
+  chosen.countWork(WORK_PER_CHECK);
+});
+
 test("ExecutionLimits - keeps throwing once the rows are used up", () => {
   const limits = new ExecutionLimits({ maxRows: 2 });
   limits.countRows(2);

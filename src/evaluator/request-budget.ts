@@ -27,6 +27,12 @@ export interface ExecutionLimitsOptions {
   /** timeoutMs is how long the request may run, from now. */
   timeoutMs?: number;
 
+  /**
+   * defaultTimeoutMs is how long the request may run when timeoutMs is not
+   * given. It is checked the same way, but is not a limit the caller set.
+   */
+  defaultTimeoutMs?: number;
+
   /** signal stops the request when it is aborted. */
   signal?: AbortSignal;
 }
@@ -66,7 +72,8 @@ export class RequestBudget {
     this.maxBytes = BYTES.fixed + BYTES.perRow * maxRows;
     this.maxWork = WORK.fixed + WORK.perRow * maxRows;
     this.maxText = TEXT.fixed + TEXT.perRow * maxRows;
-    this.timeoutMs = options.timeoutMs ?? Number.POSITIVE_INFINITY;
+    this.timeoutMs =
+      options.timeoutMs ?? options.defaultTimeoutMs ?? Number.POSITIVE_INFINITY;
     this.isSet =
       options.maxRows !== undefined || options.timeoutMs !== undefined;
     this.startedAt = performance.now();

@@ -24,9 +24,9 @@ export interface SparqlRequest {
 
   /**
    * Query timeout in milliseconds (defaults to 30 seconds). The request rejects
-   * with a SparqlLimitError of kind `time`. A timeout you set is checked while
-   * the request evaluates; the default is only a timer. Set maxRows too when you
-   * run queries you didn't write.
+   * with a SparqlLimitError of kind `time`. The timeout, the default included,
+   * is checked while the request evaluates, so work that never yields stops
+   * too. Set maxRows too when you run queries you didn't write.
    */
   timeoutMs?: number;
 

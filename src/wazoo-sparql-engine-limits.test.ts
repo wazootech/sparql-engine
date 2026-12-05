@@ -227,6 +227,25 @@ test("timeoutMs - stops a join", async () => {
   assert.equal(error.message, "SPARQL query timed out");
 });
 
+test("timeoutMs - stops a cross product that never yields, near its deadline", async () => {
+  // Issue #202: 150 x 150 x 150 rows from patterns that share no variable,
+  // which a synchronous store evaluates without giving a timer a turn.
+  const engine = new WazooSparqlEngine({ store: numbers(150) });
+  for (const projection of ["*", "(COUNT(*) AS ?n)"]) {
+    const started = performance.now();
+    await limitReached(
+      () =>
+        engine.execute({
+          query: `${PREFIX} SELECT ${projection} { ?a :p ?b . ?c :p ?d . ?e :p ?f }`,
+          timeoutMs: 25,
+        }),
+      "time",
+    );
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 250, `took ${Math.round(elapsed)} ms`);
+  }
+});
+
 test("signal - stops a join that aborts it on the way", async () => {
   const controller = new AbortController();
   let calls = 0;
