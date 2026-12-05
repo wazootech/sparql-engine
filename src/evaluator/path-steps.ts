@@ -3,8 +3,11 @@ import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathElement } from "@/evaluator/path-types.ts";
 import { npsEnds, npsExclusions } from "@/evaluator/path-nps-items.ts";
 import { matchQuads } from "@/quad-store.ts";
-import { CountedKeys } from "@/evaluator/counted-keys.ts";
 import { sameRdfTerm } from "@/term/mod.ts";
+import { oneOrMore, zeroOrMore } from "@/evaluator/path-closure.ts";
+import { ANCHORED, needsGraphCheck } from "@/evaluator/path-ends.ts";
+import type { PathEnds, PathOrigin } from "@/evaluator/path-ends.ts";
+import { pathSequence } from "@/evaluator/path-sequence.ts";
 
 /**
  * PathScan is what a path reads and what it may use: a store and the request's
@@ -14,6 +17,8 @@ import { sameRdfTerm } from "@/term/mod.ts";
 export interface PathScan {
   store: RdfSource<RdfQuad>;
   limits: ExecutionLimits | undefined;
+  /** origin is the fixed term the scan starts from, if it has one. */
+  origin?: PathOrigin;
 }
 
 /**
@@ -38,7 +43,14 @@ export async function pathSteps(
   path: PathElement,
   direction: "forward" | "backward",
   term: RdfTerm,
+  ends: PathEnds = ANCHORED,
 ): Promise<RdfTerm[]> {
+  if (
+    needsGraphCheck(scan.origin, term, ends) &&
+    !(scan.origin.inGraph ??= await holdsNode(scan, term))
+  ) {
+    return [];
+  }
   // A plain IRI is a link path: forward matches outgoing edges, backward
   // matches incoming edges.
   if ("termType" in path) {
@@ -56,32 +68,29 @@ export async function pathSteps(
         path.items[0],
         direction === "forward" ? "backward" : "forward",
         term,
+        ends,
       );
-    case "/": {
-      const items =
-        direction === "forward" ? path.items : path.items.slice().reverse();
-      let current = [term];
-      for (const item of items) {
-        const next: RdfTerm[] = [];
-        for (const node of current) {
-          for (const end of await pathSteps(scan, item, direction, node)) {
-            next.push(end);
-          }
-        }
-        current = next;
-        if (current.length === 0) {
-          break;
-        }
-      }
-      return current;
-    }
+    case "/":
+      return pathSequence(
+        direction === "forward" ? path.items : path.items.slice().reverse(),
+        term,
+        ends,
+        (item, node, itemEnds) =>
+          pathSteps(scan, item, direction, node, itemEnds),
+      );
     case "|": {
       // Alternation is a union of multisets: both branches can yield the
       // same term, and each yield is a separate route, so branch results
       // are concatenated, not deduplicated.
       const results: RdfTerm[] = [];
       for (const item of path.items) {
-        for (const target of await pathSteps(scan, item, direction, term)) {
+        for (const target of await pathSteps(
+          scan,
+          item,
+          direction,
+          term,
+          ends,
+        )) {
           results.push(target);
         }
       }
@@ -96,6 +105,7 @@ export async function pathSteps(
         path.items[0],
         direction,
         term,
+        ends,
       )) {
         if (!sameRdfTerm(target, term)) {
           results.push(target);
@@ -103,60 +113,16 @@ export async function pathSteps(
       }
       return results;
     }
-    case "*": {
+    case "*":
       // Zero-or-more: reflexive-transitive closure of the inner path.
-      scan.limits?.countRows(1);
-      const results: RdfTerm[] = [term];
-      const visited = new CountedKeys(scan.limits);
-      visited.addTerm(term);
-      const queue: RdfTerm[] = [term];
-      for (const current of queue) {
-        for (const target of await pathSteps(
-          scan,
-          path.items[0],
-          direction,
-          current,
-        )) {
-          if (visited.addTerm(target)) {
-            results.push(target);
-            queue.push(target);
-          }
-        }
-      }
-      return results;
-    }
-    case "+": {
-      // One-or-more: transitive closure of the inner path. The start term is
-      // not reflexive for +, but in a cycle it IS reachable from itself via
-      // one or more steps, so when the walk returns to it it is emitted once
-      // (and never re-queued, keeping the traversal finite).
-      const results: RdfTerm[] = [];
-      const visited = new CountedKeys(scan.limits);
-      const queue: RdfTerm[] = [term];
-      let startEmitted = false;
-      // The loop also visits the terms that it adds.
-      for (const current of queue) {
-        for (const target of await pathSteps(
-          scan,
-          path.items[0],
-          direction,
-          current,
-        )) {
-          if (sameRdfTerm(target, term)) {
-            if (!startEmitted) {
-              startEmitted = true;
-              results.push(target);
-            }
-            continue;
-          }
-          if (visited.addTerm(target)) {
-            results.push(target);
-            queue.push(target);
-          }
-        }
-      }
-      return results;
-    }
+      return zeroOrMore(path.items[0], term, scan.limits, (item, node) =>
+        pathSteps(scan, item, direction, node),
+      );
+    case "+":
+      // One-or-more: transitive closure of the inner path.
+      return oneOrMore(path.items[0], term, scan.limits, (item, node) =>
+        pathSteps(scan, item, direction, node),
+      );
     case "!": {
       // A negated property set is the union of its forward and inverse halves,
       // so one end reached by both appears twice (SPARQL 1.1 §18.2.2.1).
@@ -191,6 +157,14 @@ export async function pathSteps(
         }`,
       );
   }
+}
+
+/** holdsNode reports whether a node is the subject or object of an edge. */
+async function holdsNode(scan: PathScan, node: RdfTerm): Promise<boolean> {
+  return (
+    (await edgesAt(scan, node, null, true)).length > 0 ||
+    (await edgesAt(scan, node, null, false)).length > 0
+  );
 }
 
 /** edgesAt reads the edges that leave a node, or those that reach it. */

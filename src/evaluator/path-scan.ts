@@ -11,6 +11,8 @@ import type {
 } from "@/parser/sparql-parser.ts";
 import { matchQuads } from "@/quad-store.ts";
 import { pathSteps } from "@/evaluator/path-steps.ts";
+import type { PathScan } from "@/evaluator/path-steps.ts";
+import { pathOrigin } from "@/evaluator/path-ends.ts";
 import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
@@ -34,7 +36,9 @@ export async function scanPathEntry(
   object: SparqlTerm,
   limits?: ExecutionLimits,
 ): Promise<PathEntry> {
-  const scan = { store, limits };
+  const subjectConstant = subject.termType !== "Variable";
+  const objectConstant = object.termType !== "Variable";
+  const scan: PathScan = { store, limits, origin: pathOrigin(subject, object) };
   const pairs: PathPair[] = [];
   const seen = new CountedKeys(limits);
   const allowDuplicates = isMultisetPath(path);
@@ -50,12 +54,12 @@ export async function scanPathEntry(
     }
   };
 
-  const subjectConstant = subject.termType !== "Variable";
-  const objectConstant = object.termType !== "Variable";
-
   if (subjectConstant) {
     const from = sparqlTermToRdfTerm(subject);
-    for (const target of await pathSteps(scan, path, "forward", from)) {
+    for (const target of await pathSteps(scan, path, "forward", from, {
+      near: true,
+      far: objectConstant,
+    })) {
       addPair(from, target);
     }
   } else if (objectConstant) {

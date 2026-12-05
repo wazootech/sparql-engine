@@ -10,6 +10,8 @@ import type {
 } from "@/parser/sparql-parser.ts";
 import { graphNodesSync } from "@/evaluator/path-sync.ts";
 import { pathStepsSync } from "@/evaluator/path-steps-sync.ts";
+import type { SyncPathScan } from "@/evaluator/path-steps-sync.ts";
+import { pathOrigin } from "@/evaluator/path-ends.ts";
 import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
@@ -26,7 +28,13 @@ export function scanPathEntrySync(
   object: SparqlTerm,
   limits?: ExecutionLimits,
 ): PathEntry {
-  const scan = { candidates, limits };
+  const subjectConstant = subject.termType !== "Variable";
+  const objectConstant = object.termType !== "Variable";
+  const scan: SyncPathScan = {
+    candidates,
+    limits,
+    origin: pathOrigin(subject, object),
+  };
   const pairs: PathPair[] = [];
   const seen = new CountedKeys(limits);
   const allowDuplicates = isMultisetPath(path);
@@ -42,12 +50,12 @@ export function scanPathEntrySync(
     }
   };
 
-  const subjectConstant = subject.termType !== "Variable";
-  const objectConstant = object.termType !== "Variable";
-
   if (subjectConstant) {
     const from = sparqlTermToRdfTerm(subject);
-    for (const target of pathStepsSync(scan, path, "forward", from)) {
+    for (const target of pathStepsSync(scan, path, "forward", from, {
+      near: true,
+      far: objectConstant,
+    })) {
       addPair(from, target);
     }
   } else if (objectConstant) {
