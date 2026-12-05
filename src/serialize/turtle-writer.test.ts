@@ -248,3 +248,24 @@ test("turtle-writer: every format ends with a newline and splits statements by l
   }
   assert.strictEqual(serializeTurtle(quads), lines);
 });
+
+test("turtle-writer: blank nodes whose escaped labels collide stay distinct", () => {
+  // "a..b" escapes to "a._x2E_b", which another label already is.
+  const quads = [
+    quad(blankNode("a..b"), ex("p"), literal("1")),
+    quad(blankNode("a._x2E_b"), ex("p"), literal("2")),
+    quad(ex("s"), ex("p"), blankNode("a..b")),
+  ];
+  for (const format of ["turtle", "n-quads", "n-triples"] as const) {
+    const text = serializeTurtle(quads, { format });
+    const reparsed = parseTurtleQuads(text);
+    assert.strictEqual(
+      new Set(reparsed.slice(0, 2).map((q) => q.subject.value)).size,
+      2,
+      `${format} merged two blank nodes:\n${text}`,
+    );
+    assert.strictEqual(reparsed[2]!.object.value, reparsed[0]!.subject.value);
+    // A label that is already safe keeps its spelling, so the output is stable.
+    assert.strictEqual(serializeTurtle(reparsed, { format }), text);
+  }
+});
