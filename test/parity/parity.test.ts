@@ -34,6 +34,7 @@ import { numericCases } from "./parity-cases-numeric.ts";
 import { temporalCases } from "./parity-cases-temporal.ts";
 import { specialCases } from "./parity-cases-special.ts";
 import { typeErrorCases } from "./parity-cases-type-errors.ts";
+import { zeroLengthSequenceCases } from "./parity-cases-zero-length-sequences.ts";
 
 const allCases: ParityTestCase[] = [
   ...selectCasesA,
@@ -55,6 +56,7 @@ const allCases: ParityTestCase[] = [
   ...aggregateErrorCases,
   ...negatedSetCases,
   ...formCases,
+  ...zeroLengthSequenceCases,
 ];
 
 for (const testCase of allCases) {
