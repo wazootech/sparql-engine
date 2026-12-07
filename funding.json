@@ -1,0 +1,101 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "maintainer",
+    "name": "Ethan Davidson",
+    "email": "ethan.r.davidson@gmail.com",
+    "description": "I'm the primary maintainer of Wazoo (github.com/wazootech), open-source memory for AI agents built on W3C standards: RDF knowledge graphs that agents write to, query with SPARQL and validate with SHACL. Across its 48 public repositories, I merged 1,379 of the 1,419 pull requests in the 90 days to December 6, 2026. Everything is MIT-licensed and published on npm under @wazootech.",
+    "webpageUrl": {
+      "url": "https://github.com/wazootech"
+    }
+  },
+  "projects": [
+    {
+      "guid": "wazoo-sparql-engine",
+      "name": "sparql-engine",
+      "description": "A zero-dependency SPARQL 1.1 and 1.2 query and update engine for RDF/JS stores, written in TypeScript. It runs on Node.js, Bun, Deno and in the browser with no WebAssembly and no framework. It is differential-tested against Comunica and Oxigraph and mutation-tested with Stryker. It is the base layer of the Wazoo knowledge-graph SDK and its storage adapters.",
+      "webpageUrl": {
+        "url": "https://github.com/wazootech/sparql-engine"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/wazootech/sparql-engine"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": [
+        "sparql",
+        "rdf",
+        "semantic-web",
+        "linked-data",
+        "knowledge-graph",
+        "database",
+        "query-engine",
+        "typescript",
+        "ai"
+      ]
+    },
+    {
+      "guid": "wazoo-reasoner",
+      "name": "reasoner",
+      "description": "An OWL 2 RL reasoner for RDF/JS datasets in TypeScript, used alongside sparql-engine to derive the facts that an ontology implies.",
+      "webpageUrl": {
+        "url": "https://github.com/wazootech/reasoner"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/wazootech/reasoner"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": [
+        "owl",
+        "rdf",
+        "semantic-web",
+        "reasoning",
+        "knowledge-graph",
+        "typescript"
+      ]
+    },
+    {
+      "guid": "wazoo-worlds-sdk-ts",
+      "name": "worlds-sdk-ts",
+      "description": "An embeddable knowledge-graph SDK for AI agents: typed facts with provenance, SPARQL queries and SHACL validation over SQLite, PostgreSQL, libSQL, Cloudflare D1 or browser IndexedDB storage.",
+      "webpageUrl": {
+        "url": "https://github.com/wazootech/worlds-sdk-ts"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/wazootech/worlds-sdk-ts"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": [
+        "knowledge-graph",
+        "ai-agents",
+        "rdf",
+        "sparql",
+        "shacl",
+        "sdk",
+        "typescript"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "bank",
+        "type": "bank",
+        "description": "Direct bank transfer. Email for details."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "maintainer-time",
+        "status": "active",
+        "name": "Part-time maintenance",
+        "description": "Part-time maintainer work for a year: SPARQL 1.2 conformance, fixing the disagreements that differential testing finds, the reasoner, keeping the storage adapters in step, and releases.",
+        "amount": 25000,
+        "currency": "USD",
+        "frequency": "yearly",
+        "channels": ["bank"]
+      }
+    ]
+  }
+}
