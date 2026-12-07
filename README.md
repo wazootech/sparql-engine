@@ -6,6 +6,7 @@
   <em>Zero-dependency SPARQL 1.1 &amp; 1.2 query and update engine over RDF/JS quad stores.</em>
   <br /><br />
   <a href="https://www.npmjs.com/package/@wazootech/sparql-engine"><img src="https://img.shields.io/npm/v/%40wazootech%2Fsparql-engine" alt="npm" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/sparql-engine"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fsparql-engine" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/sparql-engine"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/sparql-engine"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
