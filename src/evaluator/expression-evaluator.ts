@@ -50,12 +50,17 @@ import {
 import { orderTypedValues, typedValuesEqual } from "@/term/typed-value.ts";
 import { booleanOperand } from "@/evaluator/cast-operand.ts";
 import { numericText } from "@/evaluator/numeric-text.ts";
+import {
+  compareNumericTerms,
+  negateNumeric,
+  numericArithmetic,
+  roundDecimal,
+} from "@/evaluator/numeric-arithmetic.ts";
 import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluation-context.ts";
 import {
   canonicalDouble,
-  compareNumericValues,
   formatNumber,
   numberFromNumeric,
   NUMERIC_DATATYPES,
@@ -409,7 +414,7 @@ export class ExpressionEvaluator {
         if (a.termType !== "Literal" || b.termType !== "Literal") {
           return undefined;
         }
-        return this.arithmetic(operation.operator, a, b);
+        return numericArithmetic(operation.operator, a, b);
       }
       case "exists":
       case "notexists": {
@@ -811,13 +816,9 @@ export class ExpressionEvaluator {
     if (a.termType !== "Literal" || b.termType !== "Literal") {
       return sameRdfTerm(a, b);
     }
-    const an = numericValue(a);
-    const bn = numericValue(b);
-    if (an !== null && bn !== null) {
-      if (typeof an === "bigint" && typeof bn === "bigint") {
-        return an === bn;
-      }
-      return numberFromNumeric(an) === numberFromNumeric(bn);
+    const numericOrder = compareNumericTerms(a, b);
+    if (numericOrder !== null) {
+      return numericOrder === 0;
     }
     const typed = typedValuesEqual(a, b);
     if (typed !== null) {
@@ -858,71 +859,14 @@ export class ExpressionEvaluator {
     if (this.isLangTagged(a) || this.isLangTagged(b)) {
       return undefined;
     }
-    const an = numericValue(a);
-    const bn = numericValue(b);
-    if (an !== null && bn !== null) {
-      return compareNumericValues(an, bn);
+    const numericOrder = compareNumericTerms(a, b);
+    if (numericOrder !== null) {
+      return numericOrder;
     }
     if (this.isStringTyped(a) && this.isStringTyped(b)) {
       return a.value < b.value ? -1 : a.value > b.value ? 1 : 0;
     }
     return orderTypedValues(a, b);
-  }
-
-  /**
-   * arithmetic evaluates +, -, *, / with numeric datatype promotion:
-   * integer op integer stays exact via BigInt (except division, which yields
-   * a decimal per SPARQL 1.1); float/double promote the result; any other
-   * combination is decimal. Division by zero is an error.
-   */
-  private arithmetic(
-    operator: "+" | "-" | "*" | "/",
-    a: RdfLiteral,
-    b: RdfLiteral,
-  ): RdfLiteral | undefined {
-    const an = numericValue(a);
-    const bn = numericValue(b);
-    if (an === null || bn === null) {
-      return undefined;
-    }
-    const da = a.datatype?.value;
-    const db = b.datatype?.value;
-    // Only the integer family parses to a bigint; its results are xsd:integer.
-    if (operator !== "/" && typeof an === "bigint" && typeof bn === "bigint") {
-      let result: bigint;
-      if (operator === "+") {
-        result = an + bn;
-      } else if (operator === "-") {
-        result = an - bn;
-      } else {
-        result = an * bn;
-      }
-      return literal(result.toString(), namedNode(XSD_INTEGER));
-    }
-    let datatype = XSD_DECIMAL;
-    if (da === XSD_DOUBLE || db === XSD_DOUBLE) {
-      datatype = XSD_DOUBLE;
-    } else if (da === XSD_FLOAT || db === XSD_FLOAT) {
-      datatype = XSD_FLOAT;
-    }
-    // Only xsd:float and xsd:double have values for infinity and NaN.
-    const floating = datatype !== XSD_DECIMAL;
-    const av = numberFromNumeric(an);
-    const bv = numberFromNumeric(bn);
-    let result: number;
-    if (operator === "+") {
-      result = av + bv;
-    } else if (operator === "-") {
-      result = av - bv;
-    } else if (operator === "*") {
-      result = av * bv;
-    } else {
-      result = av / bv;
-    }
-    if (!floating && !Number.isFinite(result)) {
-      return undefined;
-    }
-    return literal(formatNumber(result, datatype), namedNode(datatype));
   }
 
   /**
@@ -950,15 +894,7 @@ export class ExpressionEvaluator {
     if (value === undefined || value.termType !== "Literal") {
       return undefined;
     }
-    const numeric = numericValue(value);
-    if (numeric === null) {
-      return undefined;
-    }
-    const datatype = value.datatype?.value ?? XSD_INTEGER;
-    if (typeof numeric === "bigint") {
-      return literal((-numeric).toString(), namedNode(XSD_INTEGER));
-    }
-    return literal(formatNumber(-numeric, datatype), namedNode(datatype));
+    return negateNumeric(value);
   }
 
   /**
@@ -1865,6 +1801,10 @@ export class ExpressionEvaluator {
         result = result < 0n ? -result : result;
       }
       return literal(result.toString(), namedNode(XSD_INTEGER));
+    }
+    const exact = roundDecimal(operation, value, numeric);
+    if (exact !== undefined) {
+      return exact;
     }
     const numberValue = numberFromNumeric(numeric);
     let result: number;
