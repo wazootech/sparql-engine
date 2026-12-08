@@ -1,23 +1,22 @@
 // Cloudflare Workers Builds config for sparql-engine.wazoo.dev
 // (wazootech/workspace#67).
 //
-// Static assets only: no Worker script. The site is the Jekyll code wiki
-// (docs/) with the SPARQL playground staged at /playground/, built into site/,
-// the same directory the Pages workflow uploads. The cutover adds
-// scripts/build-site.sh, which builds it at the root path instead of
-// /sparql-engine/; Workers Builds needs this build command:
+// Static assets only: no Worker script. scripts/build-site.sh builds the Jekyll
+// code wiki (docs/) at the root path, with the SPARQL playground at
+// /playground/, into site/. Workers Builds needs this build command:
 //
 //   bash scripts/build-site.sh
 //
 // and runs `npx wrangler preview` (open beta; needs the `previews` block below)
 // on non-production branches, so every pull request gets a preview at
-// <branch>.preview.sparql-engine.wazoo.dev. The route below is preview-only:
+// <branch>.preview.sparql-engine.wazoo.dev. The preview route is preview-only:
 // `enabled: false` keeps production traffic off the hostname, and Cloudflare
 // manages its DNS record and certificate.
 //
-// Production: GitHub Pages still serves wazootech.github.io/sparql-engine/.
-// The cutover adds a `sparql-engine.wazoo.dev` custom-domain route here and
-// turns the Pages workflow into a redirect to it.
+// Production: the `sparql-engine.wazoo.dev` custom domain serves the site from
+// this Worker. GitHub Pages publishes only a redirect from
+// wazootech.github.io/sparql-engine/ (.github/workflows/pages.yml). The build
+// emits no 404.html, so unknown paths get the Workers default 404.
 {
   "$schema": "https://unpkg.com/wrangler@4.112.0/config-schema.json",
   "name": "sparql-engine",
@@ -29,6 +28,10 @@
   "preview_urls": true,
   "previews": {},
   "routes": [
+    {
+      "pattern": "sparql-engine.wazoo.dev",
+      "custom_domain": true,
+    },
     {
       "pattern": "preview.sparql-engine.wazoo.dev",
       "custom_domain": true,

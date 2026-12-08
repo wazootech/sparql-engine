@@ -135,6 +135,28 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - if: steps.docs-changed.outputs.docs == 'true'
         run: bun run docs:link-check
+  # Site build gate: scripts/build-site.sh is the Workers Builds build command
+  # for sparql-engine.wazoo.dev (wrangler.jsonc), so it must build the wiki at
+  # the root path with the playground beside it. Ruby comes from .ruby-version,
+  # the same file Workers Builds reads.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.x"
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - run: bash scripts/build-site.sh
+      - name: Check the built site
+        run: |
+          for file in index.html README.html assets/css/style.css playground/index.html playground/app.js; do
+            test -f "site/$file" || { echo "missing site/$file"; exit 1; }
+          done
+          if grep -rl '/sparql-engine/assets' site --include='*.html'; then
+            echo "pages still link the old /sparql-engine/ base path"
+            exit 1
+          fi
   # W3C differential gate: wazoo must agree with comunica on the vendored
   # SPARQL 1.1 evaluation-core suite. The pass rate is the tracked progress
   # metric — this job goes green only on a full pass (345/345): wazoo agrees
