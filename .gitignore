@@ -17,3 +17,4 @@ scriptc-build.log
 # StrykerJS sandboxes and reports.
 .stryker-tmp/
 reports/
+.wrangler/
