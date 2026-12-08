@@ -47,6 +47,7 @@ and the package check before `npm publish`.
 | `bun run ci`                  | —                              | All of the above in dependency order                                                                                  | ci job                     |
 | `bun run test:w3c`            | `test/w3c/w3c-main.ts`         | [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) evaluation-core differential vs [Comunica](https://comunica.dev/) | w3c-parity job             |
 | `bun run test:heldout-fuzz`   | `bench/heldout-fuzz.ts`        | Seeded differential fuzz vs Comunica + Oxigraph on generated data and queries                                         | heldout-fuzz job           |
+| `bun run test:fuzz`           | `test/fuzz/expression-fuzz.ts` | Expression property test vs Oxigraph, many cases (`--runs`, `--seed`)                                                 | manual                     |
 | `bun run docs:link-check`     | `docs/link-check.ts`           | Wiki link rot: every external markdown link (npm/GitHub/W3C/…) must resolve (404/410 fails)                           | docs-links job             |
 | `bun run bench:latency:check` | `bench/latency-check.ts`       | Committed `bench/latency-data.json` bench inventory matches a fresh run                                               | latency-snapshot job       |
 | `bun run test:ref`            | `test/w3c/ref-crosscheck.ts`   | Allowlisted divergence audit vs Oxigraph + N3.js                                                                      | manual (on grammar change) |
@@ -177,6 +178,27 @@ the JSON report but not a wazoo regression. Known reference divergences are
 documented in the script header. CI runs a different seed on every run for
 coverage; the default seed reproduces a run locally, and the report is uploaded
 as a CI artifact with the seed recorded in it.
+
+## Expression property test
+
+`test/fuzz/` is a [fast-check](https://fast-check.dev/) differential property
+test against Oxigraph. It generates typed literals (integers, decimals,
+doubles, floats, `xsd:int`, strings, language-tagged strings, booleans) and
+expression trees over them (arithmetic, comparison, logical operators, `STR`,
+`ABS`, `ROUND`, `CEIL`, `FLOOR`, `CONCAT`, `STRLEN`, `UCASE`, `LANG`, `IF`,
+`COALESCE`, `ISNUMERIC`, `sameTerm`), runs each in `BIND` or `FILTER` over a
+random `VALUES` table, and compares the normalized results. It found
+[#344](https://github.com/wazootech/sparql-engine/issues/344).
+
+- `expression-differential.test.ts` runs a few hundred cases from a fixed seed
+  as part of `bun run test`.
+- `bun run test:fuzz --runs 100000 --seed 42` runs many more locally and
+  prints the shrunk counterexample, with the seed and path that replay it.
+- `expression-normalize.ts` lists the result normalizations (spellings that
+  differ but mean the same value), `expression-exclusions.ts` the cases left
+  out, and `expression-explanations.ts` the disagreements explained by checking
+  intermediate values. Each entry gives its reason: an intended difference from
+  Oxigraph or an open issue. Fixing an issue removes its entry.
 
 ## Mutation testing (pilot)
 
