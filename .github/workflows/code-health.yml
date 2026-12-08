@@ -35,7 +35,7 @@ jobs:
           bench/parse-profile.ts 174
           bench/treemap.ts 449
           src/evaluator/bgp-evaluator.ts 791
-          src/evaluator/expression-evaluator.ts 1547
+          src/evaluator/expression-evaluator.ts 1491
           src/evaluator/path-steps-sync.ts 127
           src/evaluator/path-steps.ts 129
           src/evaluator/sparql-evaluator.ts 278

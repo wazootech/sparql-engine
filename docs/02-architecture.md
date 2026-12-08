@@ -433,7 +433,10 @@ joins the pair set against the incoming bindings.
   triple-term identity).
 - **Exact numerics.** xsd:integer arithmetic and SUM stay exact via BigInt;
   decimal SUM uses BigInt significand/scale alignment (`exactDecimalSum`,
-  `src/evaluator/aggregate.ts`); the canonical XPath double lexical form comes
+  `src/evaluator/aggregate.ts`); decimal `+ - * /`, comparisons and
+  `ABS`/`CEIL`/`FLOOR`/`ROUND` use the same exact form
+  (`src/evaluator/numeric-arithmetic.ts`), and a decimal quotient keeps at least 18
+  fractional digits, truncated, as Oxigraph does; the canonical XPath double lexical form comes
   from `canonicalDouble` (`src/term/numeric.ts`).
 
 ## Update path
