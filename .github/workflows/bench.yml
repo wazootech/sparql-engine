@@ -27,7 +27,7 @@ jobs:
           bun-version: "1.x"
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          node-version: 26
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run compile
