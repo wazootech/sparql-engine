@@ -109,7 +109,7 @@ export function castToDouble(
     : literal(canonicalDouble(value), namedNode(XSD_DOUBLE));
 }
 
-/** castToFloat implements xsd:float(x) in the Number string form. */
+/** castToFloat implements xsd:float(x) using single precision. */
 export function castToFloat(term: RdfTerm | undefined): RdfLiteral | undefined {
   const value = floatingOperand(term);
   return value === null

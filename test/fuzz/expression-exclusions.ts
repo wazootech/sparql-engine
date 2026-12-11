@@ -31,22 +31,6 @@ function passesThrough(node: ExpressionNode): boolean {
 }
 
 const ORDERING = new Set(["<", "<=", ">", ">="]);
-const ARITHMETIC = new Set(["+", "-", "*", "/"]);
-
-/**
- * mayBeFloat is true when a numeric expression can be an xsd:float: it holds
- * a float literal, or reads ?n where a row binds ?n to one.
- */
-function mayBeFloat(node: ExpressionNode, generated: ExpressionCase): boolean {
-  const floatRow = generated.rows.some(
-    ([numeric]) => numeric?.includes("#float>") ?? false,
-  );
-  return someNode(
-    node,
-    (n) => n.literalType === "float" || (n.op === "var" && floatRow),
-  );
-}
-
 const FLOATING_TYPES = new Set(["double", "float", "double-special"]);
 
 /** mayBeFloating is true when a numeric expression can be a double or float. */
@@ -108,13 +92,6 @@ export const EXPRESSION_EXCLUSIONS: ExpressionExclusion[] = [
       ORDERING.has(node.op) &&
       node.args[0]?.kind === "string" &&
       node.args.some(mayBeLangTagged),
-  },
-  {
-    reason:
-      "xsd:float arithmetic runs in double precision (wazootech/sparql-engine#345)",
-    matches: (node, generated) =>
-      ARITHMETIC.has(node.op) &&
-      node.args.some((arg) => mayBeFloat(arg, generated)),
   },
 ];
 

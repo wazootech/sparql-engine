@@ -56,13 +56,13 @@ export function canonicalTerm(term: ResultTerm | undefined): string {
     return `${normalizeDecimalLexicalForm(term.value)}^^decimal`;
   }
   if (type === "double" || type === "float") {
-    return `${floatingValue(term.value)}^^${type}`;
+    return `${floatingValue(term.value, type === "float")}^^${type}`;
   }
   return `${term.value}^^${type}`;
 }
 
 /** floatingValue parses a double or float spelling as a number's string. */
-function floatingValue(text: string): string {
+function floatingValue(text: string, singlePrecision: boolean): string {
   const trimmed = text.trim();
   if (trimmed === "INF" || trimmed === "+INF") {
     return "Infinity";
@@ -70,6 +70,7 @@ function floatingValue(text: string): string {
   if (trimmed === "-INF") {
     return "-Infinity";
   }
-  const value = Number(trimmed);
+  const numeric = Number(trimmed);
+  const value = singlePrecision ? Math.fround(numeric) : numeric;
   return Object.is(value, -0) ? "-0" : String(value);
 }
