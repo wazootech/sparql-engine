@@ -1,21 +1,51 @@
-/**
- * numeric-format.ts renders numeric values as lexical forms.
- */
+import { XSD_FLOAT } from "@/term/numeric.ts";
+
+/** shortestFloat renders a finite, nonzero float with the fewest significant decimal digits. */
+function shortestFloat(value: number): string {
+  const exponent = Math.floor(Math.log10(Math.abs(value)));
+  // Nine significant decimal digits suffice to round-trip any binary32 value.
+  for (let precision = 1; precision < 9; precision++) {
+    const nearest = parseFloat(value.toPrecision(precision));
+    if (Math.fround(nearest) === value) {
+      return String(nearest);
+    }
+    // At powers of two the rounding interval can be wider on one side.
+    // If the nearest decimal misses it, check the next closest on the other side.
+    const step = 10 ** (exponent - precision + 1);
+    const adjacent = nearest + Math.sign(value - nearest) * step;
+    const candidate = parseFloat(adjacent.toPrecision(precision));
+    if (Math.fround(candidate) === value) {
+      return String(candidate);
+    }
+  }
+  return String(parseFloat(value.toPrecision(9)));
+}
 
 /**
  * formatNumber renders a numeric value's Number string form. No datatype
  * padding is applied: like Comunica, decimal results use plain JS string
- * forms (6/3 -> "2", not "2.0"). Double and float results keep the Number
- * string form; canonicalDouble (used by the XSD constructors and the
- * aggregates) produces the canonical XPath exponent form instead. Infinity and
- * NaN take their XML Schema spellings.
+ * forms (6/3 -> "2", not "2.0"). Float results round to binary32 and
+ * use the shortest decimal that round-trips. Double results use the Number
+ * string form. Infinity and NaN take their XML Schema spellings.
  */
-export function formatNumber(value: number, _datatype: string): string {
+export function formatNumber(value: number, datatype: string): string {
+  const singlePrecision = datatype === XSD_FLOAT;
+  if (singlePrecision) {
+    value = Math.fround(value);
+  }
   if (Number.isNaN(value)) {
     return "NaN";
   }
   if (!Number.isFinite(value)) {
     return value > 0 ? "INF" : "-INF";
+  }
+  if (singlePrecision) {
+    if (Object.is(value, -0)) {
+      return "-0";
+    }
+    if (value !== 0) {
+      return shortestFloat(value);
+    }
   }
   return String(value);
 }

@@ -1,4 +1,5 @@
 import type { RdfLiteral } from "@/parser/rdf-terms.ts";
+import { floatFromText } from "@/term/float-from-text.ts";
 
 /**
  * XSD is the XML Schema datatype namespace IRI.
@@ -127,8 +128,8 @@ export function numberFromNumeric(value: number | bigint): number {
  * numericValue extracts the numeric value of a literal, or null when it is
  * not numeric or its lexical form is malformed. xsd:integer and its derived
  * types parse with BigInt for exact arbitrary-precision arithmetic (a derived
- * type's range is not enforced, as in Comunica); other numeric datatypes use JS
- * number parsing.
+ * type's range is not enforced, as in Comunica). Float literals round to
+ * single precision before they take part in comparisons or promotion.
  */
 export function numericValue(term: RdfLiteral): number | bigint | null {
   const datatype = term.datatype?.value;
@@ -143,7 +144,10 @@ export function numericValue(term: RdfLiteral): number | bigint | null {
     }
   }
   if (datatype === XSD_FLOAT || datatype === XSD_DOUBLE) {
-    return doubleFromText(term.value);
+    const value = doubleFromText(term.value);
+    return datatype === XSD_FLOAT && value !== null
+      ? floatFromText(term.value, value)
+      : value;
   }
   const numeric = numberFromText(term.value);
   return Number.isNaN(numeric) ? null : numeric;

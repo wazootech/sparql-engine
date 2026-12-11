@@ -1,7 +1,10 @@
 import type { RdfLiteral } from "@/parser/rdf-terms.ts";
 import { XSD_DECIMAL } from "@/term/mod.ts";
-import { parseExactDecimal } from "@/evaluator/exact-decimal.ts";
-import type { ExactDecimal } from "@/evaluator/exact-decimal.ts";
+import {
+  alignExactDecimals,
+  parseExactDecimal,
+  type ExactDecimal,
+} from "@/term/exact-decimal.ts";
 
 /** ArithmeticOperator is one of the four SPARQL binary arithmetic operators. */
 export type ArithmeticOperator = "+" | "-" | "*" | "/";
@@ -32,16 +35,6 @@ export function exactDecimalOperand(
     return null;
   }
   return parseExactDecimal(term.value);
-}
-
-/** aligned scales two decimals to their wider scale. */
-function aligned(a: ExactDecimal, b: ExactDecimal): [bigint, bigint, number] {
-  const scale = Math.max(a.scale, b.scale);
-  return [
-    a.significand * 10n ** BigInt(scale - a.scale),
-    b.significand * 10n ** BigInt(scale - b.scale),
-    scale,
-  ];
 }
 
 /**
@@ -81,14 +74,8 @@ export function decimalArithmetic(
   if (operator === "/") {
     return divideDecimals(a, b);
   }
-  const [left, right, scale] = aligned(a, b);
+  const [left, right, scale] = alignExactDecimals(a, b);
   return { significand: operator === "+" ? left + right : left - right, scale };
-}
-
-/** compareExactDecimals orders two exact decimals: -1, 0, or 1. */
-export function compareExactDecimals(a: ExactDecimal, b: ExactDecimal): number {
-  const [left, right] = aligned(a, b);
-  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /** RoundingOperation is one of the SPARQL rounding functions. */
@@ -128,6 +115,9 @@ export function roundExactDecimal(
     });
     return { significand: -negated.significand, scale: 0 };
   }
-  const [shifted, half, scale] = aligned(value, { significand: 5n, scale: 1 });
+  const [shifted, half, scale] = alignExactDecimals(value, {
+    significand: 5n,
+    scale: 1,
+  });
   return floorDecimal({ significand: shifted + half, scale });
 }

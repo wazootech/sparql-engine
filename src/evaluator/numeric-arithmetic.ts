@@ -11,7 +11,6 @@ import {
   XSD_INTEGER,
 } from "@/term/mod.ts";
 import {
-  compareExactDecimals,
   decimalArithmetic,
   exactDecimalOperand,
   roundExactDecimal,
@@ -21,6 +20,8 @@ import type {
   RoundingOperation,
 } from "@/evaluator/decimal-arithmetic.ts";
 import { formatExactDecimal } from "@/evaluator/exact-decimal.ts";
+import { compareExactDecimals } from "@/term/exact-decimal.ts";
+import { floatFromText } from "@/term/float-from-text.ts";
 
 const { literal, namedNode } = DataFactory;
 
@@ -37,8 +38,25 @@ function promotedType(a: RdfLiteral, b: RdfLiteral): string {
   return types.includes(XSD_FLOAT) ? XSD_FLOAT : XSD_DECIMAL;
 }
 
-/** floatArithmetic applies an operator to two JavaScript numbers. */
-function floatArithmetic(operator: ArithmeticOperator, a: number, b: number) {
+/** promotedNumber converts a parsed value to the operation's precision. */
+function promotedNumber(
+  value: number | bigint,
+  term: RdfLiteral,
+  datatype: string,
+): number {
+  const numeric = numberFromNumeric(value);
+  if (datatype === XSD_FLOAT && term.datatype?.value !== XSD_FLOAT) {
+    return floatFromText(term.value, numeric);
+  }
+  return numeric;
+}
+
+/** floatingArithmetic applies an operator to two JavaScript numbers. */
+function floatingArithmetic(
+  operator: ArithmeticOperator,
+  a: number,
+  b: number,
+) {
   if (operator === "+") {
     return a + b;
   }
@@ -79,10 +97,10 @@ export function numericArithmetic(
       ? undefined
       : literal(formatExactDecimal(exact), namedNode(XSD_DECIMAL));
   }
-  const result = floatArithmetic(
+  const result = floatingArithmetic(
     operator,
-    numberFromNumeric(an),
-    numberFromNumeric(bn),
+    promotedNumber(an, a, datatype),
+    promotedNumber(bn, b, datatype),
   );
   // Only xsd:float and xsd:double have values for infinity and NaN.
   if (datatype === XSD_DECIMAL && !Number.isFinite(result)) {
@@ -93,7 +111,7 @@ export function numericArithmetic(
 
 /**
  * compareNumericTerms orders two numeric literals by value: exactly when both
- * are integers or decimals, and as doubles otherwise. It returns null when
+ * are integers or decimals, and at the promoted precision otherwise. It returns null when
  * either is not numeric, and NaN when either value is NaN.
  */
 export function compareNumericTerms(
@@ -110,7 +128,11 @@ export function compareNumericTerms(
   if (left !== null && right !== null) {
     return compareExactDecimals(left, right);
   }
-  return compareNumericValues(an, bn);
+  const datatype = promotedType(a, b);
+  return compareNumericValues(
+    promotedNumber(an, a, datatype),
+    promotedNumber(bn, b, datatype),
+  );
 }
 
 /**
