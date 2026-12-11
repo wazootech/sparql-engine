@@ -11,7 +11,6 @@ import {
   XSD_INTEGER,
 } from "@/term/mod.ts";
 import {
-  compareExactDecimals,
   decimalArithmetic,
   exactDecimalOperand,
   roundExactDecimal,
@@ -21,6 +20,8 @@ import type {
   RoundingOperation,
 } from "@/evaluator/decimal-arithmetic.ts";
 import { formatExactDecimal } from "@/evaluator/exact-decimal.ts";
+import { compareExactDecimals } from "@/term/exact-decimal.ts";
+import { floatFromText } from "@/term/float-from-text.ts";
 
 const { literal, namedNode } = DataFactory;
 
@@ -38,9 +39,16 @@ function promotedType(a: RdfLiteral, b: RdfLiteral): string {
 }
 
 /** promotedNumber converts a parsed value to the operation's precision. */
-function promotedNumber(value: number | bigint, datatype: string): number {
-  const number = numberFromNumeric(value);
-  return datatype === XSD_FLOAT ? Math.fround(number) : number;
+function promotedNumber(
+  value: number | bigint,
+  term: RdfLiteral,
+  datatype: string,
+): number {
+  const numeric = numberFromNumeric(value);
+  if (datatype === XSD_FLOAT && term.datatype?.value !== XSD_FLOAT) {
+    return floatFromText(term.value, numeric);
+  }
+  return numeric;
 }
 
 /** floatingArithmetic applies an operator to two JavaScript numbers. */
@@ -91,8 +99,8 @@ export function numericArithmetic(
   }
   const result = floatingArithmetic(
     operator,
-    promotedNumber(an, datatype),
-    promotedNumber(bn, datatype),
+    promotedNumber(an, a, datatype),
+    promotedNumber(bn, b, datatype),
   );
   // Only xsd:float and xsd:double have values for infinity and NaN.
   if (datatype === XSD_DECIMAL && !Number.isFinite(result)) {
@@ -122,8 +130,8 @@ export function compareNumericTerms(
   }
   const datatype = promotedType(a, b);
   return compareNumericValues(
-    promotedNumber(an, datatype),
-    promotedNumber(bn, datatype),
+    promotedNumber(an, a, datatype),
+    promotedNumber(bn, b, datatype),
   );
 }
 

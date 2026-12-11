@@ -18,6 +18,7 @@ import {
   XSD_INTEGER,
 } from "@/term/mod.ts";
 import { doubleFromText } from "@/term/numeric.ts";
+import { floatFromText } from "@/term/float-from-text.ts";
 import { booleanOperand, stringOperand } from "@/evaluator/cast-operand.ts";
 
 const { literal, namedNode } = DataFactory;
@@ -112,7 +113,13 @@ export function castToDouble(
 /** castToFloat implements xsd:float(x) using single precision. */
 export function castToFloat(term: RdfTerm | undefined): RdfLiteral | undefined {
   const value = floatingOperand(term);
-  return value === null
-    ? undefined
-    : literal(formatNumber(value, XSD_FLOAT), namedNode(XSD_FLOAT));
+  if (value === null || term?.termType !== "Literal") {
+    return undefined;
+  }
+  const datatype = term.datatype?.value;
+  const rounded =
+    datatype === XSD_FLOAT || datatype === XSD_DOUBLE
+      ? value
+      : floatFromText(term.value, value);
+  return literal(formatNumber(rounded, XSD_FLOAT), namedNode(XSD_FLOAT));
 }

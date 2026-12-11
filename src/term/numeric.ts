@@ -1,4 +1,5 @@
 import type { RdfLiteral } from "@/parser/rdf-terms.ts";
+import { floatFromText } from "@/term/float-from-text.ts";
 
 /**
  * XSD is the XML Schema datatype namespace IRI.
@@ -145,7 +146,7 @@ export function numericValue(term: RdfLiteral): number | bigint | null {
   if (datatype === XSD_FLOAT || datatype === XSD_DOUBLE) {
     const value = doubleFromText(term.value);
     return datatype === XSD_FLOAT && value !== null
-      ? Math.fround(value)
+      ? floatFromText(term.value, value)
       : value;
   }
   const numeric = numberFromText(term.value);
