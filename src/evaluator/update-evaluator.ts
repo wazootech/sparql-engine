@@ -159,12 +159,14 @@ export class UpdateEvaluator {
    * An update stopped by a limit writes nothing. Without createTransaction, an
    * update with a limit is held back as a whole; one without writes as it goes,
    * so one that fails keeps the operations before it.
+   *
+   * It resolves with what the transaction's commit resolved with, if anything.
    */
   public async executeUpdate(
     ast: UpdateQuery,
     baseIri?: string,
     limits?: ExecutionLimits,
-  ): Promise<void> {
+  ): Promise<unknown> {
     const transaction = this.options.createTransaction?.();
     if (transaction) {
       try {
@@ -176,12 +178,11 @@ export class UpdateEvaluator {
           limits,
         );
         limits?.check();
-        await transaction.commit();
+        return await transaction.commit();
       } catch (error) {
         transaction.rollback();
         throw error;
       }
-      return;
     }
 
     const store = writableMemoryStore(this.options.store);
