@@ -187,7 +187,7 @@ baseline greedy formula); see [Join-cost estimator](#5-join-cost-estimator).
 
 `bgp` (incl. reified `<< s p o >>` and annotations), `FILTER`, `BIND`, `VALUES`,
 `OPTIONAL`, `MINUS`, `UNION`, `GRAPH <g>` / `GRAPH ?g`, nested `{ }` groups,
-subqueries, `SERVICE` (evaluated locally; `SILENT` swallows errors). Property
+subqueries, `SERVICE` (unsupported: it raises an error, and `SILENT` keeps the input solutions). Property
 paths: `^ / | ? * + !` (negated property sets).
 
 ### Expressions (FILTER / BIND / ORDER BY / HAVING / projection)

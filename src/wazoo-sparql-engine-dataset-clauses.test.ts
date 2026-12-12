@@ -146,28 +146,6 @@ test("WazooSparqlEngine - FROM NAMED restricts GRAPH enumeration", async () => {
   }
 });
 
-test("WazooSparqlEngine - SERVICE pattern single-endpoint fallback", async () => {
-  const store = new Store();
-  store.addQuad(
-    quad(
-      namedNode("http://example.org/alice"),
-      namedNode("http://xmlns.com/foaf/0.1/name"),
-      literal("Ethan"),
-    ),
-  );
-  const engine = new WazooSparqlEngine({ store });
-
-  const result = await engine.execute({
-    query: `SELECT ?name WHERE { SERVICE <http://example.org/sparql> { ?person <http://xmlns.com/foaf/0.1/name> ?name } }`,
-  });
-
-  assert.deepStrictEqual(result.kind, "select");
-  if (result.kind === "select") {
-    assert.deepStrictEqual(result.data.results.bindings.length, 1);
-    assert.deepStrictEqual(result.data.results.bindings[0].name.value, "Ethan");
-  }
-});
-
 test("WazooSparqlEngine - reifier and annotation after an object match reified data", async () => {
   const engine = new WazooSparqlEngine({ store: reifiedStore() });
   const result = await engine.execute({

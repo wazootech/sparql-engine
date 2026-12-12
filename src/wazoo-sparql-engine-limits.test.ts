@@ -170,14 +170,6 @@ test("maxRows - triple terms count in the pattern and in EXISTS", async () => {
   }
 });
 
-test("maxRows - SERVICE SILENT does not hide a limit", async () => {
-  const query = `${PREFIX} SELECT * { SERVICE SILENT <urn:s> { ?a :p ?b . ?c :p ?d } }`;
-  await limitReached(
-    () => engineWith().execute({ query, maxRows: 11 }),
-    "rows",
-  );
-});
-
 test("maxRows - zero allows only a request that produces no row", async () => {
   const engine = engineWith();
   const ask = (query: string) => engine.execute({ query, maxRows: 0 });
