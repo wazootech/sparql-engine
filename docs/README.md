@@ -102,16 +102,14 @@ wiki skill's sync reference and documented on
 [08 — Wiki Maintenance](08-maintenance.md). If you land a source change, sync
 the wiki the same way — it is a command, not a prompt.
 
-## GitHub Pages setup
+## Site setup
 
-The `docs/` directory is the GitHub Pages content root. To publish:
+The wiki is published at <https://sparql-engine.wazoo.dev>, with the playground
+at `/playground/`. `scripts/build-site.sh` builds `docs/` with Jekyll (the
+github-pages gem) into `site/`, and Cloudflare Workers Builds deploys it on
+every push to `main` (`wrangler.jsonc`). Other branches get a preview at
+`<branch>.preview.sparql-engine.wazoo.dev`. This `README.md` is the landing page
+and the `0X-*.md` pages are linked from it.
 
-1. Repo **Settings → Pages**.
-2. **Source**: _Deploy from a branch_.
-3. **Branch**: `main`, **folder**: `/docs`.
-4. Save. GitHub Pages builds the markdown with Jekyll; this `README.md` is the
-   landing page and the `0X-*.md` pages are linked from it.
-
-No workflow file is required for this mode. (The alternative — the
-`actions/deploy-pages` workflow — also works; point its artifact at `docs/`.)
-Pages picks up changes on every push to `main`.
+The old address, `wazootech.github.io/sparql-engine/`, redirects to the same
+path on the new host (`.github/workflows/pages.yml`).

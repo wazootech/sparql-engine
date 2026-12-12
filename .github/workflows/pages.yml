@@ -1,16 +1,19 @@
 name: Pages
 
-# GitHub Pages deploy for the combined site: the Jekyll wiki (docs/) plus the
-# static SPARQL playground (playground/). Requires the repo's Pages source to
-# be set to "GitHub Actions" (Settings → Pages → Source) — once that is done,
-# this workflow builds the wiki exactly like the old "Deploy from a branch,
-# folder /docs" mode (same github-pages gem, same --baseurl) and stages the
-# playground into the same artifact, so the wiki URLs are unchanged and the
-# playground lands at /playground/.
+# The site moved to https://sparql-engine.wazoo.dev, served by Cloudflare
+# Workers (wrangler.jsonc, built by scripts/build-site.sh; wazootech/workspace#67).
+# GitHub Pages now publishes only a redirect: .github/pages-redirect/index.html
+# as both index.html and 404.html, so wazootech.github.io/sparql-engine/<path>
+# lands on https://sparql-engine.wazoo.dev/<path> with the query preserved.
+# Requires Settings -> Pages -> Source = "GitHub Actions".
 
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/pages-redirect/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,40 +31,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.x"
-      - run: bun install --frozen-lockfile --ignore-scripts
-
-      # Rebuild the vendored bundle from the pinned engine version so the
-      # deployed playground always matches playground/bundle-entry.ts, even
-      # if the committed app.js goes stale.
-      - name: Bundle the playground
-        run: bun run bundle
-
-      # The wiki relies on the same Jekyll plugins the legacy Pages build
-      # runs (kramdown GFM, jekyll-readme-index, jekyll-relative-links,
-      # rouge) — all shipped by the github-pages gem.
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.4"
-      - name: Install the GitHub Pages gem
-        run: gem install github-pages --no-document
-      - name: Build the wiki
-        run: jekyll build --config docs/_config.yml,.github/pages-jekyll.yml --source docs --destination site --baseurl /sparql-engine
-
-      - name: Stage the playground
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stage the redirect
         run: |
-          mkdir -p site/playground
-          cp playground/index.html site/playground/
-          cp playground/app.js site/playground/
-          cp -r playground/datasets site/playground/
-          cp -r playground/fonts site/playground/
-
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+          mkdir -p redirect
+          cp .github/pages-redirect/index.html redirect/index.html
+          cp .github/pages-redirect/index.html redirect/404.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: redirect
       - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
