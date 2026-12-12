@@ -12,6 +12,7 @@ import { countCodePoints, sliceCodePoints } from "@/evaluator/code-points.ts";
 import { countedResult } from "@/evaluator/counted-result.ts";
 import { countedText, countedReplace } from "@/evaluator/counted-text.ts";
 import { encodeForUri } from "@/evaluator/encode-for-uri.ts";
+import { str } from "@/evaluator/str.ts";
 import type {
   RdfBaseQuad,
   RdfBlankNode,
@@ -472,9 +473,7 @@ export class ExpressionEvaluator {
         return booleanLiteral(val.termType === "Literal");
       }
       case "str":
-        return this.str(
-          this.evaluateWith(arg(0), binding, aggregates, context),
-        );
+        return str(this.evaluateWith(arg(0), binding, aggregates, context));
       case "strlen": {
         const value = this.evaluateWith(arg(0), binding, aggregates, context);
         if (
@@ -895,17 +894,6 @@ export class ExpressionEvaluator {
       return undefined;
     }
     return negateNumeric(value);
-  }
-
-  /**
-   * str implements STR(): a literal's lexical form (SPARQL 1.1 §17.4.2.5), and
-   * the value of an IRI or blank node, as a plain literal.
-   */
-  private str(value: RdfTerm | undefined): RdfLiteral | undefined {
-    if (value === undefined || value.termType === "Quad") {
-      return undefined;
-    }
-    return literal(value.value);
   }
 
   private isStringTyped(literalTerm: RdfLiteral): boolean {
