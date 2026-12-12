@@ -179,10 +179,6 @@ function promotesLongDecimal(
 }
 
 const isNaN = (term: OperandTerm | undefined) => term?.value === "NaN";
-const isNegativeZero = (term: OperandTerm | undefined) =>
-  term !== undefined &&
-  term.datatype !== `${XSD}decimal` &&
-  Object.is(Number(term.value), -0);
 
 /**
  * oxigraphDropsQuotient is true when Oxigraph binds both operands of a
@@ -225,18 +221,6 @@ export const DISAGREEMENT_EXPLANATIONS: DisagreementExplanation[] = [
         generated,
         ["+", "-", "*", "/", "=", "!=", "<", "<=", ">", ">="],
         promotesLongDecimal,
-      ),
-  },
-  {
-    reason:
-      "a computed negative zero loses its sign, so 1 / (0e0 * -1) is INF (wazootech/sparql-engine#346); " +
-      "checked by evaluating subexpressions in Oxigraph",
-    explains: (generated) =>
-      someOperands(
-        generated,
-        ANY_NODE,
-        (left, right) => isNegativeZero(left) || isNegativeZero(right),
-        "oxigraph",
       ),
   },
   {
