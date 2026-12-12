@@ -32,17 +32,23 @@ export function minMaxAggregate(
   return best;
 }
 
+/**
+ * groupConcat implements GROUP_CONCAT: the values' lexical forms joined by the
+ * separator. SPARQL 1.1 §18.5.1.7 joins strings, so an IRI, a blank node, or a
+ * triple term is a type error that leaves the aggregate unbound, as Oxigraph
+ * does. GROUP_CONCAT(STR(?x)) still joins IRIs.
+ */
 export function groupConcat(
   separator: string | undefined,
   defined: RdfTerm[],
   limits?: ExecutionLimits,
-): RdfTerm {
+): RdfTerm | undefined {
   const parts: string[] = [];
   for (const value of defined) {
-    if (value.termType === "Literal" || value.termType === "NamedNode") {
-      parts.push(value.value);
+    if (value.termType !== "Literal") {
+      return undefined;
     }
-    // Blank nodes have no string form per SPARQL str(); they are excluded.
+    parts.push(value.value);
   }
   const between = separator ?? " ";
   let length = between.length * parts.length;
