@@ -60,9 +60,9 @@ for the W3C suite notes.
   Turtle/TriG/N-Triples/N-Quads parser backing `LOAD` (including RDF 1.2 triple
   terms, reifiers, and annotations); zero runtime dependencies (only type-only
   `@rdfjs/types`), and no Comunica framework overhead — browser-friendly, with nothing else to install.
-- **Runs on Node.js, Bun, Deno and in the browser**: Published on npm as
+- **Runs on Node.js, Bun and in the browser**: Published on npm as
   `@wazootech/sparql-engine`, as plain JavaScript modules with types. CI installs
-  the package and runs it on Node.js, Bun and Deno before every release.
+  the package and runs it on Node.js and Bun before every release.
 - **The engine behind `@wazootech/worlds-sdk`**: Implements
   [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
   which `@wazootech/worlds-sdk`'s durable backend factory (`createLibsqlWorldsSdk` from
@@ -81,11 +81,7 @@ npm install @wazootech/sparql-engine     # Node.js 22 or newer
 bun add @wazootech/sparql-engine         # Bun
 pnpm add @wazootech/sparql-engine        # pnpm
 yarn add @wazootech/sparql-engine        # Yarn
-deno add npm:@wazootech/sparql-engine    # Deno
 ```
-
-Deno waits a day before it installs a new release. To get one sooner, add
-`--minimum-dependency-age=0` to the command.
 
 Versions up to 0.5.7 were published on JSR as `@wazoo/sparql-engine`. Only the
 name and the registry changed: every import path and export is the same.
@@ -565,8 +561,8 @@ per left binding instead of scanning it:
 | MINUS (10k x 5k)    | 7.5 ms  | 26.3 ms  | 11.3 ms  |
 
 On this surface wazoo leads all three engines, and the fan-out join scaling is
-sub-quadratic. When the hash join landed (measured under Deno), the same UNION
-went from ~7 s per iteration with a nested loop to ~38 ms.
+sub-quadratic. In an earlier benchmark, the hash join reduced the same UNION
+from ~7 s per iteration with a nested loop to ~38 ms.
 
 The same snapshot as a chart — one row per query class, three bars per row
 (wazoo green, Comunica orange, Oxigraph blue), bar length proportional to avg
@@ -764,7 +760,7 @@ a citation to the code adds the matching line here (and vice versa).
 ## Releases
 
 Every merge to `main` runs the Publish workflow. It builds and packs the
-package, installs that exact file on Node.js, Bun and Deno, and publishes it
+package, installs that exact file on Node.js and Bun, and publishes it
 **only when `package.json`'s `version` is not on npm yet**; it asks the registry
 rather than the tree:
 
