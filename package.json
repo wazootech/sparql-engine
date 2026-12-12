@@ -73,7 +73,7 @@
     "check": "bun check --no-script",
     "check:package": "bun scripts/check-package.ts",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run parser:check && bun run test && bun run publish:check && bun run bench:check && bun run test:exists-ref && bun run test:sparql12:gap && bun run test:sparql12 && bun run test:rdf11 && bun run test:rdf12",
-    "compile": "bun build --compile --outfile dist/sparql cli/main.ts",
+    "compile": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile dist/sparql cli/main.ts",
     "docs:link-check": "bun docs/link-check.ts",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",

@@ -19,11 +19,23 @@ jobs:
           bun-version: "1.x"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run ci
-      # The compiled `sparql` binary must build and answer a query.
+      - name: Check standalone configuration flags
+        run: |
+          compile=$(jq -r '.scripts.compile' package.json)
+          for flag in --no-compile-autoload-dotenv --no-compile-autoload-bunfig; do
+            if [[ " $compile " != *" $flag "* ]]; then
+              echo "Missing $flag in the compile script"
+              exit 1
+            fi
+          done
       - run: bun run compile
-      - run: |
-          echo '<http://example.org/s> <http://example.org/p> <http://example.org/o> .' > "$RUNNER_TEMP/smoke.nt"
-          ./dist/sparql --data "$RUNNER_TEMP/smoke.nt" --query 'ASK { ?s ?p ?o }' | grep -q '"boolean":true'
+      - name: Run a query despite invalid local Bun configuration
+        run: |
+          binary="$PWD/dist/sparql"
+          cd "$(mktemp -d)"
+          echo 'invalid = [' > bunfig.toml
+          echo '<http://example.org/s> <http://example.org/p> <http://example.org/o> .' > smoke.nt
+          "$binary" --data smoke.nt --query 'ASK { ?s ?p ?o }' | grep -q '"boolean":true'
   # The npm package itself: build it, pack it, install the tarball in an empty
   # project, and use it on Node.js, Bun and Deno (scripts/check-package.ts).
   # This is the only job that tests what consumers install.

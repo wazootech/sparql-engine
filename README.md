@@ -114,7 +114,8 @@ if (result.kind === "select") {
 ### Command line
 
 `bun run compile` builds a standalone `sparql` binary at `dist/sparql` (no
-Bun install needed to run it):
+Bun install needed to run it). The binary ignores `.env` and `bunfig.toml` in
+the directory where you run it.
 
 ```sh
 bun run compile
