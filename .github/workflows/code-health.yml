@@ -49,7 +49,7 @@ jobs:
           src/serialize/xml-results-test-helpers.ts 167
           src/store/memory-store.ts 171
           src/wazoo-sparql-engine-test-helpers.ts 136
-          test/w3c/runner.ts 806
+          test/w3c/runner.ts 681
           ALLOW
           fail=0
           while read -r f; do
