@@ -39,7 +39,7 @@ jobs:
           src/evaluator/path-steps-sync.ts 127
           src/evaluator/path-steps.ts 129
           src/evaluator/sparql-evaluator.ts 278
-          src/evaluator/update-evaluator.ts 723
+          src/evaluator/update-evaluator.ts 722
           src/parser/ast.ts 255
           src/parser/generate-parser.ts 718
           src/parser/lexer-dispatch.ts 225
