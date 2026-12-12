@@ -1,4 +1,4 @@
-import { XSD_FLOAT } from "@/term/numeric.ts";
+import { XSD_DOUBLE, XSD_FLOAT } from "@/term/numeric.ts";
 
 /** shortestFloat renders a finite, nonzero float with the fewest significant decimal digits. */
 function shortestFloat(value: number): string {
@@ -26,7 +26,8 @@ function shortestFloat(value: number): string {
  * padding is applied: like Comunica, decimal results use plain JS string
  * forms (6/3 -> "2", not "2.0"). Float results round to binary32 and
  * use the shortest decimal that round-trips. Double results use the Number
- * string form. Infinity and NaN take their XML Schema spellings.
+ * string form and preserve negative zero. Infinity and NaN take their
+ * XML Schema spellings.
  */
 export function formatNumber(value: number, datatype: string): string {
   const singlePrecision = datatype === XSD_FLOAT;
@@ -39,13 +40,11 @@ export function formatNumber(value: number, datatype: string): string {
   if (!Number.isFinite(value)) {
     return value > 0 ? "INF" : "-INF";
   }
-  if (singlePrecision) {
-    if (Object.is(value, -0)) {
-      return "-0";
-    }
-    if (value !== 0) {
-      return shortestFloat(value);
-    }
+  if (Object.is(value, -0) && (singlePrecision || datatype === XSD_DOUBLE)) {
+    return "-0";
+  }
+  if (singlePrecision && value !== 0) {
+    return shortestFloat(value);
   }
   return String(value);
 }
@@ -60,7 +59,7 @@ export function canonicalDouble(n: number): string {
     return "NaN";
   }
   if (n === 0) {
-    return "0.0E0";
+    return Object.is(n, -0) ? "-0.0E0" : "0.0E0";
   }
   if (!Number.isFinite(n)) {
     return n > 0 ? "INF" : "-INF";
