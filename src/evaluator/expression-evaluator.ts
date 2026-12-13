@@ -1257,14 +1257,15 @@ export class ExpressionEvaluator {
   }
 
   /**
-   * constructorString implements xsd:string(x): the lexical form of any
-   * literal, IRI, or blank node re-tagged as xsd:string.
+   * constructorString implements xsd:string(x): the lexical form of a
+   * literal or an IRI re-tagged as xsd:string. A blank node or a triple term
+   * has no string form, so casting one is a type error (SPARQL 1.1 §17.5).
    */
   private constructorString(term: RdfTerm | undefined): RdfLiteral | undefined {
     if (term === undefined) {
       return undefined;
     }
-    if (term.termType === "NamedNode" || term.termType === "BlankNode") {
+    if (term.termType === "NamedNode") {
       return literal(term.value, namedNode(XSD_STRING));
     }
     if (term.termType !== "Literal") {
