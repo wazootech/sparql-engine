@@ -6,9 +6,9 @@
 # scripts/build-site.sh`; see wrangler.jsonc), and CI's `site` job runs it on
 # every pull request.
 #
-# Uses `jekyll` from PATH when there is one. Otherwise it installs the pinned
-# github-pages gem, which carries the same Jekyll and plugins GitHub Pages
-# used, into .gems/ (no root needed). Needs Bun and Ruby (.ruby-version).
+# Installs the pinned github-pages gem, which carries the same Jekyll and
+# plugins GitHub Pages used, into .gems/ (no root needed) unless it is already
+# there. Needs Bun and Ruby (.ruby-version).
 set -euo pipefail
 
 GITHUB_PAGES_VERSION="233"
@@ -20,9 +20,13 @@ bun install --frozen-lockfile --ignore-scripts
 # playground always matches playground/bundle-entry.ts.
 bun run bundle
 
-if ! command -v jekyll >/dev/null 2>&1; then
-  export GEM_HOME="$PWD/.gems"
-  export PATH="$GEM_HOME/bin:$PATH"
+# Use only the gems in .gems/. A Jekyll already on PATH lacks the plugins
+# docs/_config.yml loads: the Workers Builds image ships Jekyll 4.4 without
+# jekyll-readme-index.
+export GEM_HOME="$PWD/.gems"
+export GEM_PATH="$GEM_HOME"
+export PATH="$GEM_HOME/bin:$PATH"
+if ! gem list --installed github-pages --version "$GITHUB_PAGES_VERSION" >/dev/null 2>&1; then
   gem install github-pages -v "$GITHUB_PAGES_VERSION" --no-document
 fi
 
