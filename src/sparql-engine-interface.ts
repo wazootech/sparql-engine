@@ -64,7 +64,14 @@ export type SparqlResponse =
   | { kind: "select"; data: SparqlSelectResults }
   | { kind: "ask"; data: SparqlAskResults }
   | { kind: "construct"; data: SparqlConstructResults }
-  | { kind: "void" };
+  | {
+      kind: "void";
+      /**
+       * commit is what the update's transaction commit resolved with, such as
+       * a backend's commit result. Absent when it resolved with nothing.
+       */
+      commit?: unknown;
+    };
 
 /**
  * SparqlAskResults is the specific format for an ASK boolean query.

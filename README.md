@@ -72,9 +72,15 @@ for the W3C suite notes.
 
 ## Install
 
+### Package managers
+
+Choose one command for your project.
+
 ```sh
 npm install @wazootech/sparql-engine     # Node.js 22 or newer
 bun add @wazootech/sparql-engine         # Bun
+pnpm add @wazootech/sparql-engine        # pnpm
+yarn add @wazootech/sparql-engine        # Yarn
 deno add npm:@wazootech/sparql-engine    # Deno
 ```
 
@@ -83,6 +89,52 @@ Deno waits a day before it installs a new release. To get one sooner, add
 
 Versions up to 0.5.7 were published on JSR as `@wazoo/sparql-engine`. Only the
 name and the registry changed: every import path and export is the same.
+
+### CDN (browser without a build step)
+
+Load the engine directly from [esm.sh](https://esm.sh) in a module script.
+This example checks whether an empty store contains any triples.
+
+```html
+<script type="module">
+  import {
+    MemoryStore,
+    WazooSparqlEngine,
+  } from "https://esm.sh/@wazootech/sparql-engine@0.5.18";
+
+  const engine = new WazooSparqlEngine({ store: new MemoryStore() });
+  const result = await engine.execute({ query: "ASK { ?s ?p ?o }" });
+  console.log(result.data.boolean); // false
+</script>
+```
+
+To use the package name in your imports, place an import map before the module
+script.
+
+```html
+<script type="importmap">
+  {
+    "imports": {
+      "@wazootech/sparql-engine": "https://esm.sh/@wazootech/sparql-engine@0.5.18"
+    }
+  }
+</script>
+<script type="module">
+  import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
+
+  const engine = new WazooSparqlEngine({ store: new MemoryStore() });
+</script>
+```
+
+Both examples pin the package version. To also pin the build target, use the
+ES2022 bundle URL directly.
+
+```js
+import {
+  MemoryStore,
+  WazooSparqlEngine,
+} from "https://esm.sh/@wazootech/sparql-engine@0.5.18/es2022/sparql-engine.bundle.mjs";
+```
 
 ## Usage
 

@@ -32,8 +32,11 @@ export interface WazooSparqlTransaction {
   /** delete buffers a single quad for deletion on the next commit. */
   delete(quad: RdfQuad): unknown;
 
-  /** commit persists the buffered patch. */
-  commit(): Promise<void>;
+  /**
+   * commit persists the buffered patch. A value it resolves with is returned
+   * as the update response's `commit`.
+   */
+  commit(): Promise<unknown>;
 
   /** rollback discards any uncommitted insertions and deletions. */
   rollback(): void;
@@ -223,11 +226,13 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
       if (ast.type === "update") {
         // The parser folds the request base into the AST when the query has
         // no BASE directive, so ast.base is the effective base either way.
-        await Promise.race([
+        const commit = await Promise.race([
           this.updateEvaluator.executeUpdate(ast, ast.base ?? baseIri, limits),
           abortPromise,
         ]);
-        return { kind: "void" };
+        return commit === undefined
+          ? { kind: "void" }
+          : { kind: "void", commit };
       }
       return await Promise.race([
         this.evaluator.evaluateQuery(ast, limits),

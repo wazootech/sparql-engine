@@ -119,8 +119,8 @@ export interface BgpEvaluatorOptions extends ExpressionEvaluatorOptions {
  * shared-variable anti-join, UNION an evaluated-or branches case, FILTER
  * an expression pass, VALUES a natural join with a data block, BIND an
  * extend pass, GRAPH a graph-scoped evaluation over a scoped store view,
- * and nested groups recurse. Unsupported pattern types (SERVICE) raise a
- * clear error rather than being silently dropped.
+ * and nested groups recurse. SERVICE raises a clear error (SILENT yields
+ * the input solutions) rather than running against the local store.
  *
  * Prior art: the algebra translations — OPTIONAL as LeftJoin(P1, P2, F),
  * MINUS as a shared-variable anti-join, BIND as Extend, VALUES as a
@@ -950,23 +950,13 @@ export class BgpEvaluator {
         ) as unknown as TermBinding[];
       }
       case "service": {
-        const silent = Boolean(pattern.silent);
-        try {
-          const inner = await this.evaluateGroup(
-            pattern.patterns,
-            [{}],
-            store,
-            stats,
-            baseIri,
-            limits,
-          );
-          return innerJoin(bindings, inner, limits) as unknown as TermBinding[];
-        } catch (err) {
-          // SILENT hides a failing service, not a request that must stop.
-          limits?.check();
-          if (silent) return bindings;
-          throw err;
-        }
+        // The engine has no way to reach a remote endpoint. Running the
+        // pattern locally would answer with the wrong dataset, so SERVICE
+        // fails, and SERVICE SILENT leaves the solutions unchanged.
+        if (pattern.silent) return bindings;
+        throw new Error(
+          "Unsupported SPARQL pattern: SERVICE (the engine cannot query a remote endpoint)",
+        );
       }
       case "query": {
         const { SparqlEvaluator } =

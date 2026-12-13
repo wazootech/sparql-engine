@@ -12,6 +12,7 @@ import { countCodePoints, sliceCodePoints } from "@/evaluator/code-points.ts";
 import { countedResult } from "@/evaluator/counted-result.ts";
 import { countedText, countedReplace } from "@/evaluator/counted-text.ts";
 import { encodeForUri } from "@/evaluator/encode-for-uri.ts";
+import { str } from "@/evaluator/str.ts";
 import type {
   RdfBaseQuad,
   RdfBlankNode,
@@ -472,9 +473,7 @@ export class ExpressionEvaluator {
         return booleanLiteral(val.termType === "Literal");
       }
       case "str":
-        return this.str(
-          this.evaluateWith(arg(0), binding, aggregates, context),
-        );
+        return str(this.evaluateWith(arg(0), binding, aggregates, context));
       case "strlen": {
         const value = this.evaluateWith(arg(0), binding, aggregates, context);
         if (
@@ -897,17 +896,6 @@ export class ExpressionEvaluator {
     return negateNumeric(value);
   }
 
-  /**
-   * str implements STR(): a literal's lexical form (SPARQL 1.1 §17.4.2.5), and
-   * the value of an IRI or blank node, as a plain literal.
-   */
-  private str(value: RdfTerm | undefined): RdfLiteral | undefined {
-    if (value === undefined || value.termType === "Quad") {
-      return undefined;
-    }
-    return literal(value.value);
-  }
-
   private isStringTyped(literalTerm: RdfLiteral): boolean {
     const datatype = literalTerm.datatype?.value;
     return (
@@ -1269,14 +1257,15 @@ export class ExpressionEvaluator {
   }
 
   /**
-   * constructorString implements xsd:string(x): the lexical form of any
-   * literal, IRI, or blank node re-tagged as xsd:string.
+   * constructorString implements xsd:string(x): the lexical form of a
+   * literal or an IRI re-tagged as xsd:string. A blank node or a triple term
+   * has no string form, so casting one is a type error (SPARQL 1.1 §17.5).
    */
   private constructorString(term: RdfTerm | undefined): RdfLiteral | undefined {
     if (term === undefined) {
       return undefined;
     }
-    if (term.termType === "NamedNode" || term.termType === "BlankNode") {
+    if (term.termType === "NamedNode") {
       return literal(term.value, namedNode(XSD_STRING));
     }
     if (term.termType !== "Literal") {

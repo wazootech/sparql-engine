@@ -2,14 +2,22 @@ import fc from "fast-check";
 import type { Arbitrary } from "fast-check";
 
 /**
- * Generators for the expression differential test: random typed literals and
- * expression trees over them. Trees are typed by the kind of value they make,
+ * Generators for the expression differential test: random typed literals,
+ * non-literal terms (an IRI, a blank node, a triple term), and expression
+ * trees over them. Trees are typed by the kind of value they make,
  * so `=` and `!=` only meet operands of one kind (see EXPRESSION_EXCLUSIONS in
  * expression-normalize.ts for why).
  */
 
-/** ExpressionKind is the static kind of value an expression produces. */
-export type ExpressionKind = "numeric" | "string" | "boolean";
+/**
+ * ExpressionKind is the static kind of value an expression produces. A "term"
+ * is an IRI, a blank node, or a triple term: only a leaf has that kind, so a
+ * generated expression never returns one (blank-node labels differ by engine).
+ */
+export type ExpressionKind = "numeric" | "string" | "boolean" | "term";
+
+/** ValueKind is a kind that literals, variables, and trees produce. */
+type ValueKind = Exclude<ExpressionKind, "term">;
 
 /** ExpressionNode is one node of a generated expression tree. */
 export interface ExpressionNode {
@@ -84,21 +92,35 @@ const booleanLiteral: Arbitrary<ExpressionNode> = fc
   .constantFrom("true", "false")
   .map((text) => literalNode("boolean", "boolean", text));
 
+/**
+ * nonLiteral generates a term no string function accepts: a type error in
+ * STR, STRLEN, CONCAT, and the rest (SPARQL 1.1 §17.4), and in an xsd:string
+ * cast for anything but an IRI (§17.5).
+ */
+const nonLiteral: Arbitrary<ExpressionNode> = fc.constantFrom(
+  literalNode("term", "iri", "<urn:o>"),
+  { op: "BNODE", kind: "term", args: [] },
+  literalNode("term", "triple", "<<( <urn:s> <urn:p> <urn:o> )>>"),
+);
+
+/** XSD_STRING_CAST is the xsd:string constructor, spelled as a function. */
+const XSD_STRING_CAST = `<${XSD}string>`;
+
 /** LITERALS maps a kind to its literal generator. */
-export const LITERALS: Record<ExpressionKind, Arbitrary<ExpressionNode>> = {
+export const LITERALS: Record<ValueKind, Arbitrary<ExpressionNode>> = {
   numeric: numericLiteral,
   string: stringLiteral,
   boolean: booleanLiteral,
 };
 
 /** VARIABLES maps a kind to the VALUES variable holding values of that kind. */
-const VARIABLES: Record<ExpressionKind, string> = {
+const VARIABLES: Record<ValueKind, string> = {
   numeric: "?n",
   string: "?t",
   boolean: "?b",
 };
 
-const variable = (kind: ExpressionKind) =>
+const variable = (kind: ValueKind) =>
   fc.constant<ExpressionNode>({
     op: "var",
     kind,
@@ -117,7 +139,7 @@ function apply(
     .map((built): ExpressionNode => ({ op, kind, args: built }));
 }
 
-type Tie = (key: ExpressionKind) => Arbitrary<ExpressionNode>;
+type Tie = (key: ValueKind) => Arbitrary<ExpressionNode>;
 
 const depth = {
   maxDepth: 3,
@@ -136,6 +158,8 @@ function numericTree(tie: Tie): Arbitrary<ExpressionNode> {
       apply(op, "numeric", n),
     ),
     apply("STRLEN", "numeric", t),
+    ...["STRLEN", "ABS"].map((op) => apply(op, "numeric", nonLiteral)),
+    apply("+", "numeric", n, nonLiteral),
     apply("IF", "numeric", b, n, n),
     apply("COALESCE", "numeric", n, n),
   );
@@ -150,6 +174,11 @@ function stringTree(tie: Tie): Arbitrary<ExpressionNode> {
     apply("STR", "string", t),
     apply("CONCAT", "string", t, t),
     ...["UCASE", "LCASE", "LANG"].map((op) => apply(op, "string", t)),
+    ...["STR", "UCASE", "LANG", XSD_STRING_CAST].map((op) =>
+      apply(op, "string", nonLiteral),
+    ),
+    apply(XSD_STRING_CAST, "string", t),
+    apply("CONCAT", "string", t, nonLiteral),
     apply("IF", "string", b, t, t),
     apply("COALESCE", "string", t, t),
   );
@@ -166,13 +195,18 @@ function booleanTree(tie: Tie): Arbitrary<ExpressionNode> {
     ...["=", "!=", "&&", "||"].map((op) => apply(op, "boolean", b, b)),
     apply("!", "boolean", b),
     apply("ISNUMERIC", "boolean", fc.oneof(n, t)),
+    ...["ISNUMERIC", "isIRI", "isBLANK", "isLITERAL", "!"].map((op) =>
+      apply(op, "boolean", nonLiteral),
+    ),
+    ...["=", "!="].map((op) => apply(op, "boolean", nonLiteral, nonLiteral)),
+    apply("IF", "boolean", nonLiteral, b, b),
     apply("sameTerm", "boolean", n, n),
     apply("IF", "boolean", b, b, b),
     apply("COALESCE", "boolean", b, b),
   );
 }
 
-const trees = fc.letrec<Record<ExpressionKind, ExpressionNode>>((tie) => ({
+const trees = fc.letrec<Record<ValueKind, ExpressionNode>>((tie) => ({
   numeric: numericTree(tie as Tie),
   string: stringTree(tie as Tie),
   boolean: booleanTree(tie as Tie),
@@ -185,7 +219,7 @@ export const expressionTree: Arbitrary<ExpressionNode> = fc.oneof(
   trees.boolean,
 );
 
-const cell = (kind: ExpressionKind) =>
+const cell = (kind: ValueKind) =>
   fc.option(
     LITERALS[kind].map((leaf) => leaf.text ?? ""),
     { freq: 6 },
