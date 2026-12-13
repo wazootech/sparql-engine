@@ -114,8 +114,8 @@ for removed files, and confirm every path the wiki references resolves.
 - Land from a fresh worktree off `origin/main`
   (`git worktree add
 "$PWD/worktrees/sparql-engine/docs-sync" -b docs/sync origin/main`),
-  commit only `docs/`, open a PR, merge, and confirm the Pages build reports
-  `built` with no error before declaring done.
+  commit only `docs/`, open a PR, merge, and confirm the Workers Builds check
+  on the merge commit passes before declaring done.
 
 ## Only opted-in numbers drift
 

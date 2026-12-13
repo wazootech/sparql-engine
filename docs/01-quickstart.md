@@ -9,7 +9,7 @@ Get the engine running, execute SPARQL against a store, and run the test suites
 — in about five minutes.
 
 > **Try it without installing anything:** the
-> [**Wazoo SPARQL Playground**](https://wazootech.github.io/sparql-engine/playground/)
+> [**Wazoo SPARQL Playground**](https://sparql-engine.wazoo.dev/playground/)
 > runs the engine in your browser over sample datasets — no setup, and every
 > query you run is shareable via its URL.
 

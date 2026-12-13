@@ -1,6 +1,6 @@
 # Sidebar navigation, in display order. `url` values are site-root relative
 # (site.baseurl is prepended by the layout). The index page is `/` because
-# GitHub Pages renders docs/README.md as the site index (jekyll-readme-index).
+# the build renders docs/README.md as the site index (jekyll-readme-index).
 - title: Wiki Index
   num: "00"
   url: /

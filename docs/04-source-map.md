@@ -15,7 +15,8 @@ sparql-engine/
 ├── package.json              published npm manifest, scripts and dependencies
 ├── tsdown.config.ts          build config: one dist/ entry per export
 ├── bunfig.toml               Bun install policy
-├── scripts/                  check-package: install the packed package and use it
+├── scripts/                  check-package: install the packed package and use it;
+│                             build-site.sh: build the wiki + playground into site/
 ├── README.md                 usage + parity + benchmarking overview
 ├── ARCHITECTURE.md           topology, contracts, @wazootech/worlds-sdk relationship
 ├── CONTEXT.md                glossary (engine, parity, spec-wins divergence, ...)
@@ -38,8 +39,8 @@ sparql-engine/
 ├── docs/                     this wiki
 ├── playground/               browser SPARQL playground (static page + bundle)
 └── .github/workflows/        ci.yml (ci, w3c-parity, latency-snapshot,
-                              docs-drift, docs-links jobs), pages.yml
-                              (GitHub Pages deploy), publish.yml
+                              docs-drift, docs-links, site jobs), pages.yml
+                              (github.io redirect), publish.yml
 ```
 
 ## `src/` — the package
@@ -246,7 +247,7 @@ statistics, answering scans through `MemoryStore.getQuads` instead.
 
 | Wiki page                         | Primary sources it documents                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `docs/README.md`                  | Index + Pages setup                                                                                  |
+| `docs/README.md`                  | Index + site setup                                                                                   |
 | `docs/01-quickstart.md`           | `src/mod.ts`, `package.json` scripts, `README.md`                                                    |
 | `docs/02-architecture.md`         | `src/wazoo-sparql-engine.ts`, `src/parser/`, `src/evaluator/`, `src/quad-store.ts`                   |
 | `docs/03-api-contracts.md`        | `src/sparql-engine-interface.ts`, `src/wazoo-sparql-engine.ts`, `src/term/`                          |

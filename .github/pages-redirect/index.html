@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  GitHub Pages redirect for wazootech.github.io/sparql-engine/. The site moved
+  to https://sparql-engine.wazoo.dev (wazootech/workspace#67). The Pages
+  workflow publishes this file as both index.html and 404.html, so every old
+  path lands on the same path on the new host, query and fragment included.
+  Without JavaScript, the meta refresh and the link go to the new home page.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Moved to sparql-engine.wazoo.dev</title>
+    <link rel="canonical" href="https://sparql-engine.wazoo.dev/" />
+    <script>
+      (function () {
+        var prefix = "/sparql-engine";
+        var path = location.pathname;
+        if (path === prefix || path.indexOf(prefix + "/") === 0) {
+          path = path.slice(prefix.length);
+        }
+        if (path.charAt(0) !== "/") path = "/" + path;
+        location.replace(
+          "https://sparql-engine.wazoo.dev" +
+            path +
+            location.search +
+            location.hash,
+        );
+      })();
+    </script>
+    <meta
+      http-equiv="refresh"
+      content="0; url=https://sparql-engine.wazoo.dev/"
+    />
+  </head>
+  <body>
+    <p>
+      This site moved to
+      <a href="https://sparql-engine.wazoo.dev/">sparql-engine.wazoo.dev</a>.
+    </p>
+  </body>
+</html>
