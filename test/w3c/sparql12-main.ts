@@ -7,7 +7,7 @@ import type { SparqlResponse } from "@/sparql-engine-interface.ts";
 import { loadManifest } from "./manifest.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import { isomorphicMultiset } from "./sparql12-canonical.ts";
+import { isomorphicMultiset } from "./compare.ts";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 

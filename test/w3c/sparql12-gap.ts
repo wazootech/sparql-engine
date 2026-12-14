@@ -4,19 +4,18 @@ import {
   canonicalizeSparqlValue,
   DataFactory,
 } from "@/term/mod.ts";
-import type { CanonicalTerm } from "@/term/mod.ts";
+import {
+  bindingRecord,
+  type CanonicalTerm,
+  isomorphicMultiset,
+} from "./compare.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { Parser as N3Parser } from "n3";
 import type { SparqlResponse } from "@/sparql-engine-interface.ts";
 import { loadManifest } from "./manifest.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import {
-  bindingRecord,
-  isomorphicMultiset,
-  recordsOf,
-  srjValueToCanonical,
-} from "./sparql12-gap-canonical.ts";
+import { recordsOf, srjValueToCanonical } from "./sparql12-gap-canonical.ts";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 

@@ -1,6 +1,9 @@
 import type { CanonicalTerm } from "@/term/mod.ts";
 
-function multisetEqual(a: string[], b: string[]): boolean {
+export type { CanonicalTerm };
+
+/** multisetEqual ignores order but preserves the number of occurrences. */
+export function multisetEqual(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   const counts = new Map<string, number>();
   for (const item of a) counts.set(item, (counts.get(item) ?? 0) + 1);
@@ -12,7 +15,11 @@ function multisetEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
-function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
+/**
+ * canonicalizeBnodes assigns labels by iteratively refining each blank node's
+ * signature from its positions and the surrounding terms (Weisfeiler-Lehman).
+ */
+export function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
   const labels = new Set<string>();
   const visit = (term: CanonicalTerm): void => {
     if (term.termType === "BlankNode") labels.add(term.value);
@@ -99,10 +106,22 @@ function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
   );
 }
 
+/** isomorphicMultiset compares unordered records up to blank-node renaming. */
 export function isomorphicMultiset(
   a: CanonicalTerm[][],
   b: CanonicalTerm[][],
 ): boolean {
   if (a.length !== b.length) return false;
   return multisetEqual(canonicalizeBnodes(a), canonicalizeBnodes(b));
+}
+
+/**
+ * bindingRecord renders a binding as a deterministic, sorted string.
+ */
+export function bindingRecord(record: Record<string, CanonicalTerm>): string {
+  return JSON.stringify(
+    Object.keys(record)
+      .sort()
+      .map((name) => [name, record[name]]),
+  );
 }
