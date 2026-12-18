@@ -405,6 +405,6 @@ defects.
 - The generated `src/parser/parser.ts` is generated; edit `sparql.jison`, not the generated file, and
   run `bun run parser:generate`.
 - The durable
-  [`SqliteStore`](https://github.com/wazootech/worlds-sqlite/blob/main/src/sqlite/rdfjs-store/sqlite-store.ts)
+  [`SqliteStore`](https://github.com/wazootech/worlds-sdk-ts/blob/main/packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts)
   moved to `@wazootech/worlds-sqlite` (2026-08-17); the engine's export graph has no
   `node:` imports, and `bun run publish:check` fails if that changes.

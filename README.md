@@ -380,7 +380,7 @@ for await (const q of store.match(namedNode("https://example.org/alice"))) {
 ### Durable SQLite store
 
 The durable `node:sqlite` store is a separate package,
-[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite). It connects to the
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite). It connects to the
 engine through the `createTransaction` option; see
 [Durable transactions](docs/durable-transactions.md).
 
