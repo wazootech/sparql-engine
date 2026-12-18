@@ -82,9 +82,14 @@ isolation tests for the EXISTS snapshot (issue
 
 ## Differential parity (the project's core test)
 
-The parity contract is **behavioral equivalence with
-`@comunica/query-sparql-rdfjs-lite`**, the engine this project ports 1:1. See
-`test/parity/parity.test.ts` and `parity-update.test.ts`:
+The parity reference is `@comunica/query-sparql-rdfjs-lite@5.5.0`. All
+comparisons with Comunica in `src/` refer to this version. The exact dev
+dependency in `package.json` and the frozen Bun lockfile keep the query,
+update, W3C and held-out fuzz suites on the same engine.
+
+When changing the reference, update the pin and this page together, regenerate
+`bun.lock`, and run `bun test test/parity`, `bun run test:w3c` and
+`bun run test:heldout-fuzz`. Review any differences against the rules below.
 
 - Each case seeds both engines with identical RDF/JS stores, runs the same
   query, and deep-compares observable results: SELECT bindings (with ORDER BY

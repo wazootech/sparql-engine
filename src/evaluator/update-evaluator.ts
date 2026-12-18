@@ -122,6 +122,7 @@ type ResolvedTemplateTerm =
   | { kind: "value"; term: RdfTerm }
   | { kind: "skip" }; // unbound template variable: triple not instantiated
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * UpdateEvaluator executes SPARQL 1.1 Update operations against an RDFJS
  * store. It supports INSERT DATA and DELETE DATA (including named graph

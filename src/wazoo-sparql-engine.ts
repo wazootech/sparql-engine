@@ -105,6 +105,7 @@ export interface WazooSparqlEngineOptions {
   loadPolicy?: LoadPolicy;
 }
 
+// See docs/05-testing.md for the Comunica version.
 /** Default SPARQL query timeout in milliseconds (matches Comunica). */
 const DEFAULT_SPARQL_TIMEOUT_MS = 30_000;
 

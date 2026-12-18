@@ -2,6 +2,7 @@ import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import type { SparqlValue } from "@/sparql-engine-interface.ts";
 import { XSD_STRING } from "./numeric.ts";
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * CanonicalTerm is a serialization-stable projection of an RDF term that is
  * produced identically from Comunica terms, wazoo SparqlValue objects, and

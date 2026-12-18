@@ -86,6 +86,7 @@ function collectNpsExclusions(
   return { direct, inverse, hasInverse: state.hasInverse };
 }
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * npsEnds lists the far end of every edge a negated property set keeps in one
  * direction: parallel edges give their end once each, as in Comunica.
