@@ -1,3 +1,5 @@
+import { finish } from "../indexeddb-prototype/adapter.ts";
+import { executeUpdate } from "../indexeddb-prototype/adapter.ts";
 import type * as rdfjs from "@rdfjs/types";
 import { canonicalizeRdfTerm, DataFactory } from "@/term/mod.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
@@ -146,7 +148,10 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
   let wazooResult: SparqlResponse;
   try {
     const wazoo = new WazooSparqlEngine({ store });
-    wazooResult = await wazoo.execute({ query });
+    wazooResult =
+      testCase.kind === "update"
+        ? await executeUpdate(store, query)
+        : await wazoo.execute({ query });
   } catch (error) {
     return {
       status: "error",
@@ -169,6 +174,7 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
         canonicalizeRdfTerm(q.subject),
         canonicalizeRdfTerm(q.predicate),
         canonicalizeRdfTerm(q.object),
+        ...(testCase.kind === "update" ? [canonicalizeRdfTerm(q.graph)] : []),
       ]);
       const actualQuads =
         wazooResult.kind === "construct"
@@ -180,6 +186,7 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
         canonicalizeRdfTerm(q.subject),
         canonicalizeRdfTerm(q.predicate),
         canonicalizeRdfTerm(q.object),
+        ...(testCase.kind === "update" ? [canonicalizeRdfTerm(q.graph)] : []),
       ]);
       if (isomorphicMultiset(actualRecords, expectedRecords)) {
         return { status: "pass" };
@@ -204,6 +211,8 @@ for (const cat of CATEGORIES) {
 const rows: Row[] = [];
 for (const testCase of cases) {
   const verdict = await evaluate(testCase);
+  if (testCase.kind === "update")
+    console.log("CASE", testCase.id, verdict.status);
   rows.push({
     id: testCase.id,
     category: testCase.category,
@@ -212,6 +221,7 @@ for (const testCase of cases) {
   });
 }
 
+await finish();
 const pass = rows.filter((r) => r.verdict.status === "pass").length;
 const gap = rows.filter((r) => r.verdict.status === "gap").length;
 const error = rows.filter((r) => r.verdict.status === "error").length;

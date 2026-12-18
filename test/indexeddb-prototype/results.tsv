@@ -1,0 +1,129 @@
+Suite	Case	MemoryStore	IndexedDB 0.3.7	IndexedDB 0.16.0
+parity	INSERT DATA - uris and literals	pass	pass	pass
+parity	INSERT DATA - fresh blank node, shared within the template	pass	pass	pass
+parity	INSERT DATA - into a named graph	pass	pass	pass
+parity	DELETE DATA - removes existing quads	pass	pass	pass
+parity	DELETE DATA - typed literal exact match	pass	pass	pass
+parity	DELETE DATA - nonexistent quad is a no-op	pass	pass	pass
+parity	Composite - INSERT DATA then DELETE DATA in one request	pass	pass	pass
+parity	INSERT WHERE - instantiate template per solution	pass	pass	pass
+parity	INSERT WHERE - fresh blank node per solution	pass	pass	pass
+parity	INSERT WHERE - empty WHERE result is a no-op	pass	pass	pass
+parity	INSERT WHERE - unbound template variable is skipped	pass	pass	pass
+parity	INSERT WHERE - into a named graph template	pass	pass	pass
+parity	DELETE WHERE - shorthand removes matching quads	pass	pass	pass
+parity	DELETE WHERE - join pattern	pass	pass	pass
+parity	DELETE/INSERT - move quads to a new predicate	pass	pass	pass
+parity	DELETE/INSERT - delete with a constant template position	pass	pass	pass
+parity	DELETE DATA - from a named graph	pass	pass	pass
+parity	INSERT DATA - existing quads are idempotent	pass	pass	pass
+parity	Composite - three operations in one request	pass	pass	pass
+parity	DELETE/INSERT with FILTER in the WHERE clause	pass	pass	pass
+parity	DELETE/INSERT with WITH clause	pass	pass	pass
+parity	DELETE/INSERT with USING clause	pass	pass	pass
+1.1	add:add01	pass	pass	pass
+1.1	add:add02	pass	pass	pass
+1.1	add:add03	pass	pass	pass
+1.1	add:add04	pass	pass	pass
+1.1	add:add05	pass	pass	pass
+1.1	add:add06	pass	pass	pass
+1.1	add:add07	pass	pass	pass
+1.1	add:add08	pass	pass	pass
+1.1	basic-update:insert-data-spo1	pass	pass	pass
+1.1	basic-update:insert-data-spo-named1	pass	pass	pass
+1.1	basic-update:insert-data-spo-named2	pass	pass	pass
+1.1	basic-update:insert-data-spo-named3	pass	pass	pass
+1.1	basic-update:insert-where-01	pass	pass	pass
+1.1	basic-update:insert-where-02	pass	pass	pass
+1.1	basic-update:insert-where-03	pass	pass	pass
+1.1	basic-update:insert-where-04	pass	pass	pass
+1.1	basic-update:insert-using-01	pass	pass	pass
+1.1	basic-update:insert-05a	pass	pass	pass
+1.1	basic-update:insert-data-same-bnode	pass	pass	pass
+1.1	basic-update:insert-where-same-bnode	pass	pass	pass
+1.1	basic-update:insert-where-same-bnode2	pass	pass	pass
+1.1	clear:dawg-clear-default-01	pass	pass	pass
+1.1	clear:dawg-clear-graph-01	pass	pass	pass
+1.1	clear:dawg-clear-named-01	pass	pass	pass
+1.1	clear:dawg-clear-all-01	pass	pass	pass
+1.1	copy:copy01	pass	pass	pass
+1.1	copy:copy02	pass	pass	pass
+1.1	copy:copy03	pass	pass	pass
+1.1	copy:copy04	pass	pass	pass
+1.1	copy:copy06	pass	pass	pass
+1.1	copy:copy07	pass	pass	pass
+1.1	delete:dawg-delete-01	pass	pass	pass
+1.1	delete:dawg-delete-02	pass	pass	pass
+1.1	delete:dawg-delete-03	pass	pass	pass
+1.1	delete:dawg-delete-04	pass	pass	pass
+1.1	delete:dawg-delete-05	pass	pass	pass
+1.1	delete:dawg-delete-06	pass	pass	pass
+1.1	delete:dawg-delete-07	pass	pass	pass
+1.1	delete:dawg-delete-with-01	pass	pass	pass
+1.1	delete:dawg-delete-with-02	pass	pass	pass
+1.1	delete:dawg-delete-with-03	pass	pass	pass
+1.1	delete:dawg-delete-with-04	pass	pass	pass
+1.1	delete:dawg-delete-with-05	pass	pass	pass
+1.1	delete:dawg-delete-with-06	pass	pass	pass
+1.1	delete:dawg-delete-using-01	pass	pass	pass
+1.1	delete:dawg-delete-using-02a	pass	pass	pass
+1.1	delete:dawg-delete-using-03	pass	pass	pass
+1.1	delete:dawg-delete-using-04	pass	pass	pass
+1.1	delete:dawg-delete-using-05	pass	pass	pass
+1.1	delete:dawg-delete-using-06a	pass	pass	pass
+1.1	delete-data:dawg-delete-data-01	pass	pass	pass
+1.1	delete-data:dawg-delete-data-02	pass	pass	pass
+1.1	delete-data:dawg-delete-data-03	pass	pass	pass
+1.1	delete-data:dawg-delete-data-04	pass	pass	pass
+1.1	delete-data:dawg-delete-data-05	pass	pass	pass
+1.1	delete-data:dawg-delete-data-06	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-01	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-01b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-01c	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-02	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-03	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-03b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-04	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-04b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-05	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-05b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-06	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-06b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-07	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-07b	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-08	pass	pass	pass
+1.1	delete-insert:dawg-delete-insert-09	pass	pass	pass
+1.1	delete-insert:delete-insert-halloween-problem	pass	pass	pass
+1.1	delete-where:dawg-delete-where-01	pass	pass	pass
+1.1	delete-where:dawg-delete-where-02	pass	pass	pass
+1.1	delete-where:dawg-delete-where-03	pass	pass	pass
+1.1	delete-where:dawg-delete-where-04	pass	pass	pass
+1.1	delete-where:dawg-delete-where-05	pass	pass	pass
+1.1	delete-where:dawg-delete-where-06	pass	pass	pass
+1.1	drop:dawg-drop-default-01	pass	pass	pass
+1.1	drop:dawg-drop-graph-01	pass	pass	pass
+1.1	drop:dawg-drop-named-01	pass	pass	pass
+1.1	drop:dawg-drop-all-01	pass	pass	pass
+1.1	move:move01	pass	pass	pass
+1.1	move:move02	pass	pass	pass
+1.1	move:move03	pass	pass	pass
+1.1	move:move04	pass	pass	pass
+1.1	move:move06	pass	pass	pass
+1.1	move:move07	pass	pass	pass
+1.1	syntax-update:syn-bad-update-01	pass	pass	pass
+1.1	update-silent:load-silent	pass	pass	pass
+1.1	update-silent:load-into-silent	pass	pass	pass
+1.1	update-silent:clear-silent	pass	pass	pass
+1.1	update-silent:clear-default-silent	pass	pass	pass
+1.1	update-silent:create-silent	pass	pass	pass
+1.1	update-silent:drop-silent	pass	pass	pass
+1.1	update-silent:drop-default-silent	pass	pass	pass
+1.1	update-silent:copy-silent	pass	pass	pass
+1.1	update-silent:copy-to-default-silent	pass	pass	pass
+1.1	update-silent:move-silent	pass	pass	pass
+1.1	update-silent:move-to-default-silent	pass	pass	pass
+1.1	update-silent:add-silent	pass	pass	pass
+1.1	update-silent:add-to-default-silent	pass	pass	pass
+1.2	eval-triple-terms:update-1	pass	pass	pass
+1.2	eval-triple-terms:update-2	pass	pass	pass
+1.2	eval-triple-terms:update-3	pass	pass	pass

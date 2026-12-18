@@ -1,3 +1,4 @@
+import { executeUpdate } from "../indexeddb-prototype/adapter.ts";
 import type * as rdfjs from "@rdfjs/types";
 import { canonicalizeRdfTerm } from "@/term/mod.ts";
 import type { CanonicalTerm } from "@/term/mod.ts";
@@ -348,9 +349,7 @@ export async function assertUpdateParity(
   const comunicaEngine = getComunicaEngine();
   const comunicaStore = createQuadStore(testCase.quads);
   const wazooStore = createQuadStore(testCase.quads);
-  const wazooEngine = new WazooSparqlEngine({ store: wazooStore });
-
-  const wazooResult = await wazooEngine.execute({ query: testCase.update });
+  const wazooResult = await executeUpdate(wazooStore, testCase.update);
   if (wazooResult.kind !== "void") {
     assert.fail(
       `${testCase.name}: wazoo engine returned ${wazooResult.kind} ` +

@@ -1,3 +1,8 @@
+import {
+  reportUpdate,
+  executeUpdate,
+  executeCase,
+} from "../indexeddb-prototype/adapter.ts";
 import type * as rdfjs from "@rdfjs/types";
 import { Parser as N3Parser } from "n3";
 import { DataFactory } from "@/term/mod.ts";
@@ -183,6 +188,7 @@ export class W3cRunner {
       };
     }
 
+    reportUpdate(testCase, outcome.status);
     if (outcome.status === "pass") {
       this.report.pass += 1;
     } else if (outcome.status === "gap") {
@@ -351,9 +357,8 @@ export class W3cRunner {
     testCase: W3cTestCase,
   ): Promise<TestOutcome> {
     const wazooStore = this.loadStore(testCase);
-    const wazoo = new WazooSparqlEngine({ store: wazooStore });
     try {
-      const result = await wazoo.execute({ query: this.queryText(testCase) });
+      const result = await executeUpdate(wazooStore, this.queryText(testCase));
       if (result.kind !== "void") {
         return {
           status: "error",
@@ -688,9 +693,8 @@ export class W3cRunner {
     const request = this.queryText(testCase);
 
     const wazooStore = this.loadStore(testCase);
-    const wazoo = new WazooSparqlEngine({ store: wazooStore });
     try {
-      const result = await wazoo.execute({ query: request });
+      const result = await executeUpdate(wazooStore, request);
       if (result.kind !== "void") {
         return {
           status: "error",
@@ -792,12 +796,11 @@ export class W3cRunner {
         const store = this.loadStore(testCase);
         let actualQuads: rdfjs.Quad[] = [];
         if (engine === "wazoo") {
-          const res = await new WazooSparqlEngine({ store }).execute({
-            query: this.queryText(testCase),
-          });
-          if (res.kind === "construct") {
-            actualQuads = res.data.quads;
-          } else if (res.kind === "void") {
+          const query = this.queryText(testCase);
+          const result = await executeCase(store, query, testCase.kind);
+          if (result.kind === "construct") {
+            actualQuads = result.data.quads;
+          } else if (result.kind === "void") {
             actualQuads = store.getQuads(
               null,
               null,

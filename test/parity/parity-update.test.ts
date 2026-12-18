@@ -1,3 +1,6 @@
+import { after } from "node:test";
+after(finish);
+import { finish } from "../indexeddb-prototype/adapter.ts";
 import { assertUpdateParity } from "./parity-harness.ts";
 import type { ParityUpdateCase } from "./parity-harness.ts";
 import { basicKnowledgeGraphQuads } from "./parity-fixtures.ts";

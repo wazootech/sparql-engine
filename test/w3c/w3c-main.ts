@@ -1,3 +1,4 @@
+import { finish } from "../indexeddb-prototype/adapter.ts";
 import { loadManifest } from "./manifest.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { W3cRunner } from "./runner.ts";
@@ -127,6 +128,7 @@ function printReport(
 
 const { cases, skipped } = loadAllCases();
 const report = await new W3cRunner(readFixture).run(cases);
+await finish();
 printReport(report, skipped);
 
 // Coverage gate: the terminal milestone requires a full pass — every test
