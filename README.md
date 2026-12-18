@@ -416,7 +416,7 @@ console.log(quads[0].object.value); // "Alice"
 Serialize a
 [`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts) to
 SPARQL results JSON (`.srj`) or XML (`.srx`), or RDF/JS quads to
-Turtle/TriG/N-Quads/N-Triples:
+Turtle, TriG, N3, N-Quads, or N-Triples.
 
 ```typescript
 import {
@@ -446,6 +446,22 @@ serializeTurtle(quads, {
 });
 serializeTurtle(quads, { format: "n-quads" });
 ```
+
+#### RDF format support
+
+| Format    | `parseTurtleQuads`        | `serializeTurtle` format    | Named graphs on output |
+| --------- | ------------------------- | --------------------------- | ---------------------- |
+| Turtle    | Yes                       | `"turtle"` (default)        | Switches to TriG       |
+| TriG      | Yes                       | `"trig"`                    | Yes                    |
+| N3        | Shared Turtle syntax only | `"n3"` (RDF 1.1 graph only) | Rejected               |
+| N-Triples | Yes                       | `"n-triples"`               | Rejected               |
+| N-Quads   | Yes                       | `"n-quads"`                 | Yes                    |
+| RDF/XML   | No                        | Unsupported                 | —                      |
+| JSON-LD   | No                        | Unsupported                 | —                      |
+
+The parser uses one grammar for all supported inputs. N3 rules and formulas
+are outside its scope. Unknown writer formats throw even for empty input.
+The JSON and XML results writers handle SPARQL results only.
 
 The subpaths can be mixed freely — e.g. the store above with the term layer, or
 the serializers fed by `engine.execute()`'s response. Anything not re-exported
