@@ -27,7 +27,7 @@ update engine for RDF/JS Quad Stores (`rdfjs.Store`).
 In-repo store implementation is `MemoryStore` (in-memory, the default). The
 durable `node:sqlite` store that used to ship behind the `./sqlite` subpath
 moved to `@wazootech/worlds-sqlite` (2026-08-17), packaged with the worlds impl — see
-[`SqliteStore`](https://github.com/wazootech/worlds-sqlite/blob/main/src/sqlite/rdfjs-store/sqlite-store.ts).
+[`SqliteStore`](https://github.com/wazootech/worlds-sdk-ts/blob/main/packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts).
 Any external `rdfjs.Store` works — e.g. `@wazootech/worlds-sqlite`'s `SqliteStore`, or
 `@wazootech/worlds-libsql`'s `LibsqlRdfjsStore`.
 

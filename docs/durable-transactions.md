@@ -7,12 +7,12 @@ layout: default
 
 Status: **moved** — the durable `node:sqlite` store that this page documented
 left this repository on 2026-08-17. `SqliteStore` now ships from
-[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite), packaged with
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite), packaged with
 the worlds impl (the same way `LibsqlRdfjsStore` ships in `@wazootech/worlds-libsql`).
 
 The full design doc — schema, transaction semantics, crash-recovery matrix,
 verified behavior, and cost story — now lives at
-[`@wazootech/worlds-sqlite` `docs/durable-transactions.md`](https://github.com/wazootech/worlds-sqlite/blob/main/docs/durable-transactions.md).
+[`@wazootech/worlds-sqlite` `docs/durable-transactions.md`](https://github.com/wazootech/worlds-sdk-ts/blob/main/packages/sqlite/docs/durable-transactions.md).
 
 What remains engine-side is the contract, unchanged:
 

@@ -290,7 +290,7 @@ The engine never owns data. It binds to any `rdfjs.Source` / `rdfjs.Store`:
   [`MemoryStream`](https://github.com/wazootech/sparql-engine/blob/main/src/store/quad-stream.ts), a
   zero-dependency RDF/JS `Stream` implementation (flow + pull modes).
 - The durable `node:sqlite` store moved to
-  [`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite) (2026-08-17) —
+  [`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite) (2026-08-17) —
   its `SqliteStore` wires to the engine via `createTransaction` (see
   `docs/durable-transactions.md`).
 - Any external `rdfjs.Store` — e.g. `@wazootech/worlds-sqlite`'s `SqliteStore`, or

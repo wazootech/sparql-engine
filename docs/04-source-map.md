@@ -136,7 +136,7 @@ sparql-engine/
 | `store-statistics.ts`      | `estimateStatsViaStore`                                                                                                                                                                                      | Optional store statistics hook lookup; native builds map it to a fallback stub.                                                                                                              |
 
 The durable `node:sqlite` store (`SqliteStore`) moved to
-[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sqlite) on 2026-08-17 —
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite) on 2026-08-17 —
 its source, unit tests, and crash-recovery suite live at
 `src/sqlite/rdfjs-store/` in that repo.
 
