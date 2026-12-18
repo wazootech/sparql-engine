@@ -1,7 +1,8 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathElement } from "@/evaluator/path-types.ts";
-import { npsEnds, npsExclusions } from "@/evaluator/path-nps-items.ts";
+import { alternativesSync, zeroOrOne } from "@/evaluator/path-branches.ts";
+import { negatedSetSync } from "@/evaluator/path-negated-set.ts";
 import { matchQuadsSync } from "@/evaluator/path-sync.ts";
 import { sameRdfTerm } from "@/term/mod.ts";
 import { oneOrMoreSync, zeroOrMoreSync } from "@/evaluator/path-closure.ts";
@@ -83,35 +84,16 @@ export function pathStepsSync(
         (item, node, itemEnds) =>
           pathStepsSync(scan, item, direction, node, itemEnds),
       );
-    case "|": {
-      // Alternation is a union of multisets: both branches can yield the
-      // same term, and each yield is a separate route, so branch results
-      // are concatenated, not deduplicated.
-      const results: RdfTerm[] = [];
-      for (const item of path.items) {
-        for (const target of pathStepsSync(scan, item, direction, term, ends)) {
-          results.push(target);
-        }
-      }
-      return results;
-    }
-    case "?": {
-      // Zero-or-one: the anchor itself plus the inner path's targets.
+    case "|":
+      return alternativesSync(path.items, (item) =>
+        pathStepsSync(scan, item, direction, term, ends),
+      );
+    case "?":
       scan.limits?.countRows(1);
-      const results: RdfTerm[] = [term];
-      for (const target of pathStepsSync(
-        scan,
-        path.items[0],
-        direction,
+      return zeroOrOne(
         term,
-        ends,
-      )) {
-        if (!sameRdfTerm(target, term)) {
-          results.push(target);
-        }
-      }
-      return results;
-    }
+        pathStepsSync(scan, path.items[0], direction, term, ends),
+      );
     case "*":
       // Zero-or-more: reflexive-transitive closure of the inner path.
       return zeroOrMoreSync(path.items[0], term, scan.limits, (item, node) =>
@@ -122,44 +104,8 @@ export function pathStepsSync(
       return oneOrMoreSync(path.items[0], term, scan.limits, (item, node) =>
         pathStepsSync(scan, item, direction, node),
       );
-    case "!": {
-      // A negated property set is the union of its forward and inverse halves,
-      // so one end reached by both appears twice (SPARQL 1.1 §18.2.2.1).
-      const exclusions = npsExclusions(path.items, scan.limits);
-      const forward = direction === "forward";
-      scan.limits?.countWork(2 * scan.candidates.length);
-      const results: RdfTerm[] = [];
-      if (exclusions.direct.size > 0) {
-        const quads = matchQuadsSync(
-          scan.candidates,
-          forward ? term : null,
-          null,
-          forward ? null : term,
-        );
-        npsEnds(
-          quads,
-          exclusions.direct,
-          forward ? "object" : "subject",
-          results,
-        );
-      }
-      if (exclusions.hasInverse) {
-        const quads = matchQuadsSync(
-          scan.candidates,
-          forward ? null : term,
-          null,
-          forward ? term : null,
-        );
-        npsEnds(
-          quads,
-          exclusions.inverse,
-          forward ? "subject" : "object",
-          results,
-        );
-      }
-      scan.limits?.countRows(results.length);
-      return results;
-    }
+    case "!":
+      return negatedSetSync(path.items, scan, term, direction === "forward");
     default:
       throw new Error(
         `Unsupported property path type: ${

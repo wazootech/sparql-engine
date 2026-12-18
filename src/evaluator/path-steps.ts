@@ -1,9 +1,9 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathElement } from "@/evaluator/path-types.ts";
-import { npsEnds, npsExclusions } from "@/evaluator/path-nps-items.ts";
+import { alternatives, zeroOrOne } from "@/evaluator/path-branches.ts";
+import { negatedSet } from "@/evaluator/path-negated-set.ts";
 import { matchQuads } from "@/quad-store.ts";
-import { sameRdfTerm } from "@/term/mod.ts";
 import { oneOrMore, zeroOrMore } from "@/evaluator/path-closure.ts";
 import { ANCHORED, needsGraphCheck } from "@/evaluator/path-ends.ts";
 import type { PathEnds, PathOrigin } from "@/evaluator/path-ends.ts";
@@ -78,41 +78,16 @@ export async function pathSteps(
         (item, node, itemEnds) =>
           pathSteps(scan, item, direction, node, itemEnds),
       );
-    case "|": {
-      // Alternation is a union of multisets: both branches can yield the
-      // same term, and each yield is a separate route, so branch results
-      // are concatenated, not deduplicated.
-      const results: RdfTerm[] = [];
-      for (const item of path.items) {
-        for (const target of await pathSteps(
-          scan,
-          item,
-          direction,
-          term,
-          ends,
-        )) {
-          results.push(target);
-        }
-      }
-      return results;
-    }
-    case "?": {
-      // Zero-or-one: the anchor itself plus the inner path's targets.
+    case "|":
+      return alternatives(path.items, (item) =>
+        pathSteps(scan, item, direction, term, ends),
+      );
+    case "?":
       scan.limits?.countRows(1);
-      const results: RdfTerm[] = [term];
-      for (const target of await pathSteps(
-        scan,
-        path.items[0],
-        direction,
+      return zeroOrOne(
         term,
-        ends,
-      )) {
-        if (!sameRdfTerm(target, term)) {
-          results.push(target);
-        }
-      }
-      return results;
-    }
+        await pathSteps(scan, path.items[0], direction, term, ends),
+      );
     case "*":
       // Zero-or-more: reflexive-transitive closure of the inner path.
       return zeroOrMore(path.items[0], term, scan.limits, (item, node) =>
@@ -123,33 +98,13 @@ export async function pathSteps(
       return oneOrMore(path.items[0], term, scan.limits, (item, node) =>
         pathSteps(scan, item, direction, node),
       );
-    case "!": {
-      // A negated property set is the union of its forward and inverse halves,
-      // so one end reached by both appears twice (SPARQL 1.1 §18.2.2.1).
-      const exclusions = npsExclusions(path.items, scan.limits);
-      const forward = direction === "forward";
-      const results: RdfTerm[] = [];
-      if (exclusions.direct.size > 0) {
-        const quads = await edgesAt(scan, term, null, forward);
-        npsEnds(
-          quads,
-          exclusions.direct,
-          forward ? "object" : "subject",
-          results,
-        );
-      }
-      if (exclusions.hasInverse) {
-        const quads = await edgesAt(scan, term, null, !forward);
-        npsEnds(
-          quads,
-          exclusions.inverse,
-          forward ? "subject" : "object",
-          results,
-        );
-      }
-      scan.limits?.countRows(results.length);
-      return results;
-    }
+    case "!":
+      return negatedSet(
+        path.items,
+        scan.limits,
+        direction === "forward",
+        (leaving) => edgesAt(scan, term, null, leaving),
+      );
     default:
       throw new Error(
         `Unsupported property path type: ${

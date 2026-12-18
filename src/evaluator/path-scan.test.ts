@@ -112,3 +112,16 @@ test("a sequence keeps one end per route", async () => {
   assert.deepStrictEqual(await stepsBoth("(:p/:p)"), ["a", "a"]);
   assert.deepStrictEqual(await stepsBoth("(:q/:p)"), []);
 });
+
+test("alternatives preserve branch order and repeated routes", async () => {
+  assert.deepStrictEqual(await stepsBoth(":p|:p"), ["b", "c", "b", "c"]);
+});
+
+test("zero-or-one returns the anchor only once even on a cycle", async () => {
+  assert.deepStrictEqual(await stepsBoth("(:p/:p)?"), ["a"]);
+  assert.deepStrictEqual(await stepsBoth(":p?"), ["a", "b", "c"]);
+});
+
+test("negated sets keep both directions when the endpoints coincide", async () => {
+  assert.deepStrictEqual(await stepsBoth("!(:q|^:q)"), ["b", "c", "b", "c"]);
+});
