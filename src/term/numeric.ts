@@ -124,6 +124,7 @@ export function numberFromNumeric(value: number | bigint): number {
   return typeof value === "bigint" ? parseFloat(value.toString()) : value;
 }
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * numericValue extracts the numeric value of a literal, or null when it is
  * not numeric or its lexical form is malformed. xsd:integer and its derived

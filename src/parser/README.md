@@ -6,7 +6,7 @@ that upstream's grammar does not whitelist.
 
 ## Why this exists
 
-The parity contract is behavioral equivalence with
+The [parity contract](../../docs/05-testing.md#differential-parity-the-projects-core-test) is behavioral equivalence with
 `@comunica/query-sparql-rdfjs-lite`, and the target is a superset: anything
 Comunica can run, the wazoo engine must run. Comunica 5.x parses SPARQL with
 `@traqula/parser-sparql-1-2`, which accepts `LANGDIR(...)` — but the wazoo

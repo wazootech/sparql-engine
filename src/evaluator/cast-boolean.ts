@@ -1,3 +1,4 @@
+// See docs/05-testing.md for the Comunica version.
 /**
  * cast-boolean.ts implements the xsd:boolean, xsd:dateTime and xsd:date
  * constructor functions (SPARQL 1.1 §17.5; xsd:date as Comunica adds it).

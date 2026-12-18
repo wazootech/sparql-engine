@@ -90,6 +90,7 @@ export function groupSolutions(
   return [...groups.values()];
 }
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * aggregateValue computes one aggregate over a group's raw solutions. The
  * contract is Comunica's observable behavior, pinned differentially: COUNT

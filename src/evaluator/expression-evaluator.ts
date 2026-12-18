@@ -846,6 +846,7 @@ export class ExpressionEvaluator {
     return sameRdfTerm(a, b) ? true : undefined;
   }
 
+  // See docs/05-testing.md for the Comunica version.
   /**
    * orderValues compares two terms for `<`/`>`: numeric values numerically,
    * plain and xsd:string literals lexically, and lang-tagged literals or any
