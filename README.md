@@ -65,8 +65,8 @@ for the W3C suite notes.
   the package and runs it on Node.js, Bun and Deno before every release.
 - **The engine behind `@wazootech/worlds-sdk`**: Implements
   [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
-  which `@wazootech/worlds-sdk`'s durable backend factory (`createLibsqlWorldsSdk` from
-  `@wazootech/worlds-libsql`) wires into every `Sdk` — no adapter needed. (The SDK's
+  which `@wazootech/worlds-sdk`'s durable backend factory (such as `createSqliteWorldsSdk` from
+  `@wazootech/worlds-sqlite`) wires into every `Sdk` — no adapter needed. (The SDK's
   former `@worlds/sdk/comunica` adapter was removed; Comunica survives only as a
   differential parity oracle in this repo.)
 

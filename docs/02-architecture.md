@@ -294,7 +294,7 @@ The engine never owns data. It binds to any `rdfjs.Source` / `rdfjs.Store`:
   its `SqliteStore` wires to the engine via `createTransaction` (see
   `docs/durable-transactions.md`).
 - Any external `rdfjs.Store` — e.g. `@wazootech/worlds-sqlite`'s `SqliteStore`, or
-  `@wazootech/worlds-libsql`'s `LibsqlRdfjsStore`.
+  `@wazootech/worlds-cloudflare`'s `D1RdfjsStore`.
 
 `src/quad-store.ts` is the adapter layer between the evaluator and the store:
 

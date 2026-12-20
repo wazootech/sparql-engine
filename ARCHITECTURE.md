@@ -29,7 +29,7 @@ durable `node:sqlite` store that used to ship behind the `./sqlite` subpath
 moved to `@wazootech/worlds-sqlite` (2026-08-17), packaged with the worlds impl — see
 [`SqliteStore`](https://github.com/wazootech/worlds-sdk-ts/blob/main/packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts).
 Any external `rdfjs.Store` works — e.g. `@wazootech/worlds-sqlite`'s `SqliteStore`, or
-`@wazootech/worlds-libsql`'s `LibsqlRdfjsStore`.
+`@wazootech/worlds-cloudflare`'s `D1RdfjsStore`.
 
 ## Contracts
 
@@ -43,8 +43,8 @@ Any external `rdfjs.Store` works — e.g. `@wazootech/worlds-sqlite`'s `SqliteSt
 ## Relationship to @wazootech/worlds-sdk
 
 `WazooSparqlEngine` implements `SparqlEngineInterface`, the same contract
-`@wazootech/worlds-sdk`'s durable backend factory (`createLibsqlWorldsSdk` from
-`@wazootech/worlds-libsql`) wires into every `Sdk`. The former `@wazootech/worlds-sdk`
+`@wazootech/worlds-sdk`'s durable backend factory (such as `createSqliteWorldsSdk` from
+`@wazootech/worlds-sqlite`) wires into every `Sdk`. The former `@wazootech/worlds-sdk`
 `ComunicaSparqlEngine` adapter (which this engine used to mirror as a drop-in
 replacement) was removed from the SDK on 2026-08-17; the wazoo engine is now the
 only shipped engine. `WazooSparqlTransaction` mirrors the structural shape of
