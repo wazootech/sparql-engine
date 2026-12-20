@@ -167,6 +167,7 @@ export class BgpEvaluator {
     baseIri?: string,
     limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
+    // See docs/05-testing.md for the Comunica version.
     // The top-level evaluation runs against the default graph (matching
     // Comunica, whose plain patterns never see named-graph quads); GRAPH
     // patterns scope further inside. One statistics source is created per

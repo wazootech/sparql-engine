@@ -41,6 +41,7 @@ export function formatExactDecimal(value: ExactDecimal): string {
   return negative ? `-${text}` : text;
 }
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * divideExactDecimal divides by a positive count. A quotient that terminates is
  * returned exactly; any other is rounded to a double, the precision Comunica

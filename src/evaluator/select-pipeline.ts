@@ -127,6 +127,7 @@ export function applySelectPipeline(
   });
 
   let filteredBindings = projected;
+  // See docs/05-testing.md for the Comunica version.
   // REDUCED is a permitted hint to drop duplicates; per the REDUCED decision
   // it is implemented as full dedup (REDUCED ≡ DISTINCT), which is strictly
   // stronger than the spec floor and matches Comunica/Oxigraph on ≤100-

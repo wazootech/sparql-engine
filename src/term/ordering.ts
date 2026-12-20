@@ -43,6 +43,7 @@ function compareLiterals(a: RdfLiteral, b: RdfLiteral): number {
   const db = literalDatatype(b);
   const an = NUMERIC_DATATYPES.has(da) ? numericValue(a) : null;
   const bn = NUMERIC_DATATYPES.has(db) ? numericValue(b) : null;
+  // See docs/05-testing.md for the Comunica version.
   // Numeric literals order by value across the whole XSD numeric hierarchy
   // (MIN(1, 2.2) is 1), and numerically equal literals compare equal (0)
   // regardless of datatype — matching Comunica's equality-first comparator,

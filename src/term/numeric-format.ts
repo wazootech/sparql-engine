@@ -21,6 +21,7 @@ function shortestFloat(value: number): string {
   return String(parseFloat(value.toPrecision(9)));
 }
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * formatNumber renders a numeric value's Number string form. No datatype
  * padding is applied: like Comunica, decimal results use plain JS string

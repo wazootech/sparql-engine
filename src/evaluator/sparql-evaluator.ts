@@ -237,6 +237,7 @@ export class SparqlEvaluator {
     );
   }
 
+  // See docs/05-testing.md for the Comunica version.
   /**
    * evaluateDescribe implements DESCRIBE (SPARQL 1.1 §16.4). The described
    * resources are the explicit IRIs from the DESCRIBE list plus, per
