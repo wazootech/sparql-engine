@@ -8,7 +8,7 @@ layout: default
 Status: **moved** — the durable `node:sqlite` store that this page documented
 left this repository on 2026-08-17. `SqliteStore` now ships from
 [`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite), packaged with
-the worlds impl (the same way `LibsqlRdfjsStore` ships in `@wazootech/worlds-libsql`).
+the worlds impl (the same way `D1RdfjsStore` ships in `@wazootech/worlds-cloudflare`).
 
 The full design doc — schema, transaction semantics, crash-recovery matrix,
 verified behavior, and cost story — now lives at

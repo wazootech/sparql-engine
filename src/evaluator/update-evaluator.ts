@@ -63,8 +63,8 @@ const { blankNode, quad, defaultGraph } = DataFactory;
 /**
  * QuadWriteStore is the minimal write surface an update-capable store must
  * expose beyond RdfStore's read-only interface. MemoryStore and the
- * durable Worlds backends (LibsqlRdfjsStore in @worlds/libsql, SqliteStore
- * in @worlds/sqlite) all satisfy it.
+ * durable Worlds backends (SqliteStore in @wazootech/worlds-sqlite,
+ * D1RdfjsStore in @wazootech/worlds-cloudflare) all satisfy it.
  */
 export type QuadWriteStore = RdfStore & {
   addQuad(item: RdfQuad): void;
@@ -122,6 +122,7 @@ type ResolvedTemplateTerm =
   | { kind: "value"; term: RdfTerm }
   | { kind: "skip" }; // unbound template variable: triple not instantiated
 
+// See docs/05-testing.md for the Comunica version.
 /**
  * UpdateEvaluator executes SPARQL 1.1 Update operations against an RDFJS
  * store. It supports INSERT DATA and DELETE DATA (including named graph

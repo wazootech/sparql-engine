@@ -58,7 +58,7 @@
     {
       "guid": "wazoo-worlds-sdk-ts",
       "name": "worlds-sdk-ts",
-      "description": "An embeddable knowledge-graph SDK for AI agents: typed facts with provenance, SPARQL queries and SHACL validation over SQLite, PostgreSQL, libSQL, Cloudflare D1 or browser IndexedDB storage.",
+      "description": "An embeddable knowledge-graph SDK for AI agents: typed facts with provenance, SPARQL queries and SHACL validation over SQLite or Cloudflare D1 storage.",
       "webpageUrl": {
         "url": "https://github.com/wazootech/worlds-sdk-ts"
       },

@@ -1,6 +1,7 @@
 import type * as rdfjs from "@rdfjs/types";
 import { canonicalizeRdfTerm } from "@/term/mod.ts";
 import type { CanonicalTerm } from "@/term/mod.ts";
+// Comunica behavior in src/ refers to the version in docs/05-testing.md.
 import { QueryEngine } from "@comunica/query-sparql-rdfjs-lite";
 import type { SparqlResponse } from "@/sparql-engine-interface.ts";
 import type { MemoryStore as Store } from "@/store/memory-store.ts";

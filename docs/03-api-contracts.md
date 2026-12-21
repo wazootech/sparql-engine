@@ -256,7 +256,7 @@ export type QuadWriteStore = rdfjs.Store & {
 
 [`MemoryStore`](https://github.com/wazootech/sparql-engine/blob/main/src/store/memory-store.ts),
 [`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite)'s `SqliteStore`,
-and `@wazootech/worlds-libsql`'s `LibsqlRdfjsStore` all satisfy it. If neither
+and `@wazootech/worlds-cloudflare`'s `D1RdfjsStore` all satisfy it. If neither
 `createTransaction` nor `addQuad`/`removeQuad` is available, updates throw a
 clear error.
 
