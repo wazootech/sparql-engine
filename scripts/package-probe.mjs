@@ -43,8 +43,20 @@ const quads = await new Promise((resolve, reject) => {
     .on("end", () => resolve(found));
 });
 
+// Node.js has the smallest call stack of the three, so this large graph checks
+// that the writer does not pass one argument per line (sparql-engine#390).
+const { namedNode, literal, quad } = DataFactory;
+const large = (graph) =>
+  Array.from({ length: 200_000 }, (_, n) =>
+    quad(namedNode(`urn:s${n}`), next, literal(String(n)), graph),
+  );
+const largeGraphLines = [large(DataFactory.defaultGraph()), large(next)].map(
+  (graph) => serializeTurtle(graph).split("\n").length,
+);
+
 console.log(
   JSON.stringify({
+    largeGraphLines,
     exports,
     queryType: new SparqlParser().parse("ASK { ?s ?p ?o }").queryType,
     select,

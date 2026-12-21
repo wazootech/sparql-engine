@@ -142,16 +142,15 @@ test("turtle-writer: unicode IRIs round-trip as raw UTF-8", () => {
   roundTrip(quads);
 });
 
-test("turtle-writer: forbidden IRI characters are UCHAR-escaped", () => {
+test("turtle-writer: forbidden IRI characters are rejected", () => {
   // The RDF spec forbids `<>"{}|^`\\` and control chars in IRIs entirely, so
-  // the parser rejects them even escaped — the writer emits the UCHAR form
-  // and the caller is responsible for supplying spec-legal IRIs.
-  const text = serializeTurtle([
-    quad(namedNode('http://example.org/a>b"c'), ex("p"), ex("o")),
-  ]);
-  assert.deepStrictEqual(
-    text.includes("<http://example.org/a\\u003eb\\u0022c>"),
-    true,
+  // the parser rejects them even escaped, and the writer refuses them.
+  assert.throws(
+    () =>
+      serializeTurtle([
+        quad(namedNode('http://example.org/a>b"c'), ex("p"), ex("o")),
+      ]),
+    RangeError,
   );
 });
 
@@ -201,7 +200,6 @@ test("turtle-writer: a prefix is used only for a safe local name in its namespac
   for (const iri of [
     "http://example.org/a/b",
     "http://example.org/-a",
-    "http://example.org/a b",
     "http://example.org/Inc.",
     "urn:abcdefghijklmnopqrstuvwxyz",
   ]) {

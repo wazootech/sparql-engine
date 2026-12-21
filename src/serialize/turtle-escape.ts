@@ -1,11 +1,12 @@
+import { checkText } from "@/serialize/turtle-names.ts";
+
 /**
- * escapeIri escapes a value for use inside `<...>` (IRIREF grammar). The
- * grammar only permits `\u`/`\U` escapes inside an IRI (a literal backslash
- * is excluded), so every forbidden character is emitted as a UCHAR rather
- * than a backslash-escaped form.
+ * escapeIri returns a value for use inside `<...>` (IRIREF grammar). It throws
+ * on a character an IRI may not contain, such as a space, because no escape of
+ * it can be read back.
  */
 export function escapeIri(value: string): string {
-  let out = "";
+  checkText(value, `IRI <${value}>`);
   for (const ch of value) {
     const code = ch.codePointAt(0)!;
     if (
@@ -20,16 +21,17 @@ export function escapeIri(value: string): string {
       ch === "`" ||
       code <= 0x20
     ) {
-      out += `\\u${code.toString(16).padStart(4, "0")}`;
-    } else {
-      out += ch;
+      throw new RangeError(
+        `Invalid IRI <${value}>: it contains U+${code.toString(16).toUpperCase().padStart(4, "0")}`,
+      );
     }
   }
-  return out;
+  return value;
 }
 
 /** escapeLiteral escapes a literal value for use inside `"..."` (STRING_LITERAL_QUOTE grammar). */
 export function escapeLiteral(value: string): string {
+  checkText(value, "literal");
   let out = "";
   for (const ch of value) {
     switch (ch) {

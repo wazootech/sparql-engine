@@ -23,6 +23,8 @@ export function term(
     case "NamedNode":
       return iriTerm(t.value, prefixes);
     case "BlankNode":
+      if (t.value === "")
+        throw new RangeError("Invalid blank node: empty label");
       return `_:${labels.get(t.value) ?? escapeBlankNodeLabel(t.value)}`;
     case "Literal":
       return literalTerm(t, prefixes);

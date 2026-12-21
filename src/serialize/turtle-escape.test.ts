@@ -6,12 +6,17 @@ import {
   escapeLiteral,
 } from "@/serialize/turtle-escape.ts";
 
-test("escapeIri writes every forbidden character as a UCHAR", () => {
-  const forbidden = '\\><"{}|^` \u0001';
-  for (const character of forbidden) {
-    const hex = character.codePointAt(0)!.toString(16).padStart(4, "0");
-    assert.strictEqual(escapeIri(character), `\\u${hex}`);
+test("escapeIri rejects every character an IRI may not contain", () => {
+  for (const character of '\\><"{}|^` \u0001') {
+    assert.throws(
+      () => escapeIri(`https://example.org/${character}`),
+      RangeError,
+    );
   }
+  assert.strictEqual(
+    escapeIri("https://example.org/é?a=1#x"),
+    "https://example.org/é?a=1#x",
+  );
 });
 
 test("escapeLiteral escapes control characters", () => {
