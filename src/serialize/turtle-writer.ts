@@ -1,6 +1,7 @@
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import { blankNodeLabels } from "@/serialize/blank-node-labels.ts";
 import { escapeIri } from "@/serialize/turtle-escape.ts";
+import { checkPrefixName } from "@/serialize/turtle-names.ts";
 import { term as writeTerm } from "@/serialize/turtle-term.ts";
 
 /**
@@ -93,9 +94,10 @@ export function serializeTurtle(
   }
 
   const prefixes = options.prefixes ?? {};
-  const lines = Object.entries(prefixes).map(
-    ([prefix, iri]) => `@prefix ${prefix}: <${escapeIri(iri)}> .`,
-  );
+  const lines = Object.entries(prefixes).map(([prefix, iri]) => {
+    checkPrefixName(prefix);
+    return `@prefix ${prefix}: <${escapeIri(iri)}> .`;
+  });
 
   const defaultGraph: RdfQuad[] = [];
   const byGraph = new Map<string, RdfQuad[]>();
@@ -113,12 +115,16 @@ export function serializeTurtle(
     }
   }
 
-  lines.push(...statementLines(defaultGraph, prefixes, term));
+  // One push per line: spreading a large graph's lines into one call
+  // overflows the call stack on Node.js.
+  for (const line of statementLines(defaultGraph, prefixes, term)) {
+    lines.push(line);
+  }
   for (const [graphKey, graphQuads] of byGraph) {
     lines.push(`${graphKey} {`);
-    lines.push(
-      ...statementLines(graphQuads, prefixes, term).map((l) => `  ${l}`),
-    );
+    for (const line of statementLines(graphQuads, prefixes, term)) {
+      lines.push(`  ${line}`);
+    }
     lines.push("}");
   }
 
