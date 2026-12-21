@@ -4,16 +4,18 @@ import { escapeIri } from "@/serialize/turtle-escape.ts";
 import { term as writeTerm } from "@/serialize/turtle-term.ts";
 
 /**
- * TurtleWriterFormat selects the serialization dialect:
+ * TurtleFormat selects the serialization dialect:
  *
  * - `"turtle"`  — Turtle, upgraded to TriG graph blocks when any quad carries
  *   a named graph (the parser's grammar is TriG-based, so this round-trips
  *   losslessly). A prefix map compacts IRIs that share a registered namespace.
+ * - `"trig"` — explicit TriG with blocks for named graphs.
+ * - `"n3"` — the Turtle subset of N3 for an RDF 1.1 graph.
  * - `"n-quads"` — one quad per line, graph label included.
  * - `"n-triples"` — one triple per line; named graphs are rejected because
  *   RDF 1.1 N-Triples cannot express them (lossless over lenient).
  */
-export type TurtleFormat = "turtle" | "n-quads" | "n-triples";
+export type TurtleFormat = "turtle" | "trig" | "n3" | "n-quads" | "n-triples";
 
 /** TermWriter writes one term of the document being serialized. */
 type TermWriter = (t: RdfTerm, prefixes?: Record<string, string>) => string;
@@ -44,52 +46,60 @@ export function serializeTurtle(
   quads: RdfQuad[],
   options: TurtleWriterOptions = {},
 ): string {
-  const format = options.format ?? "turtle";
-  const quadArray = quads;
+  const { format = "turtle" } = options;
+  if (!["turtle", "trig", "n3", "n-quads", "n-triples"].includes(format)) {
+    throw new RangeError(`Unsupported RDF format: ${String(format)}`);
+  }
 
-  if (quadArray.length === 0) {
+  if (quads.length === 0) {
     return "";
   }
-  const labels = blankNodeLabels(quadArray);
+  const labels = blankNodeLabels(quads);
   const term: TermWriter = (t, prefixes = {}) => writeTerm(t, labels, prefixes);
 
-  if (format === "n-quads") {
-    return (
-      quadArray
-        .map(
-          (q) =>
-            `${term(q.subject)} ${term(q.predicate)} ${term(q.object)}` +
-            `${q.graph.termType === "DefaultGraph" ? "" : ` ${term(q.graph)}`} .`,
-        )
-        .join("\n") + "\n"
-    );
+  if (format === "n-quads" || format === "n-triples") {
+    return quads
+      .map(({ subject, predicate, object, graph }) => {
+        const triple = `${term(subject)} ${term(predicate)} ${term(object)}`;
+        if (graph.termType === "DefaultGraph") return triple + " .\n";
+        if (format === "n-triples") {
+          throw new Error(
+            "N-Triples cannot serialize quads with a named graph " +
+              `(${term(graph)}); use Turtle or N-Quads for graph data.`,
+          );
+        }
+        return `${triple} ${term(graph)} .\n`;
+      })
+      .join("");
   }
 
-  if (format === "n-triples") {
-    return (
-      quadArray
-        .map((q) => {
-          if (q.graph.termType !== "DefaultGraph") {
-            throw new Error(
-              "N-Triples cannot serialize quads with a named graph " +
-                `(${term(q.graph)}); use Turtle or N-Quads for graph data.`,
-            );
-          }
-          return `${term(q.subject)} ${term(q.predicate)} ${term(q.object)} .`;
-        })
-        .join("\n") + "\n"
-    );
+  if (format === "n3") {
+    for (const { subject, object, graph } of quads) {
+      if (graph.termType !== "DefaultGraph") {
+        throw new Error(
+          "N3 cannot serialize a named graph. Use TriG or N-Quads.",
+        );
+      }
+      if (
+        subject.termType === "Quad" ||
+        object.termType === "Quad" ||
+        (object.termType === "Literal" && object.direction)
+      ) {
+        throw new Error(
+          "N3 cannot serialize RDF 1.2 triple terms or directional literals.",
+        );
+      }
+    }
   }
 
-  // Turtle / TriG.
   const prefixes = options.prefixes ?? {};
-  const prefixLines = Object.entries(prefixes).map(
+  const lines = Object.entries(prefixes).map(
     ([prefix, iri]) => `@prefix ${prefix}: <${escapeIri(iri)}> .`,
   );
 
   const defaultGraph: RdfQuad[] = [];
   const byGraph = new Map<string, RdfQuad[]>();
-  for (const q of quadArray) {
+  for (const q of quads) {
     if (q.graph.termType === "DefaultGraph") {
       defaultGraph.push(q);
     } else {
@@ -103,9 +113,7 @@ export function serializeTurtle(
     }
   }
 
-  const lines = [...prefixLines];
-  const defaultStatements = statementLines(defaultGraph, prefixes, term);
-  lines.push(...defaultStatements);
+  lines.push(...statementLines(defaultGraph, prefixes, term));
   for (const [graphKey, graphQuads] of byGraph) {
     lines.push(`${graphKey} {`);
     lines.push(
@@ -126,29 +134,12 @@ function statementLines(
   prefixes: Record<string, string>,
   term: TermWriter,
 ): string[] {
-  const bySubject = new Map<string, RdfQuad[]>();
-  for (const q of quads) {
-    const key = term(q.subject, prefixes);
-    const bucket = bySubject.get(key);
-    if (bucket) {
-      bucket.push(q);
-    } else {
-      bySubject.set(key, [q]);
-    }
-  }
-
+  const bySubject = groupByTerm(quads, (quad) => term(quad.subject, prefixes));
   const lines: string[] = [];
   for (const [subjectKey, subjectQuads] of bySubject) {
-    const byPredicate = new Map<string, RdfQuad[]>();
-    for (const q of subjectQuads) {
-      const key = term(q.predicate, prefixes);
-      const bucket = byPredicate.get(key);
-      if (bucket) {
-        bucket.push(q);
-      } else {
-        byPredicate.set(key, [q]);
-      }
-    }
+    const byPredicate = groupByTerm(subjectQuads, (quad) =>
+      term(quad.predicate, prefixes),
+    );
     const predicateGroups: string[] = [];
     for (const [predicateKey, predicateQuads] of byPredicate) {
       predicateGroups.push(
@@ -160,4 +151,15 @@ function statementLines(
     lines.push(subjectKey + " " + predicateGroups.join(" ;\n  ") + " .");
   }
   return lines;
+}
+
+function groupByTerm(quads: RdfQuad[], keyFor: (quad: RdfQuad) => string) {
+  const groups = new Map<string, RdfQuad[]>();
+  for (const quad of quads) {
+    const key = keyFor(quad);
+    const group = groups.get(key);
+    if (group) group.push(quad);
+    else groups.set(key, [quad]);
+  }
+  return groups;
 }
