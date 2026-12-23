@@ -1,3 +1,5 @@
+import { patternListContainsExists } from "@/evaluator/pattern-list-contains-exists.ts";
+import { PlanGroup } from "@/planner/query-plan.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type {
   Expression,
@@ -1018,6 +1020,9 @@ export class BgpEvaluator {
         limits,
       );
     }
+    const group = limits?.plan
+      ? new PlanGroup(limits.plan, bindings)
+      : undefined;
     // A single-pattern BGP has no chain to stream, so it takes the eager
     // array join (which is also measurably lighter than the generator for
     // the unselective full-scan case). Only a multi-pattern BGP composes
@@ -1034,6 +1039,8 @@ export class BgpEvaluator {
           triple.object,
           limits,
         );
+        group?.path(triple, entry.pairs.length);
+        if (limits?.planOnly) return [];
         return joinPathPattern(
           input,
           entry,
@@ -1041,6 +1048,8 @@ export class BgpEvaluator {
         ) as unknown as TermBinding[];
       }
       const entry = await scanEntry(store, triple, limits);
+      group?.scan(entry);
+      if (limits?.planOnly) return [];
       return joinTriplePattern(input, entry, prebuiltIndex, null, limits);
     }
     let result: TermBinding[] = bindings;
@@ -1056,6 +1065,8 @@ export class BgpEvaluator {
           triple.object,
           limits,
         );
+        group?.path(triple, entry.pairs.length);
+        if (limits?.planOnly) continue;
         result = joinPathPattern(
           result,
           entry,
@@ -1063,6 +1074,8 @@ export class BgpEvaluator {
         ) as unknown as TermBinding[];
       } else {
         const entry = await scanEntry(store, triple, limits);
+        group?.scan(entry);
+        if (limits?.planOnly) continue;
         result = joinTriplePattern(result, entry, prebuiltIndex, null, limits);
       }
     }
@@ -1088,6 +1101,9 @@ export class BgpEvaluator {
     stats: PatternStatistics,
     limits?: ExecutionLimits,
   ): Promise<TermBinding[]> {
+    const group = limits?.plan
+      ? new PlanGroup(limits.plan, bindings)
+      : undefined;
     const remaining = await scanEntries(store, triplePatterns, limits);
     // Resolve each pattern's statistics once for this BGP (cached by the
     // per-query source by pattern signature), never inside the join loop.
@@ -1117,6 +1133,8 @@ export class BgpEvaluator {
       if (order !== null) {
         for (const index of order) {
           limits?.check();
+          group?.scan(remaining[index], perEntryStats[index]);
+          if (limits?.planOnly) continue;
           result = joinTriplePattern(
             result,
             remaining[index],
@@ -1163,51 +1181,11 @@ export class BgpEvaluator {
         }
       }
       const [chosen] = remaining.splice(bestIndex, 1);
+      // Look up the chosen scan by signature after the greedy list shrinks.
+      group?.scan(chosen, await stats.statsFor(store, chosen));
+      if (limits?.planOnly && remaining.length === 0) break;
       result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
     }
     return result;
-  }
-}
-
-/**
- * patternListContainsExists reports whether any pattern in the list (recursing
- * into OPTIONAL / MINUS / UNION / GRAPH / group bodies) contains an EXISTS or
- * NOT EXISTS expression. It drives prepareExistsIndex so the synchronous
- * EXISTS index is built exactly when a query needs it.
- */
-export function patternListContainsExists(
-  patterns: Pattern[] | undefined,
-): boolean {
-  return patterns?.some(patternContainsExists) ?? false;
-}
-
-function patternContainsExists(pattern: Pattern): boolean {
-  switch (pattern.type) {
-    case "bgp":
-    case "values":
-      return false;
-    case "filter":
-    case "bind":
-      return expressionContainsExists(pattern.expression);
-    case "optional":
-    case "minus":
-    case "union":
-    case "graph":
-    case "group": {
-      // (The previous ternary here was mangled by precedence into `always []`,
-      // silently missing EXISTS inside OPTIONAL/MINUS/UNION/GRAPH/group
-      // bodies — the OPTIONAL-hoisted-filter path had to re-prepare the
-      // index itself. GRAPH's shorthand form carries plain triples, which
-      // cannot contain EXISTS, so only `patterns` is checked.)
-      return patternListContainsExists(
-        (pattern as { patterns?: Pattern[] }).patterns,
-      );
-    }
-    case "query":
-      return patternListContainsExists(
-        (pattern as unknown as { where: Pattern[] }).where ?? [],
-      );
-    default:
-      return false;
   }
 }

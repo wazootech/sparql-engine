@@ -1,9 +1,13 @@
+import type { QueryPlan } from "@/planner/query-plan.ts";
 import type { RdfQuad } from "@/parser/rdf-terms.ts";
 
 /**
  * SparqlEngineInterface executes raw SPARQL queries/updates against a data adapter.
  */
 export interface SparqlEngineInterface {
+  /** explain reports the join plan on engines that support inspection. */
+  explain?(request: SparqlRequest): Promise<QueryPlan>;
+
   /**
    * execute fires a SPARQL request and returns a strongly typed response.
    *

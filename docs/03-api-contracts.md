@@ -15,6 +15,7 @@ exports of `src/mod.ts`) is at the end of this page.
 ```typescript
 // src/sparql-engine-interface.ts
 export interface SparqlEngineInterface {
+  explain?(request: SparqlRequest): Promise<QueryPlan>;
   execute(request: SparqlRequest): Promise<SparqlResponse>;
 }
 
@@ -27,7 +28,13 @@ export interface SparqlRequest {
 }
 ```
 
-`execute()` is **the** entry point. It parses the request, dispatches queries to
+`WazooSparqlEngine.explain(request)` returns a JSON-compatible `QueryPlan`.
+The interface makes this method optional so existing adapters still work.
+Only read queries are accepted. The plan lists scans in WHERE evaluation order,
+including nested groups and subqueries. It excludes final result construction
+and synchronous EXISTS probes. See [Explaining queries](../README.md#explaining-queries).
+
+`execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to
 `UpdateEvaluator.executeUpdate()`, and returns a discriminated union:
 
@@ -447,6 +454,7 @@ handling or differential testing:
 ## Public export inventory (from the exports of `src/mod.ts`)
 
 Types:
+[`QueryPlan`, `PlannedPattern`, `PlanWarning`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/query-plan.ts),
 [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlRequest`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),

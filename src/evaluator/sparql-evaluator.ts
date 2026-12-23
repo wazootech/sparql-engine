@@ -1,3 +1,4 @@
+import { datasetFor } from "@/evaluator/dataset-for.ts";
 import type {
   RdfBlankNode,
   RdfQuad,
@@ -37,11 +38,7 @@ import {
   applySelectPipeline,
   pipelineNeedsExistsIndex,
 } from "@/evaluator/select-pipeline.ts";
-import {
-  buildDatasetStore,
-  matchQuads,
-  simplePredicate,
-} from "@/quad-store.ts";
+import { matchQuads, simplePredicate } from "@/quad-store.ts";
 import { ExpressionEvaluator } from "@/evaluator/expression-evaluator.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluator.ts";
@@ -84,7 +81,7 @@ export class SparqlEvaluator {
     from: { default: SparqlTerm[]; named: SparqlTerm[] } | undefined,
     limits?: ExecutionLimits,
   ): Promise<BgpEvaluator> {
-    const source = await this.datasetFor(from, limits);
+    const source = await datasetFor(this.store, from, limits);
     return source === this.store
       ? this.bgpEvaluator
       : this.bgpEvaluator.forStore(source);
@@ -215,26 +212,15 @@ export class SparqlEvaluator {
     );
   }
 
-  /**
-   * datasetFor returns the RDF/JS source a query reads: the shared store, or
-   * the materialized active dataset for a query with FROM / FROM NAMED clauses.
-   */
-  private async datasetFor(
-    from: { default: SparqlTerm[]; named: SparqlTerm[] } | undefined,
-    limits?: ExecutionLimits,
-  ): Promise<RdfSource<RdfQuad>> {
-    if (
-      from === undefined ||
-      (from.default.length === 0 && from.named.length === 0)
-    ) {
-      return this.store;
-    }
-    return await buildDatasetStore(
-      this.store,
-      from.default.map((term) => sparqlTermToRdfTerm(term)),
-      from.named.map((term) => sparqlTermToRdfTerm(term)),
-      limits,
-    );
+  /** explainWhere follows the normal graph pattern dispatcher without projecting results. */
+  public async explainWhere(
+    query: SelectQuery | AskQuery | DescribeQuery | ConstructQuery,
+    limits: ExecutionLimits,
+  ): Promise<void> {
+    const evaluator = await this.bgpEvaluatorFor(query.from, limits);
+    const patterns = query.where ?? [];
+    limits.planOnly = patterns.length === 1 && patterns[0].type === "bgp";
+    await evaluator.evaluateBgp(patterns, query.base, limits);
   }
 
   // See docs/05-testing.md for the Comunica version.
@@ -289,7 +275,7 @@ export class SparqlEvaluator {
       }
     }
 
-    const source = await this.datasetFor(query.from, limits);
+    const source = await datasetFor(this.store, query.from, limits);
     const seen = new CountedKeys(limits);
     const graph: RdfQuad[] = [];
     for (const resource of resources) {

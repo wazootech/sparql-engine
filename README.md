@@ -163,6 +163,36 @@ if (result.kind === "select") {
 }
 ```
 
+### Explaining queries
+
+Call `explain` with the same request you pass to `execute`. It returns a plan
+without result rows. Updates are rejected.
+
+```ts
+const plan = await engine.explain({
+  query: "SELECT * WHERE { ?s <urn:name> ?name . ?a ?b ?c }",
+});
+console.log(JSON.stringify(plan, null, 2));
+```
+
+Each entry in `patterns` gives the pattern text, its one-based `order`, the
+candidate count (`matches`) and the estimated rows after joining it
+(`estimatedRows`). Estimates use the baseline model even when a custom
+estimator chooses the order. Property paths report endpoint pairs and
+`estimatedRows: null`. Blocks containing paths keep their written order.
+
+Check `warnings` for two common causes of slow queries.
+
+- `UNBOUND_PATTERN` means all three positions are variables. The scan reads
+  the whole active graph.
+- `CROSS_JOIN` means the pattern shares no variables with earlier bindings
+  in its join group. Its matches can multiply the intermediate row count.
+
+Explaining a query reads the store to count matches. Adaptive joins, OPTIONAL
+and subqueries can also evaluate intermediate bindings and custom functions.
+Use `timeoutMs`, `maxRows` and `signal` to limit work. The plan covers WHERE
+scans, excluding synchronous EXISTS probes.
+
 ### Command line
 
 `bun run compile` builds a standalone `sparql` binary at `dist/sparql` (no
