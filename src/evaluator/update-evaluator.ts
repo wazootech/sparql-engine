@@ -86,7 +86,7 @@ export class UpdateEvaluator {
   ) {
     this.state = {
       source,
-      options,
+      options: this.options,
       bgpEvaluator: new BgpEvaluator(source, options),
     };
   }

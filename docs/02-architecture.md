@@ -476,7 +476,10 @@ src/mod.ts  ── public exports ───────────────�
    │
    ├── wazoo-sparql-engine.ts       WazooSparqlEngine (orchestrator)
    │       │  │
-   │       │  └── evaluator/sparql-evaluator.ts    query evaluation
+   │       │  └── evaluator/sparql-evaluator.ts    query dispatch
+   │       │          ├── evaluator/select-bindings.ts     WHERE and solution modifiers
+   │       │          ├── evaluator/construct-results.ts   template instantiation
+   │       │          ├── evaluator/describe-results.ts    resource descriptions
    │       │          ├── evaluator/bgp-evaluator.ts   pattern algebra + EXISTS
    │       │          │     ├── evaluator/join.ts      hash joins, paths, sync paths
    │       │          │     ├── planner/join-order-search.ts    DP join order (issue #130)

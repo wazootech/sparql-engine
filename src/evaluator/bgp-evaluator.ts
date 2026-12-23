@@ -96,8 +96,8 @@ export class BgpEvaluator {
     private readonly options: BgpEvaluatorOptions = {},
   ) {
     this.state = {
-      store,
-      options,
+      store: this.store,
+      options: this.options,
       reorderPatterns: options.reorderPatterns ?? true,
       estimator: options.estimator ?? new BaselineJoinCostEstimator(),
       expressionEvaluator: new ExpressionEvaluator(options),

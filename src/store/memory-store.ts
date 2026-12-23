@@ -99,7 +99,7 @@ export class MemoryStore implements RdfStore<RdfQuad> {
     const bucket = this.index.smallestBucket(subject, predicate, object, graph);
     if (bucket === null) {
       // No constraints: every quad matches, in insertion order.
-      return [...this.index.values()];
+      return this.index.values();
     }
     return bucket.filter(
       (quad) =>

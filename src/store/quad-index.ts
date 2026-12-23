@@ -30,8 +30,8 @@ export class QuadIndex {
     return this.quads.size;
   }
 
-  values() {
-    return this.quads.values();
+  values(): RdfQuad[] {
+    return [...this.quads.values()];
   }
 
   add(quad: RdfQuad): void {
