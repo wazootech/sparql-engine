@@ -267,7 +267,7 @@ statistics, answering scans through `MemoryStore.getQuads` instead.
 - **Add an aggregate** → `src/evaluator/aggregate.ts`
   ([`aggregateValue`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/aggregate.ts)
   ).
-- **Add an update operation** → `src/evaluator/update-evaluator.ts`
+- **Add an update operation** → `src/evaluator/apply-operation.ts`
   (`applyOperation`).
 - **Change the grammar** → `src/parser/sparql.jison`, then
   `bun run parser:generate` (CI enforces sync).
@@ -276,4 +276,4 @@ statistics, answering scans through `MemoryStore.getQuads` instead.
   [`QuadWriteStore`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/update-evaluator.ts)
   for updates, or `createTransaction` for atomic updates).
 - **Add a query form** → `src/evaluator/sparql-evaluator.ts` dispatch +
-  `src/evaluator/bgp-evaluator.ts` `evaluatePattern` case.
+  `src/evaluator/evaluate-pattern.ts` `evaluatePattern` case.
