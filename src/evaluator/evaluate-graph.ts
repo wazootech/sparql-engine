@@ -1,0 +1,81 @@
+import type { RdfTerm } from "@/parser/rdf-terms.ts";
+import type { Pattern, Triple } from "@/parser/sparql-parser.ts";
+import { GraphScopedStore, namedGraphs } from "@/quad-store.ts";
+import { innerJoin } from "@/evaluator/join.ts";
+import type { TermBinding } from "@/evaluator/join.ts";
+import { requireQuadGraph } from "@/term/quad-narrow.ts";
+import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
+import {
+  type BgpState,
+  type GroupScope,
+  evaluateGroup,
+} from "@/evaluator/evaluate-group.ts";
+
+/** evaluateGraph evaluates a GRAPH clause over the selected named graphs. */
+export async function evaluateGraph(
+  state: BgpState,
+  pattern: Extract<Pattern, { type: "graph" }>,
+  bindings: TermBinding[],
+  scope: GroupScope,
+): Promise<TermBinding[]> {
+  const { store, stats, baseIri, limits } = scope;
+  // GRAPH <iri> evaluates the inner patterns against the named graph;
+  // GRAPH ?g additionally enumerates every named graph in the store
+  // and binds ?g to each. Both join naturally with the incoming
+  // solutions. A fresh BgpEvaluator over the scoped store view keeps
+  // the whole inner pipeline (joins, paths, OPTIONAL, MINUS, VALUES,
+  // BIND, nested GRAPH) graph-scoped without any of them knowing.
+  const graphName = pattern.name;
+  // The type is read once as a plain string: after the guard the union
+  // is exhausted, so there is no typed value left to read in the throw.
+  const graphTermType: string = graphName.termType;
+  if (graphTermType !== "NamedNode" && graphTermType !== "Variable") {
+    throw new Error("Unsupported GRAPH name term type: " + graphTermType);
+  }
+  const graphTerms: RdfTerm[] = [];
+  if (graphName.termType === "Variable") {
+    for (const term of await namedGraphs(state.store, limits)) {
+      graphTerms.push(term);
+    }
+  } else {
+    graphTerms.push(sparqlTermToRdfTerm(graphName));
+  }
+  const results: TermBinding[] = [];
+  const innerPatterns: Pattern[] = pattern.patterns ?? [
+    {
+      type: "bgp",
+      triples: (pattern as unknown as { triples: Triple[] }).triples,
+    },
+  ];
+  for (const graphTerm of graphTerms) {
+    const scopedStore = new GraphScopedStore(
+      store,
+      requireQuadGraph(graphTerm),
+    );
+    const inner = await evaluateGroup(
+      state,
+      innerPatterns,
+      [{}],
+      scopedStore,
+      stats,
+      baseIri,
+      limits,
+    );
+    for (const binding of inner) {
+      if (graphName.termType === "Variable") {
+        // Annotated because an unbound variable reads as undefined and
+        // the native compiler (scriptc) lays out the declared type.
+        const existing: RdfTerm | undefined = binding[graphName.value];
+        if (existing !== undefined && !sameRdfTerm(existing, graphTerm)) {
+          continue;
+        }
+        const extended = { ...binding, [graphName.value]: graphTerm };
+        limits?.countRow(extended);
+        results.push(extended);
+      } else {
+        results.push(binding);
+      }
+    }
+  }
+  return innerJoin(bindings, results, limits) as unknown as TermBinding[];
+}
