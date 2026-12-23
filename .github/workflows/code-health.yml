@@ -34,18 +34,13 @@ jobs:
           bench/memory-probe.ts 154
           bench/parse-profile.ts 174
           bench/treemap.ts 449
-          src/evaluator/bgp-evaluator.ts 767
           src/evaluator/expression-evaluator.ts 1483
-          src/evaluator/sparql-evaluator.ts 270
-          src/evaluator/update-evaluator.ts 722
-          src/parser/ast.ts 255
           src/parser/generate-parser.ts 718
           src/parser/lexer-dispatch.ts 225
           src/parser/lr-runtime.ts 308
           src/parser/sparql-context.ts 1633
           src/parser/turtle-context.ts 692
           src/serialize/xml-results-test-helpers.ts 167
-          src/store/memory-store.ts 171
           src/wazoo-sparql-engine-test-helpers.ts 136
           test/w3c/runner.ts 681
           ALLOW

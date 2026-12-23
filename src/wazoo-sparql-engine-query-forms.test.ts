@@ -84,3 +84,21 @@ test("CONSTRUCT leaves out triples with a term in an invalid position", async ()
     ["urn:has"],
   );
 });
+
+test("DESCRIBE uses the FROM dataset for both WHERE and outgoing arcs", async () => {
+  const subject = namedNode("urn:a");
+  const age = namedNode("urn:age");
+  const store = new MemoryStore([
+    quad(subject, age, literal("30"), namedNode("urn:selected")),
+    quad(subject, age, literal("40"), namedNode("urn:other")),
+    quad(subject, age, literal("50")),
+  ]);
+  const result = await new WazooSparqlEngine({ store }).execute({
+    query: 'DESCRIBE ?s FROM <urn:selected> WHERE { ?s <urn:age> "30" }',
+  });
+  assert.ok(result.kind === "construct");
+  assert.deepStrictEqual(
+    result.data.quads.map((item) => item.object.value),
+    ["30"],
+  );
+});

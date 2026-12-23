@@ -1,5 +1,6 @@
-import type { Pattern } from "@/parser/ast.ts";
+import type { Pattern } from "@/parser/sparql-parser.ts";
 import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
+
 /**
  * patternListContainsExists reports whether any pattern in the list (recursing
  * into OPTIONAL / MINUS / UNION / GRAPH / group bodies) contains an EXISTS or

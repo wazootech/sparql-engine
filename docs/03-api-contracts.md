@@ -359,11 +359,11 @@ The rest of the expression surface (operators, XSD constructors, aggregates,
 update operation types) lives in `ExpressionEvaluator.evaluateOperation()` /
 `evaluateFunctionCall()` (`src/evaluator/expression-evaluator.ts`) and
 [`aggregateValue`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/aggregate.ts)
-/ `applyOperation` (`src/evaluator/update-evaluator.ts`).
+/ `applyOperation` (`src/evaluator/apply-operation.ts`).
 
 ### 5. Join-cost estimator
 
-The greedy BGP reorderer (`BgpEvaluator.evaluateWithReordering`) picks the next
+The greedy BGP reorderer (`evaluateWithReordering`) picks the next
 pattern to join by estimated cost. That estimate comes from an injectable
 `JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
 
@@ -454,7 +454,7 @@ handling or differential testing:
 ## Public export inventory (from the exports of `src/mod.ts`)
 
 Types:
-[`QueryPlan`, `PlannedPattern`, `PlanWarning`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/query-plan.ts),
+`QueryPlan`, `PlannedPattern`, `PlanWarning` (`src/planner/query-plan.ts`),
 [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlRequest`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),

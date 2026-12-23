@@ -2,7 +2,10 @@
  * query-forms.ts holds what ASK, CONSTRUCT and DESCRIBE share with SELECT.
  */
 
-import type { RdfTerm } from "@/parser/rdf-terms.ts";
+import { buildDatasetStore } from "@/quad-store.ts";
+import { sparqlTermToRdfTerm } from "@/term/mod.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { RdfTerm, RdfSource, RdfQuad } from "@/parser/rdf-terms.ts";
 import type {
   AskQuery,
   ConstructQuery,
@@ -50,4 +53,27 @@ export function isTemplateTriple(
   const objectFits =
     object.termType !== "Variable" && object.termType !== "DefaultGraph";
   return subjectFits && predicate.termType === "NamedNode" && objectFits;
+}
+
+/**
+ * datasetFor returns the RDF/JS source a query reads: the shared store, or
+ * the materialized active dataset for a query with FROM / FROM NAMED clauses.
+ */
+export async function datasetFor(
+  store: RdfSource<RdfQuad>,
+  from: SelectQuery["from"],
+  limits?: ExecutionLimits,
+): Promise<RdfSource<RdfQuad>> {
+  if (
+    from === undefined ||
+    (from.default.length === 0 && from.named.length === 0)
+  ) {
+    return store;
+  }
+  return await buildDatasetStore(
+    store,
+    from.default.map((term) => sparqlTermToRdfTerm(term)),
+    from.named.map((term) => sparqlTermToRdfTerm(term)),
+    limits,
+  );
 }

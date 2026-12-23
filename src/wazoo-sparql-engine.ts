@@ -5,6 +5,7 @@ import type {
   SparqlResponse,
 } from "@/sparql-engine-interface.ts";
 import type { LoadPolicy } from "@/evaluator/load-policy.ts";
+import { explainWhere } from "@/evaluator/explain-where.ts";
 import { requestScope } from "@/evaluator/request-scope.ts";
 import type { QueryPlan } from "@/planner/query-plan.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
@@ -184,7 +185,7 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
           throw new Error("explain only accepts read queries");
         limits.plan = plan;
         await Promise.race([
-          this.evaluator.explainWhere(ast, limits),
+          explainWhere(this.evaluator, ast, limits),
           abortPromise,
         ]);
         return { kind: "void" };
