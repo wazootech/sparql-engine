@@ -36,7 +36,6 @@ jobs:
           bench/treemap.ts 449
           src/evaluator/bgp-evaluator.ts 791
           src/evaluator/expression-evaluator.ts 1483
-          src/evaluator/sparql-evaluator.ts 278
           src/evaluator/update-evaluator.ts 722
           src/parser/ast.ts 255
           src/parser/generate-parser.ts 718
