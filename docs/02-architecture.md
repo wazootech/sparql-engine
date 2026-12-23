@@ -85,7 +85,8 @@ extension) and RDF 1.2 triple-term/reifier/annotation syntax (`<<( s p o )>>`,
 `<< s p o ~ r >>`, `{| ... |}`). Details and the exact lexer patch are in
 `src/parser/README.md`.
 
-The AST (`src/parser/ast.ts`) is **sparqljs-shaped**, so the parser is a drop-in
+`src/parser/ast.ts` exports the term, expression, pattern, query and update types.
+The AST is **sparqljs-shaped**, so the parser is a drop-in
 replacement for the `sparqljs` export.
 [`SparqlQuery`](https://github.com/wazootech/sparql-engine/blob/main/src/parser/ast.ts)
 is a union of
@@ -153,8 +154,8 @@ console.log(JSON.stringify(ast, null, 2));
 
 There is no separate algebra IR: the sparqljs AST **is** the algebra, and the
 translation to [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) algebra
-operators happens inside `BgpEvaluator.evaluatePattern()`
-(`src/evaluator/bgp-evaluator.ts`). The code comments cite the spec section for
+operators happens inside `evaluatePattern()`
+(`src/evaluator/evaluate-pattern.ts`). The code comments cite the spec section for
 each mapping:
 
 | AST pattern (`type`) | Algebra operator (SPARQL 1.1 §18.2)                                                                                         | Code                                                                                                                                                                                                          |
@@ -195,10 +196,10 @@ Pattern reordering is **on by default** (`reorderPatterns: true`) and is the
 engine's optimizer. It is a _dynamic_ statistics-driven planner (subset DP for
 small BGPs, greedy fallback), not a static rewrite:
 
-1. `joinBgp()` (`bgp-evaluator.ts`) expands reified patterns and, when the block
+1. `joinBgp()` (`join-bgp.ts`) expands reified patterns and, when the block
    has more than one pattern and no property paths, calls
    `evaluateWithReordering()`.
-2. `evaluateWithReordering()` scans **every** pattern exactly once up front via
+2. `evaluateWithReordering()` (`evaluate-with-reordering.ts`) scans **every** pattern exactly once up front via
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
    (`entry.candidates.length`), never a heuristic estimate.
@@ -449,7 +450,7 @@ SparqlRequest.query
       → one transaction per request (createTransaction) OR direct add/remove
         (held in memory and written together when a limit is set)
         (several operations in one transaction read through PendingChangesStore)
-      → applyOperation per UpdateOperation:
+      → applyOperation per UpdateOperation (src/evaluator/apply-operation.ts)
           insert / delete (DATA templates)
           insertdelete   (INSERT WHERE, DELETE WHERE, DELETE/INSERT)
           clear / drop / create / add / copy / move / load
@@ -499,6 +500,7 @@ src/mod.ts  ── public exports ───────────────�
    ├── parser/sparql-parser.ts → parser/mod.ts → parser/parser.ts (generated)
    │       └── term/data-factory.ts (zero-dep term construction)
    │
+   ├── store/quad-index.ts     canonical quads and positional buckets
    ├── store/memory-store.ts   rdfjs.Store implementations (external: @wazootech/worlds-sqlite)
    │
    └── term/  identity · convert · canonical · numeric · ordering · datetime ·

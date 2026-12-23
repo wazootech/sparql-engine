@@ -378,8 +378,8 @@ scoping, check which graph term the store view carries.
 
 ### 3. Trace a single pipeline stage
 
-- **Join ordering**: `BgpEvaluator.evaluateWithReordering()`
-  (`src/evaluator/bgp-evaluator.ts`) and `estimateJoinCost()` print the
+- **Join ordering**: `evaluateWithReordering()`
+  (`src/evaluator/evaluate-with-reordering.ts`) and `estimateJoinCost()` print the
   estimated cost per remaining pattern; toggle `reorderPatterns: false` in
   [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
   to compare written order vs planned order.

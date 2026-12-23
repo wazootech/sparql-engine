@@ -352,11 +352,11 @@ The rest of the expression surface (operators, XSD constructors, aggregates,
 update operation types) lives in `ExpressionEvaluator.evaluateOperation()` /
 `evaluateFunctionCall()` (`src/evaluator/expression-evaluator.ts`) and
 [`aggregateValue`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/aggregate.ts)
-/ `applyOperation` (`src/evaluator/update-evaluator.ts`).
+/ `applyOperation` (`src/evaluator/apply-operation.ts`).
 
 ### 5. Join-cost estimator
 
-The greedy BGP reorderer (`BgpEvaluator.evaluateWithReordering`) picks the next
+The greedy BGP reorderer (`evaluateWithReordering`) picks the next
 pattern to join by estimated cost. That estimate comes from an injectable
 `JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
 
