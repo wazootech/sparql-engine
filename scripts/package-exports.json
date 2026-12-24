@@ -46,6 +46,7 @@
       "PatternCompiler",
       "PatternMatcher",
       "PatternStats",
+      "ReadsNarrowlyHook",
       "SparqlAskResults",
       "SparqlBinding",
       "SparqlConstructResults",

@@ -256,6 +256,14 @@ test("a check uses what EXISTS read last, while the store is the same", async ()
   assert.deepEqual(await rows(store, query), ["e=true"]);
   assert.equal(reads.scans, 1);
 
+  // One read in full, which a store may ask for, answers the check too.
+  const full = countingStore(memory);
+  Object.assign(full.store, { readsNarrowly: () => Promise.resolve(false) });
+  const nested =
+    "SELECT * { GRAPH :g { { SELECT ?x (EXISTS { :a :p 2 } AS ?e) { VALUES ?x { 1 } } } } }";
+  assert.deepEqual(await rows(full.store, nested), ["e=false x=1"]);
+  assert.equal(full.reads.scans, 1);
+
   // A store with a version keeps the snapshot for the next request.
   const versioned = countingStore(memory);
   Object.defineProperty(versioned.store, "version", {

@@ -694,10 +694,13 @@ answer. Treat them as the operator's responsibility:
 - **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
   once per query, narrowed only by the constants written there. If one has
   neither a constant subject nor a constant object, and is not the only one,
-  their whole graph is read once instead. Probes touch only the candidate bucket
-  — but a correlated `FILTER EXISTS { ?s <knows> ?who }` whose correlation
-  variable is bound _outside_ the EXISTS still runs once per outer solution.
-  Bind the correlation variable in the outer query.
+  their whole graph is read once instead. A store without indexes for narrow
+  reads can ask for one full read with
+  [`readsNarrowly()`](docs/03-api-contracts.md#how-a-store-is-read-for-exists).
+  Probes touch only the candidate bucket — but a correlated `FILTER EXISTS { ?s
+<knows> ?who }` whose correlation variable is bound _outside_ the EXISTS still
+  runs once per outer solution. Bind the correlation variable in the outer
+  query.
 - **Non-selective data shapes.** If every node is connected to every node, the
   compatible-candidate set for a join _is_ the whole right side, and no join
   strategy beats scanning it. Prefer selective predicates on the hot path —

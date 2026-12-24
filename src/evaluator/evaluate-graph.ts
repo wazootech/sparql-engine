@@ -4,8 +4,7 @@ import { graphExists } from "@/graph-exists.ts";
 import { GraphScopedStore, namedGraphs } from "@/quad-store.ts";
 import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
-import { patternListContainsExists } from "@/evaluator/pattern-list-contains-exists.ts";
+import { prepareExists } from "@/evaluator/prepare-exists.ts";
 import { requireQuadGraph } from "@/term/quad-narrow.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 import {
@@ -52,16 +51,9 @@ export async function evaluateGraph(
       triples: (pattern as unknown as { triples: Triple[] }).triples,
     },
   ];
-  if (
-    graphName.termType === "Variable" &&
-    graphTerms.length > 0 &&
-    patternListContainsExists(innerPatterns)
-  ) {
+  if (graphName.termType === "Variable" && graphTerms.length > 0) {
     // One read for every graph, which the groups below then find.
-    await state.evaluator.prepareExistsIndex(
-      () => collectExistsScans([pattern], null),
-      limits,
-    );
+    await prepareExists(state, innerPatterns, null, limits);
   }
   for (const graphTerm of graphTerms) {
     const scopedStore = new GraphScopedStore(
