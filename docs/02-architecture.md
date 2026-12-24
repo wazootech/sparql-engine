@@ -439,9 +439,10 @@ joins the pair set against the incoming bindings.
   match nothing, such as `GRAPH ?g {}`, also needs to know which graphs exist. A
   partial snapshot never serves the main joins.
 - **At most one full read.** D1 walks every row for a scan with neither a subject
-  nor an object, whatever its predicate or graph. When `EXISTS` needs two or more
-  of those, `planExistsReads` (`src/evaluator/exists-read-plan.ts`) reads the
-  graph they share once instead, or else the dataset. `WHERE` and the solution
+  nor an object, whatever its predicate or graph. When `EXISTS` needs one of
+  those and any other scan, `planExistsReads`
+  (`src/evaluator/exists-read-plan.ts`) reads the graph they share once instead,
+  or else the dataset. `WHERE` and the solution
   modifiers are planned together, so a query makes no more full reads than one
   drain of the dataset would. The rest run a few at a time
   (`src/evaluator/run-exists-scans.ts`).

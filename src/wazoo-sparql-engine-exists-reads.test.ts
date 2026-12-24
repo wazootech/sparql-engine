@@ -90,8 +90,8 @@ const cases: ReadCase[] = [
     ["? :name ? default", "? :p ? default"],
   ],
   holds("{ :a :none ?v } UNION { :a :p ?v }", ...at(":a :none ?", ":a :p ?")),
-  holds("OPTIONAL { :a :p ?v } MINUS { ?x :s ?y }", ...at(":a :p ?", "? :s ?")),
-  holds("?x :q ?y FILTER NOT EXISTS { ?y :p 1 }", ...at("? :q ?", "? :p 1")),
+  holds("OPTIONAL { :a :p ?v } MINUS { ?x :s ?y }", ...at("? ? ?")),
+  holds("?x :q ?y FILTER NOT EXISTS { ?y :p 1 }", ...at("? ? ?")),
   holds("GRAPH :g { ?x :p ?v }", "? :p ? :g"),
   holds("GRAPH ?g { ?x :p ?v }", "? :p ? ?"),
   holds("VALUES ?v { 1 }"),
@@ -99,21 +99,22 @@ const cases: ReadCase[] = [
   holds("?x :p ?v . :a :p ?w . ?y :p 1", "? :p ? default"),
   // Two reads that both hold `:a :p 1` give it once.
   holds(
-    "{ SELECT (COUNT(*) AS ?n1) { ?x :p ?y . :a ?q ?y } } FILTER(?n1 = 1)",
-    ...at("? :p ?", ":a ? ?"),
+    "{ SELECT (COUNT(*) AS ?n1) { ?x :p 1 . :a ?q 1 } } FILTER(?n1 = 1)",
+    ...at("? :p 1", ":a ? 1"),
   ),
   holds(
     "{ SELECT ?x { ?x :q ?y } GROUP BY ?x HAVING (EXISTS { ?x :p 1 }) }",
-    ...at("? :q ?", "? :p 1"),
+    ...at("? ? ?"),
   ),
-  // Two scans with neither a subject nor an object are read as one, of the
-  // graph they share or else of the dataset, with whatever that covers.
+  // A scan with neither a subject nor an object is read with all the others, as
+  // the graph they share or else the dataset.
+  holds("?x :p ?y . :a ?q ?z", ...at("? ? ?")),
   holds("?x :p ?y . ?x :q ?z", ...at("? ? ?")),
   holds("?x :p ?y ; :q ?z ; :name ?n . :a :p 1 . ?u :s :d", ...at("? ? ?")),
   holds("GRAPH :g { ?x :p ?y . ?x :name ?z }", "? ? ? :g"),
   holds("GRAPH ?g { ?x :p ?y . ?x :name ?z }", WHOLE),
   holds("?x :p ?y . GRAPH :g { ?a :s ?b }", WHOLE),
-  holds("?x :p ?y . GRAPH :g { :a :p ?b }", "? :p ? default", ":a :p ? :g"),
+  holds("?x :p ?y . GRAPH :g { :a :p ?b }", WHOLE),
   holds(":a (:p|:q)+ :c", ...at("? ? ?")),
   [
     "three separate NOT EXISTS",
@@ -126,6 +127,13 @@ const cases: ReadCase[] = [
     "EXISTS in nested groups",
     `SELECT * { :a :name ?n { FILTER EXISTS { ?x :p ?v } }
       { { FILTER EXISTS { ?x :q ?v } } } { SELECT * { FILTER EXISTS { ?x :s ?v } } } }`,
+    1,
+    [NAME_OF_A, "? ? ? default"],
+  ],
+  [
+    "one EXISTS in WHERE and another in ORDER BY",
+    `SELECT * { :a :name ?n FILTER EXISTS { ?x :q ?v } }
+      ORDER BY (EXISTS { ?x :s ?v })`,
     1,
     [NAME_OF_A, "? ? ? default"],
   ],
@@ -145,7 +153,8 @@ const cases: ReadCase[] = [
   holds(":c :none* :c", ...at("? :none ?")),
   holds(":c !(:p|^:q) ?x", ...at(":c ? ?", "? ? :c")),
   // `:c` is in the graph, which only its :s triple shows.
-  holds(":c :none?/:none?/:none? :c", ...at(":c ? ?", "? ? :c", "? :none ?")),
+  holds(":c :none?/:none? :c", ...at(":c ? ?", "? ? :c")),
+  holds(":c :none?/:none?/:none? :c", ...at("? ? ?")),
   // These need every node, or which graphs exist.
   holds("?x :none* ?y", ...at("? ? ?")),
   holds("?x ?y ?z", ...at("? ? ?")),

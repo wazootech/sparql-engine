@@ -122,8 +122,13 @@ const { group } = fc.letrec<{ group: string; item: string }>((tie) => ({
 
 /** Every query tests `?x`, and some of them `?o`, against the EXISTS group. */
 const query = fc
-  .tuple(fc.integer({ min: 0, max: 8 }), group, pick("EXISTS", "NOT EXISTS"))
-  .map(([form, body, word]) => {
+  .tuple(
+    fc.integer({ min: 0, max: 9 }),
+    group,
+    pick("EXISTS", "NOT EXISTS"),
+    group,
+  )
+  .map(([form, body, word, other]) => {
     const test = `${word} ${body}`;
     return [
       `SELECT ?x ?o { ?x :p ?o FILTER ${test} }`,
@@ -135,6 +140,7 @@ const query = fc
       `SELECT ?x ?s { ?x :p ?o OPTIONAL { ?s :q ?o FILTER ${test} } }`,
       `SELECT ?x ?t { ?x :p ?o BIND(${test} AS ?t) }`,
       `SELECT ?x ?t { GRAPH ?g { { SELECT ?x (${test} AS ?t) { ?x :q ?o } } } }`,
+      `SELECT ?x (EXISTS ${other} AS ?t) { ?x :p ?o FILTER ${test} } ORDER BY (EXISTS ${other})`,
     ][form];
   });
 

@@ -71,7 +71,6 @@ export class ExistsReads {
     const planned = planExistsReads(
       missing,
       kept.map(({ scan }) => scan),
-      limits,
     );
     const read = await runExistsScans(this.dataset, planned, limits);
     const used = [...withoutCovered(held, read), ...read];
