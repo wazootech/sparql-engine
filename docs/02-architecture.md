@@ -450,6 +450,14 @@ joins the pair set against the incoming bindings.
   Scans with a constant subject or object have no such bound: on D1 each one with
   many matches can cost a full walk. All scans run a few at a time
   (`src/evaluator/run-exists-scans.ts`).
+- **A store can ask for one full read.** Only the store knows whether many narrow
+  scans cost it more than one read of everything, as on a D1 database without the
+  indexes for them. If its optional `readsNarrowly()` gives `false`, `ExistsReads`
+  reads the dataset once for every `EXISTS` of the request, fully specified triples
+  included. `prepareExists` (`src/evaluator/prepare-exists.ts`) then waits with an
+  `EXISTS` in the projection or modifiers until its `WHERE` clause has run, as
+  nothing is gained by planning them together. See
+  [the contract](03-api-contracts.md#how-a-store-is-read-for-exists).
 - **EXISTS is not one point in time.** Its scans, like those of ordinary joins,
   are separate reads. If another writer commits between two of them, one shows
   the store before that commit and the other after it. Run queries that need one

@@ -167,19 +167,23 @@ export class BgpEvaluator {
   }
 
   /**
-   * prepareQueryExistsIndex does the same for a whole query, WHERE clause and
-   * the projection, GROUP BY, HAVING and ORDER BY expressions together, so that
+   * readsNarrowly tells whether the store takes a narrow scan for each pattern,
+   * or is read once in full (see ReadsNarrowlyHook).
+   */
+  public readsNarrowly(
+    collectScans: () => ExistsScan[],
+    limits?: ExecutionLimits,
+  ): Promise<boolean> {
+    return this.existsReads.readsNarrowly(collectScans, limits);
+  }
+
+  /**
+   * queryScans lists what EXISTS needs in a whole query, WHERE clause and the
+   * projection, GROUP BY, HAVING and ORDER BY expressions together, so that
    * they share one plan of what to read.
    */
-  public prepareQueryExistsIndex(
-    query: SelectQuery,
-    limits?: ExecutionLimits,
-  ): Promise<ExistsSnapshot> {
-    const graph = resolveGraphScope(this.store);
-    return this.prepareExistsIndex(
-      () => collectExistsScans([query], graph),
-      limits,
-    );
+  public queryScans(query: SelectQuery): ExistsScan[] {
+    return collectExistsScans([query], resolveGraphScope(this.store));
   }
 
   /**

@@ -50,7 +50,10 @@ test("EXISTS gives the same rows from a partial snapshot", async () => {
     const match = memory.match.bind(memory);
     const matchOnly = { match } as unknown as RdfStore;
     const versioned = { match, version: 1 } as unknown as RdfStore;
-    for (const store of [matchOnly, versioned]) {
+    const readsNarrowly = () => Promise.resolve(false);
+    const reads = { match, readsNarrowly } as unknown as RdfStore;
+    const kept = { match, readsNarrowly, version: 1 } as unknown as RdfStore;
+    for (const store of [matchOnly, versioned, reads, kept]) {
       const other = new WazooSparqlEngine({ store });
       const together = queries.map((query) => rows(other, query));
       assert.deepEqual(await Promise.all(together), expected);

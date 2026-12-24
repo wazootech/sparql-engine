@@ -9,6 +9,8 @@ import type {
 import { matchQuads } from "@/quad-match.ts";
 import { deferredQuadStream } from "@/store/deferred-quad-stream.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
+import { askReadsNarrowly, hasReadsNarrowly } from "@/store/reads-narrowly.ts";
+import type { ReadsNarrowlyHook } from "@/store/reads-narrowly-hook.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 
 /**
@@ -19,6 +21,12 @@ import { quadDedupKey } from "@/term/quad-narrow.ts";
  * order, each on the result of the last). Nothing here reaches the store.
  */
 export class PendingChangesStore implements RdfSource<RdfQuad> {
+  /**
+   * readsNarrowly passes on the answer of the store, since every scan here is
+   * one of the store. It stays unset for a store without the method.
+   */
+  public readonly readsNarrowly?: ReadsNarrowlyHook["readsNarrowly"];
+
   /** added holds the quads whose last change was an insert. */
   private readonly added = new MemoryStore();
 
@@ -28,7 +36,11 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
     private readonly limits?: ExecutionLimits,
-  ) {}
+  ) {
+    if (hasReadsNarrowly(store)) {
+      this.readsNarrowly = () => askReadsNarrowly(store);
+    }
+  }
 
   /** add records an insert; a later delete of the same quad undoes it. */
   public add(item: RdfQuad): void {

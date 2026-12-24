@@ -8,9 +8,8 @@ import type { TermBinding } from "@/evaluator/join.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import type { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
-import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
 import { resolveGraphScope } from "@/quad-store.ts";
-import { patternListContainsExists } from "@/evaluator/pattern-list-contains-exists.ts";
+import { prepareExists } from "@/evaluator/prepare-exists.ts";
 import { evaluatePattern } from "@/evaluator/evaluate-pattern.ts";
 
 /** BgpState shares the evaluator and its configured collaborators across a query. */
@@ -64,12 +63,12 @@ export async function evaluateGroup(
   // Resolve the EXISTS snapshot once for this group and thread it down, so
   // every hook in the group shares one snapshot reference (issue #72). It also
   // holds what nested groups need, so theirs resolve without another read.
-  const snapshot = patternListContainsExists(patterns)
-    ? await state.evaluator.prepareExistsIndex(
-        () => collectExistsScans(patterns, resolveGraphScope(store)),
-        limits,
-      )
-    : null;
+  const snapshot = await prepareExists(
+    state,
+    patterns,
+    resolveGraphScope(store),
+    limits,
+  );
   const scope: GroupScope = { store, snapshot, stats, baseIri, limits };
   const nonFilters: Pattern[] = [];
   const filters: Pattern[] = [];
