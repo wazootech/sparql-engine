@@ -62,40 +62,66 @@ function preparesExists(query: SelectQuery, named: boolean, runs = true) {
   return where || (runs && pipelineNeedsExistsIndex(query));
 }
 
-/** mostReads is what the query reads without EXISTS, and one more for it. */
-async function mostReads(memory: MemoryStore, query: string): Promise<number> {
-  const others = await fullReads(memory, withoutExists(query));
-  const named = memory
-    .getQuads(null, null, null, null)
-    .some((item) => item.graph.termType !== "DefaultGraph");
-  try {
-    const parsed = new SparqlParser().parse(PREFIXES + query) as SelectQuery;
-    return others + (preparesExists(parsed, named) ? 1 : 0);
-  } catch {
-    return others;
-  }
+/** Cost is what a query asks a store for. A full read names no subject or object. */
+interface Cost {
+  fullReads: number;
+  calls: number;
+  quads: number;
 }
 
-/** fullReads counts the scans that have neither a subject nor an object. */
-async function fullReads(memory: MemoryStore, query: string): Promise<number> {
-  let count = 0;
+/** costOf runs the query on a store that gives this answer, if any. */
+async function costOf(
+  memory: MemoryStore,
+  query: string,
+  narrow?: boolean,
+): Promise<Cost> {
+  const cost = { fullReads: 0, calls: 0, quads: 0 };
   const match = (...terms: (RdfTerm | null | undefined)[]) => {
-    if (!terms[0] && !terms[2]) count++;
+    if (!terms[0] && !terms[2]) cost.fullReads++;
+    cost.calls++;
+    const [subject = null, predicate = null, object = null, graph = null] =
+      terms;
+    cost.quads += memory.getQuads(subject, predicate, object, graph).length;
     return memory.match(...terms);
   };
-  const store = { match } as unknown as RdfStore;
+  const readsNarrowly = () => Promise.resolve(narrow);
+  const store = narrow === undefined ? { match } : { match, readsNarrowly };
+  const engine = new WazooSparqlEngine({ store: store as unknown as RdfStore });
   try {
-    await new WazooSparqlEngine({ store }).execute({ query: PREFIXES + query });
+    await engine.execute({ query: PREFIXES + query });
   } catch {
     // Some generated queries are not valid. They may still read.
   }
-  return count;
+  return cost;
+}
+
+/** mostCost is what the query costs without EXISTS, and one full read for it. */
+async function mostCost(memory: MemoryStore, query: string): Promise<Cost> {
+  const { fullReads, calls, quads } = await costOf(
+    memory,
+    withoutExists(query),
+  );
+  const all = memory.getQuads(null, null, null, null);
+  const named = all.some((item) => item.graph.termType !== "DefaultGraph");
+  let more = 0;
+  try {
+    const parsed = new SparqlParser().parse(PREFIXES + query) as SelectQuery;
+    more = preparesExists(parsed, named) ? 1 : 0;
+  } catch {
+    // It reads nothing.
+  }
+  return {
+    fullReads: fullReads + more,
+    calls: calls + more,
+    quads: quads + more * all.length,
+  };
 }
 
 /**
  * D1 walks everything for a scan with neither a subject nor an object. EXISTS
  * may add one of those to what the rest of the query reads, however many
- * patterns, groups and clauses it is in, and none if it is never reached.
+ * patterns, groups and clauses it is in, and none if it is never reached. For a
+ * store that does not read narrowly, that one read is also all it may add.
  */
 test("EXISTS adds at most one full read to a query", async () => {
   const property = fc.asyncProperty(existsCase, async ({ data, queries }) => {
@@ -103,9 +129,20 @@ test("EXISTS adds at most one full read to a query", async () => {
     const engine = new WazooSparqlEngine({ store: memory });
     await engine.execute({ query: `${PREFIXES}INSERT DATA { ${data} }` });
     for (const query of queries) {
-      const most = await mostReads(memory, query);
-      const made = await fullReads(memory, query);
-      assert.ok(made <= most, `${made} full reads, not ${most}: ${query}`);
+      const most = await mostCost(memory, query);
+      const made = await costOf(memory, query);
+      const text = `${JSON.stringify(most)}: ${query}`;
+      assert.ok(
+        made.fullReads <= most.fullReads,
+        `${made.fullReads} full reads, not ${text}`,
+      );
+      assert.deepEqual(await costOf(memory, query, true), made, query);
+      const once = await costOf(memory, query, false);
+      const within =
+        once.fullReads <= most.fullReads &&
+        once.calls <= most.calls &&
+        once.quads <= most.quads;
+      assert.ok(within, `${JSON.stringify(once)}, not ${text}`);
     }
   });
   const numRuns = Number(process.env.EXISTS_FUZZ_RUNS ?? 300);

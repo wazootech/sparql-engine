@@ -1,26 +1,26 @@
-import { CountedKeys } from "@/evaluator/counted-keys.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import {
   type ExistsScan,
   readsEverything,
   scanCovers,
-  scansOverlap,
   wholeGraph,
   widestScans,
 } from "@/evaluator/exists-scan.ts";
-import { isOpenScan, planExistsReads } from "@/evaluator/exists-read-plan.ts";
+import { planExistsReads } from "@/evaluator/exists-read-plan.ts";
 import type { ExistsSnapshot } from "@/evaluator/exists-scope.ts";
 import {
   runExistsScans,
   type ScanResult,
 } from "@/evaluator/run-exists-scans.ts";
+import {
+  mergedQuads,
+  newest,
+  withoutCovered,
+} from "@/evaluator/scan-results.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import { buildQuadIndex, storeVersion } from "@/quad-store.ts";
 import { storeKindOf } from "@/store-kind.ts";
-import { quadDedupKey } from "@/term/quad-narrow.ts";
-
-/** MAX_KEPT_SCANS bounds what a store with a version keeps between requests. */
-const MAX_KEPT_SCANS = 256;
+import { askReadsNarrowly, hasReadsNarrowly } from "@/store/reads-narrowly.ts";
 
 /**
  * ExistsReads reads what EXISTS needs from one dataset, and each scan once. It
@@ -32,6 +32,7 @@ export class ExistsReads {
   private results: ScanResult[] = [];
   private latest: { scans: ExistsScan[]; snapshot: ExistsSnapshot } | null =
     null;
+  private narrow: Promise<boolean> | null = null;
 
   public constructor(private readonly dataset: RdfSource<RdfQuad>) {}
 
@@ -44,16 +45,11 @@ export class ExistsReads {
     collectScans: () => ExistsScan[],
     limits?: ExecutionLimits,
   ): Promise<ExistsSnapshot> {
-    const version = storeVersion(this.dataset);
-    if (version !== this.version) {
-      this.version = version;
-      this.results = [];
-      this.latest = null;
+    let scans = this.scansOf(collectScans, limits);
+    if (this.mustAsk(scans) && !(await this.ask(limits))) {
+      scans = [wholeGraph(null)];
     }
-    const scans =
-      storeKindOf(this.dataset) === "memory"
-        ? [wholeGraph(null)]
-        : widestScans(collectScans(), limits);
+    const version = this.currentVersion();
     const latest = this.latest;
     if (latest !== null && scans.every((scan) => covered(scan, latest.scans))) {
       return latest.snapshot;
@@ -90,49 +86,63 @@ export class ExistsReads {
     }
     return snapshot;
   }
+
+  /**
+   * readsNarrowly tells whether the store answers narrow scans cheaply. It is
+   * also true when nothing is left to read, without asking.
+   */
+  public async readsNarrowly(
+    collectScans: () => ExistsScan[],
+    limits?: ExecutionLimits,
+  ): Promise<boolean> {
+    return (
+      !hasReadsNarrowly(this.dataset) ||
+      !this.mustAsk(this.scansOf(collectScans, limits)) ||
+      (await this.ask(limits))
+    );
+  }
+
+  private scansOf(
+    collectScans: () => ExistsScan[],
+    limits: ExecutionLimits | undefined,
+  ): ExistsScan[] {
+    return storeKindOf(this.dataset) === "memory"
+      ? [wholeGraph(null)]
+      : widestScans(collectScans(), limits);
+  }
+
+  /** currentVersion forgets everything when the store has a new version. */
+  private currentVersion(): number | null {
+    const version = storeVersion(this.dataset);
+    if (version !== this.version) {
+      this.version = version;
+      this.results = [];
+      this.latest = null;
+      this.narrow = null;
+    }
+    return version;
+  }
+
+  /** mustAsk reports whether the scans will read from a store that has a say. */
+  private mustAsk(scans: ExistsScan[]): boolean {
+    this.currentVersion();
+    const kept = this.results.map(({ scan }) => scan);
+    return (
+      hasReadsNarrowly(this.dataset) &&
+      scans.some((scan) => !covered(scan, kept))
+    );
+  }
+
+  /** ask asks the store once and then repeats its answer. */
+  private async ask(limits: ExecutionLimits | undefined): Promise<boolean> {
+    limits?.check();
+    this.narrow ??= askReadsNarrowly(this.dataset);
+    const narrow = await this.narrow;
+    limits?.check();
+    return narrow;
+  }
 }
 
 function covered(scan: ExistsScan, scans: ExistsScan[]): boolean {
   return scans.some((other) => scanCovers(other, scan));
-}
-
-/** newest drops the oldest results over the limit, but no open scan. */
-function newest(results: ScanResult[]): ScanResult[] {
-  const extra = results.length - MAX_KEPT_SCANS;
-  return results.filter(
-    ({ scan }, index) => index >= extra || isOpenScan(scan),
-  );
-}
-
-/** withoutCovered drops the results that the others hold too. */
-function withoutCovered(
-  results: ScanResult[],
-  others: ScanResult[],
-): ScanResult[] {
-  return results.filter(
-    ({ scan }) => !others.some((other) => scanCovers(other.scan, scan)),
-  );
-}
-
-/** mergedQuads joins the results, with a quad that two scans returned only once. */
-function mergedQuads(
-  results: ScanResult[],
-  limits: ExecutionLimits | undefined,
-): RdfQuad[] {
-  if (results.length === 1) {
-    return results[0].quads;
-  }
-  limits?.countWork(results.length * results.length);
-  const overlap = results.some(({ scan }, index) =>
-    results.slice(index + 1).some((other) => scansOverlap(scan, other.scan)),
-  );
-  const quads = results.flatMap((result) => result.quads);
-  limits?.countBytes(8 * quads.length);
-  if (!overlap) {
-    return quads;
-  }
-  const seen = new CountedKeys(limits);
-  return quads.filter((item) =>
-    seen.add(limits?.quadSize(item) ?? 0, () => quadDedupKey(item)),
-  );
 }
