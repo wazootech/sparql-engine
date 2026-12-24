@@ -36,7 +36,10 @@ the new names with no grammar surgery.
 | `turtle-generated.ts`                    | generated from `turtle.jison`       | Typed tables, lexer rules and action switch on top of `lr-runtime.ts`; no `@ts-nocheck`, no jison runtime.                             |
 | `lr-runtime.ts`                          | ours                                | Typed LR driver (`LrParser`) and lexer loop (`LrLexer`) both generated parsers extend.                                                 |
 | `lexer-dispatch.ts`                      | ours                                | First-character dispatch table for `LrLexer`: per ASCII char, the rules that can begin with it; undeterminable rules are tried always. |
-| `turtle-context.ts`                      | ours                                | Typed parse context and the grammar's semantic actions (RFC 3986 resolution, escapes, BCP47, reifier state machine).                   |
+| `turtle-context.ts`                      | ours                                | Typed parse context and the grammar's semantic actions (IRI/prefix resolution, escapes, BCP47, reifier state machine).                 |
+| `resolve-iri.ts`                         | ours                                | RFC 3986 relative IRI resolution, shared by both parsers and `IRI()`.                                                                  |
+| `iri-characters.ts`                      | ours                                | The characters an IRI can't hold, used by the Turtle parser and `IRI()`.                                                               |
+| `local-name.ts`                          | ours                                | Removes `PN_LOCAL_ESC` backslashes from prefixed names, shared by both parsers.                                                        |
 | `mod.ts`                                 | ours                                | The maintained wrapper: resets the parse context and runs the generated parser; exports the `Parser` class used by the engine.         |
 | `LICENSE`                                | `sparqljs@3.7.4` (MIT)              | Upstream license, required for redistribution.                                                                                         |
 
