@@ -690,8 +690,8 @@ answer. Treat them as the operator's responsibility:
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
   still pays the scan (streaming is tracked as
   [#74](https://github.com/wazootech/sparql-engine/issues/74)).
-- **Correlated EXISTS over broad scopes.** EXISTS snapshots drain and index once
-  per query, and probes touch only the candidate bucket — but a correlated
+- **Correlated EXISTS over broad scopes.** EXISTS reads each pattern inside it
+  once per query, narrowed only by the constants written there, and probes touch only the candidate bucket — but a correlated
   `FILTER EXISTS { ?s <knows> ?who }` whose correlation variable is bound
   _outside_ the EXISTS still runs once per outer solution. Bind the correlation
   variable in the outer query.

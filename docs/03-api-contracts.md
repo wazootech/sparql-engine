@@ -309,8 +309,8 @@ subqueries inside EXISTS.
 
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +
-[`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) +
-`version` record; previously `Promise<void>`), and the private context builders
+[`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)
+record of what the group's EXISTS patterns can match), and the private context builders
 — `scopedExistsContext(store, snapshot)`, `pipelineExistsContext(snapshot)` —
 capture it once so a concurrent `execute()`'s cache rebuild is never observable
 mid-evaluation (issue

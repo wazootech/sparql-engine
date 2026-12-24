@@ -418,9 +418,8 @@ joins the pair set against the incoming bindings.
   browser-friendly.
 - **EXISTS snapshot.** Queries containing `EXISTS`/`NOT EXISTS` resolve a
   synchronous snapshot (`quads` +
-  [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) +
-  store `version`) once per evaluation via `BgpEvaluator.prepareExistsIndex()`
-  in `src/evaluator/bgp-evaluator.ts` — the **synchronous** `evaluateExists`
+  [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts))
+  once per group via `BgpEvaluator.prepareExistsIndex()` in `src/evaluator/bgp-evaluator.ts` — the **synchronous** `evaluateExists`
   hook probes it. The resolved snapshot is captured for the call and threaded
   explicitly through every EXISTS hook, so a concurrent `execute()` whose cache
   rebuilds can never swap it mid-evaluation (issue
@@ -428,6 +427,16 @@ joins the pair set against the incoming bindings.
   mutation version still invalidates the cache, so updates between queries never
   see stale data, and repeat evaluations of an unchanged store skip the drain
   entirely.
+- **What EXISTS reads.** A `MemoryStore` gives the snapshot its whole dataset.
+  From any other store, such as D1 or SQLite, `collectExistsScans`
+  (`src/evaluator/collect-exists-scans.ts`) lists one scan per triple pattern
+  and path step inside every `EXISTS` of the group, narrowed by its constants
+  and graph, and `ExistsReads` (`src/evaluator/exists-reads.ts`) reads each scan
+  once: per request for a store without a `version`, per version otherwise. The
+  snapshot must hold every quad a probe can look at, so some patterns read a
+  whole graph: `?s ?p ?o`, `?s :p* ?o` and `?s !:p ?o`. A `GRAPH` body that can
+  match nothing, such as `GRAPH ?g {}`, also needs to know which graphs exist. A
+  partial snapshot never serves the main joins.
 - **Identity & hashing.**
   [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)
   (`src/term/identity.ts`) is a sound RDF-term equality key used for all hashing
