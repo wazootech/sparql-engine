@@ -1,4 +1,4 @@
-import type { Pattern, SelectQuery } from "@/parser/sparql-parser.ts";
+import type { SelectQuery } from "@/parser/sparql-parser.ts";
 import type { BgpEvaluator, TermBinding } from "@/evaluator/bgp-evaluator.ts";
 import {
   applySelectPipeline,
@@ -22,31 +22,23 @@ export async function selectBindings(
   expressionEvaluator: ExpressionEvaluator,
   { baseIri, limits }: SelectContext,
 ): Promise<TermBinding[]> {
+  // Projection / HAVING / ORDER BY expressions share one candidate set,
+  // scoped to the active graph, across every solution (once per query) instead
+  // of re-filtering the snapshot per expression evaluation. Only queries that
+  // actually use EXISTS in the pipeline prepare the index, before WHERE, which
+  // then finds in it what its own EXISTS need.
+  const pipelineSnapshot = pipelineNeedsExistsIndex(query)
+    ? await evaluator.prepareQueryExistsIndex(query, limits)
+    : null;
   const rawBindings = await evaluator.evaluateBgp(
     query.where || [],
     baseIri,
     limits,
   );
-  // Projection / HAVING / ORDER BY expressions share one candidate set,
-  // scoped to the active graph, across every solution (once per query) instead
-  // of re-filtering the snapshot per expression evaluation. Only queries that
-  // actually use EXISTS in the pipeline prepare the index.
-  const pipelineSnapshot = pipelineNeedsExistsIndex(query)
-    ? await evaluator.prepareExistsIndex(limits)
-    : null;
   const effectiveBase = baseIri ?? query.base;
   const existsContext: ExpressionEvaluationContext = pipelineSnapshot
     ? evaluator.pipelineExistsContext(pipelineSnapshot, limits)
-    : {
-        evaluateExists: (pattern: Pattern, solution: TermBinding) =>
-          evaluator.evaluateExists(
-            pattern,
-            solution,
-            undefined,
-            effectiveBase,
-            limits,
-          ),
-      };
+    : {};
   // Assigned after construction: scriptc has no layout for a two-arm
   // conditional spread (one arm must be empty).
   existsContext.baseIri = effectiveBase;

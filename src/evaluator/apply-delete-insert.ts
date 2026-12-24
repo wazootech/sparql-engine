@@ -37,7 +37,7 @@ export async function applyDeleteInsert(
     ? sparqlTermToRdfTerm(operation.graph)
     : null;
 
-  let evaluator = state.bgpEvaluator;
+  let evaluator = state.bgpEvaluator.forRequest();
   if (operation.using) {
     const usingObj = operation.using as unknown as {
       default?: SparqlTerm[];
@@ -51,13 +51,13 @@ export async function applyDeleteInsert(
       namedTerms.map((t) => sparqlTermToRdfTerm(t)),
       limits,
     );
-    evaluator = state.bgpEvaluator.forStore(dataset);
+    evaluator = evaluator.forStore(dataset);
   } else if (withGraph !== null) {
     const scopedStore = new GraphScopedStore(
       state.source,
       requireQuadGraph(withGraph),
     );
-    evaluator = state.bgpEvaluator.forStore(scopedStore);
+    evaluator = evaluator.forStore(scopedStore);
   }
 
   const bindings = await evaluator.evaluateBgp(

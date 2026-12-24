@@ -691,11 +691,13 @@ answer. Treat them as the operator's responsibility:
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
   still pays the scan (streaming is tracked as
   [#74](https://github.com/wazootech/sparql-engine/issues/74)).
-- **Correlated EXISTS over broad scopes.** EXISTS snapshots drain and index once
-  per query, and probes touch only the candidate bucket — but a correlated
-  `FILTER EXISTS { ?s <knows> ?who }` whose correlation variable is bound
-  _outside_ the EXISTS still runs once per outer solution. Bind the correlation
-  variable in the outer query.
+- **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
+  once per query, narrowed only by the constants written there. If one has
+  neither a constant subject nor a constant object, and is not the only one,
+  their whole graph is read once instead. Probes touch only the candidate bucket
+  — but a correlated `FILTER EXISTS { ?s <knows> ?who }` whose correlation
+  variable is bound _outside_ the EXISTS still runs once per outer solution.
+  Bind the correlation variable in the outer query.
 - **Non-selective data shapes.** If every node is connected to every node, the
   compatible-candidate set for a join _is_ the whole right side, and no join
   strategy beats scanning it. Prefer selective predicates on the hot path —

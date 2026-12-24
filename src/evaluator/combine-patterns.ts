@@ -9,7 +9,6 @@ import {
 } from "@/evaluator/evaluate-group.ts";
 import {
   optionalExpressionFilter,
-  existsContext,
   scopedExistsContext,
 } from "@/evaluator/exists-context.ts";
 
@@ -47,7 +46,7 @@ export async function combinePatterns(
       );
       const context = filters.some(expressionContainsExists)
         ? scopedExistsContext(state, store, snapshot, baseIri, limits)
-        : existsContext(state, store, baseIri, limits);
+        : { baseIri, limits };
       return leftJoin(
         bindings,
         right,
