@@ -2,6 +2,26 @@ import type { CanonicalTerm } from "@/term/mod.ts";
 
 export type { CanonicalTerm };
 
+/**
+ * RecordTerm is one slot of a compared record: a term, or the name of the
+ * variable that the next slot binds. The Variable type keeps a name distinct
+ * from every term value.
+ */
+export type RecordTerm =
+  CanonicalTerm | { termType: "Variable"; value: string };
+
+/**
+ * selectRecord turns a SELECT binding into a record for isomorphicMultiset:
+ * each bound variable's name, then its value, sorted by name.
+ */
+export function selectRecord(
+  binding: Record<string, CanonicalTerm>,
+): RecordTerm[] {
+  return Object.keys(binding)
+    .sort()
+    .flatMap((name) => [{ termType: "Variable", value: name }, binding[name]]);
+}
+
 /** multisetEqual ignores order but preserves the number of occurrences. */
 export function multisetEqual(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
@@ -19,9 +39,9 @@ export function multisetEqual(a: string[], b: string[]): boolean {
  * canonicalizeBnodes assigns labels by iteratively refining each blank node's
  * signature from its positions and the surrounding terms (Weisfeiler-Lehman).
  */
-export function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
+export function canonicalizeBnodes(records: RecordTerm[][]): string[] {
   const labels = new Set<string>();
-  const visit = (term: CanonicalTerm): void => {
+  const visit = (term: RecordTerm): void => {
     if (term.termType === "BlankNode") labels.add(term.value);
     else if (term.termType === "Quad") {
       if (term.subject) visit(term.subject);
@@ -32,7 +52,7 @@ export function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
   for (const record of records) for (const term of record) visit(term);
 
   const renderValue = (
-    term: CanonicalTerm,
+    term: RecordTerm,
     map: Map<string, string>,
   ): Record<string, unknown> => {
     if (term.termType === "BlankNode") {
@@ -51,10 +71,10 @@ export function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
     }
     return term;
   };
-  const render = (term: CanonicalTerm, map: Map<string, string>): string =>
+  const render = (term: RecordTerm, map: Map<string, string>): string =>
     JSON.stringify(renderValue(term, map));
 
-  const refersTo = (term: CanonicalTerm, label: string): boolean => {
+  const refersTo = (term: RecordTerm, label: string): boolean => {
     if (term.termType === "BlankNode") return term.value === label;
     if (term.termType === "Quad") {
       return (
@@ -108,8 +128,8 @@ export function canonicalizeBnodes(records: CanonicalTerm[][]): string[] {
 
 /** isomorphicMultiset compares unordered records up to blank-node renaming. */
 export function isomorphicMultiset(
-  a: CanonicalTerm[][],
-  b: CanonicalTerm[][],
+  a: RecordTerm[][],
+  b: RecordTerm[][],
 ): boolean {
   if (a.length !== b.length) return false;
   return multisetEqual(canonicalizeBnodes(a), canonicalizeBnodes(b));

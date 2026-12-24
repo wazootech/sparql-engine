@@ -8,6 +8,7 @@ import {
   bindingRecord,
   type CanonicalTerm,
   isomorphicMultiset,
+  selectRecord,
 } from "./compare.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { Parser as N3Parser } from "n3";
@@ -15,7 +16,7 @@ import type { SparqlResponse } from "@/sparql-engine-interface.ts";
 import { loadManifest } from "./manifest.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import { recordsOf, srjValueToCanonical } from "./sparql12-gap-canonical.ts";
+import { srjValueToCanonical } from "./sparql12-gap-canonical.ts";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 
@@ -122,16 +123,16 @@ function parseGraphReference(
   );
 }
 
-function wazooSelectRecords(result: SparqlResponse): CanonicalTerm[][] {
+function wazooSelectBindings(
+  result: SparqlResponse,
+): Record<string, CanonicalTerm>[] {
   if (result.kind !== "select") return [];
   return result.data.results.bindings.map((binding) => {
     const record: Record<string, CanonicalTerm> = {};
     for (const name of Object.keys(binding)) {
       record[name] = canonicalizeSparqlValue(binding[name]);
     }
-    return Object.keys(record)
-      .sort()
-      .map((name) => record[name]);
+    return record;
   });
 }
 
@@ -213,22 +214,16 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
       };
     }
     const reference = parseSrj(compareFile);
-    const wazooRecords = wazooSelectRecords(wazoo.result);
-    const referenceRecords = recordsOf(reference);
-    if (isomorphicMultiset(wazooRecords, referenceRecords)) {
+    const actual = wazooSelectBindings(wazoo.result);
+    if (
+      isomorphicMultiset(actual.map(selectRecord), reference.map(selectRecord))
+    ) {
       return { status: "pass" };
     }
-    const wazooStrings = wazoo.result.data.results.bindings.map((binding) => {
-      const record: Record<string, CanonicalTerm> = {};
-      for (const name of Object.keys(binding)) {
-        record[name] = canonicalizeSparqlValue(binding[name]);
-      }
-      return bindingRecord(record);
-    });
     return {
       status: "gap",
       detail: firstDiff(
-        wazooStrings,
+        actual.map(bindingRecord),
         reference.map(bindingRecord),
         "SELECT bindings",
       ),

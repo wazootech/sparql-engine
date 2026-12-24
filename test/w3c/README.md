@@ -18,7 +18,8 @@ The runner prints a report and exits nonzero while **parity gaps** remain:
 - **pass** — both engines agree.
 - **gap** — wazoo and comunica disagree on an in-scope test; each gap is a
   tracked parity defect. The gap count is the progress metric.
-- **error** — the runner itself failed on a test.
+- **error** — the runner itself failed on a test, including on a data file it
+  can't read. RDF/XML data (`.rdf`) is read with Oxigraph, the rest with N3.js.
 - **documented divergence** — a test keyed in
   [`divergences.ts`](./divergences.ts) with a documented reason (reserved for
   decided Comunica bugs where wazoo is spec-correct — never for unimplemented

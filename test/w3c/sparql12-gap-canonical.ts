@@ -1,15 +1,5 @@
 import type { CanonicalTerm } from "./compare.ts";
 
-export function recordsOf(
-  bindings: Record<string, CanonicalTerm>[],
-): CanonicalTerm[][] {
-  return bindings.map((record) =>
-    Object.keys(record)
-      .sort()
-      .map((name) => record[name]),
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Reference result parsing.                                          */
 /* ------------------------------------------------------------------ */

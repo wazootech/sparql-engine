@@ -27,9 +27,9 @@ export async function selectBindings(
     baseIri,
     limits,
   );
-  // Projection / HAVING / ORDER BY expressions share one default-graph
-  // scoped candidate set across every solution (once per query) instead of
-  // re-filtering the snapshot per expression evaluation. Only queries that
+  // Projection / HAVING / ORDER BY expressions share one candidate set,
+  // scoped to the active graph, across every solution (once per query) instead
+  // of re-filtering the snapshot per expression evaluation. Only queries that
   // actually use EXISTS in the pipeline prepare the index.
   const pipelineSnapshot = pipelineNeedsExistsIndex(query)
     ? await evaluator.prepareExistsIndex(limits)

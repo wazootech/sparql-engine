@@ -4,6 +4,7 @@ export { simplePredicate } from "@/quad-match.ts";
 export { GraphScopedStore } from "@/graph-scoped-store.ts";
 export { namedGraphs } from "@/graph-scoped-store.ts";
 export {
+  datasetStoreOf,
   graphTermFromDescriptor,
   resolveGraphScope,
 } from "@/graph-scoped-store.ts";
