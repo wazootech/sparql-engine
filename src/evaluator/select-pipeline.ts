@@ -9,8 +9,7 @@ import { CountedKeys } from "@/evaluator/counted-keys.ts";
 import { SOLUTION_BYTES } from "@/evaluator/term-size.ts";
 import { copyBoundTerm } from "@/evaluator/join-bindings.ts";
 import { expressionContainsAggregate } from "@/evaluator/expression-utils.ts";
-import { groupSolutions } from "@/evaluator/aggregate.ts";
-import { havingPasses } from "@/evaluator/select-having.ts";
+import { groupedSolutions } from "@/evaluator/grouped-solutions.ts";
 import { joinValues } from "@/evaluator/join-values.ts";
 import { orderBindings } from "@/evaluator/select-order.ts";
 import {
@@ -22,15 +21,15 @@ export { pipelineNeedsExistsIndex } from "@/evaluator/select-having.ts";
 export type { SelectSolution } from "@/evaluator/select-solution.ts";
 /**
  * applySelectPipeline turns a query's raw BGP solutions into its final
- * projected term bindings: VALUES join, GROUP BY / aggregates, HAVING,
+ * projected term bindings: GROUP BY / aggregates, HAVING, VALUES join,
  * ORDER BY, projection, DISTINCT/REDUCED dedup, OFFSET, and LIMIT. It is
  * fully synchronous — the WHERE evaluation is the caller's job — so it is
  * shared by the async SparqlEvaluator (which evaluates the WHERE over the
  * store) and the synchronous EXISTS subquery path (which evaluates it over
  * the graph-scoped candidate snapshot). One pipeline, both call sites.
  *
- * Prior art: the stage order — VALUES as a natural join, GROUP BY /
- * aggregates, HAVING, ORDER BY, projection, then DISTINCT/REDUCED and
+ * Prior art: the stage order — GROUP BY / aggregates, HAVING, VALUES as a
+ * natural join, ORDER BY, projection, then DISTINCT/REDUCED and
  * OFFSET/LIMIT — follows the SPARQL 1.1 evaluation order (§18.2.4–§18.5)
  * over the formal algebra of Pérez, Arenas & Gutierrez.
  * @see {@link https://www.w3.org/TR/sparql11-query/ Harris & Seaborne (eds.), "SPARQL 1.1 Query Language," W3C Recommendation, 2013}
@@ -43,13 +42,6 @@ export function applySelectPipeline(
   context: ExpressionEvaluationContext,
 ): TermBinding[] {
   const { limits } = context;
-  let bindings = rawBindings;
-
-  // An empty VALUES block has no rows, so nothing joins with it.
-  if (query.values !== undefined) {
-    bindings = joinValues(bindings, query.values, limits);
-  }
-
   const vars: string[] = [];
   const projections = projectionAliases(query);
   let wildcard = false;
@@ -64,8 +56,7 @@ export function applySelectPipeline(
     }
   }
 
-  const grouping = query.group ?? [];
-  const hasGrouping = grouping.length > 0;
+  const hasGrouping = (query.group ?? []).length > 0;
   const hasAggregates =
     [...projections.values()].some(expressionContainsAggregate) ||
     (query.order ?? []).some((clause) =>
@@ -73,32 +64,22 @@ export function applySelectPipeline(
     ) ||
     (query.having ?? []).some(expressionContainsAggregate);
 
-  limits?.countBytes(SOLUTION_BYTES * bindings.length);
   let solutions: SelectSolution[];
   if (hasGrouping || hasAggregates) {
-    const ungroupedSolutions: TermBinding[] = bindings;
-    const groups = hasGrouping
-      ? groupSolutions(
-          bindings,
-          grouping,
-          (expression, binding) =>
-            expressionEvaluator.evaluate(expression, binding, context),
-          limits,
-        )
-      : [{ key: {} as TermBinding, solutions: ungroupedSolutions }];
-    const grouped: SelectSolution[] = groups.map((group) => ({
-      binding: group.key,
-      group: group.solutions,
-    }));
-    solutions =
-      query.having !== undefined && query.having.length > 0
-        ? grouped.filter((solution) =>
-            query.having!.every((expression) =>
-              havingPasses(expression, solution, expressionEvaluator, context),
-            ),
-          )
-        : grouped;
+    limits?.countBytes(SOLUTION_BYTES * rawBindings.length);
+    solutions = groupedSolutions(
+      rawBindings,
+      query,
+      expressionEvaluator,
+      context,
+    );
   } else {
+    // An empty VALUES block has no rows, so nothing joins with it.
+    const bindings =
+      query.values === undefined
+        ? rawBindings
+        : joinValues(rawBindings, query.values, limits);
+    limits?.countBytes(SOLUTION_BYTES * bindings.length);
     solutions = bindings.map((binding) => ({ binding, group: null }));
   }
 

@@ -23,8 +23,8 @@ The runner prints a report and exits nonzero while **parity gaps** remain:
 - **documented divergence** — a test keyed in
   [`divergences.ts`](./divergences.ts) with a documented reason (reserved for
   decided Comunica bugs where wazoo is spec-correct — never for unimplemented
-  surface). These are validated against the W3C reference result (result-set TTL
-  for SELECT, an empty store for the SILENT update cases) instead of against
+  surface). These are validated against the W3C reference result (the `.srx` or
+  result-set TTL for SELECT, an empty store for the SILENT update cases) instead of against
   Comunica, so a spec-correct wazoo result **passes**.
 - **conformance** — a soft, never-gating cross-check of the spec-expected result
   where it is parseable (update post-states and CONSTRUCT result files are TTL;
@@ -47,8 +47,9 @@ tests.
 ## Vendored fixtures and re-fetching
 
 `fixtures/sparql11/` holds a snapshot of the W3C rdf-tests evaluation core (~2.6
-MB, 345 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
-gh-pages branch. Committing the fixtures keeps CI deterministic and
+MB, 364 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
+gh-pages branch. `bindings` is newer than the rest: it matches upstream commit
+`d50a268`. Committing the fixtures keeps CI deterministic and
 offline-capable; queries and data resolve against canonical
 `http://www.w3.org/2009/sparql/docs/tests/data-sparql11/...` URLs so relative
 IRIs (including the empty IRI `<>`) resolve identically in both engines.
@@ -71,6 +72,14 @@ tar -xzf /tmp/rdf-tests.tar.gz -C /tmp
 # 3. Remove any stray top-level files (index pages, template.haml, *.jsonld).
 # 4. Run `bun run test:w3c` and review the gap count before committing.
 ```
+
+# W3C SPARQL 1.2 tests
+
+`bun run test:sparql12` compares results with the W3C result files for the
+categories vendored unchanged from `w3c/rdf-tests`: `eval-triple-terms` and
+`expression`. The other categories in `fixtures/sparql12/` are syntax samples
+written in this repo under W3C category names. They are only parsed and don't
+count as W3C tests.
 
 # RDF 1.1 / 1.2 syntax gates
 

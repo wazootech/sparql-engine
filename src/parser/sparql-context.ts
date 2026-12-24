@@ -45,6 +45,8 @@ import type { RdfLiteral, RdfNamedNode, RdfVariable } from "./rdf-terms.ts";
 import { blankNodeTerm, namedNodeTerm, variableTerm } from "./term-values.ts";
 import { languageLiteralTerm, literalTerm } from "./literal-terms.ts";
 import { quadTerm } from "./quad-terms.ts";
+import { unescapeLocalName } from "./local-name.ts";
+import { isAbsoluteIri, resolveIri } from "./resolve-iri.ts";
 
 /**
  * Typed parse context and semantic actions for the generated SPARQL parser
@@ -304,52 +306,14 @@ export function present(token: string | undefined): boolean {
   return token !== undefined;
 }
 
-// IRI resolution (sparqljs's simplified resolution against the base)
-let resolvedBase = "";
-let resolvedBasePath = "";
-let resolvedBaseRoot = "";
-
 /** resolveIRI resolves an IRI token (angular brackets optional) against the base. */
 export function resolveIRI(token: string): string {
-  let iri = token;
-  // Strip off possible angular brackets
-  if (iri.charAt(0) === "<") {
-    iri = iri.substring(1, iri.length - 1);
-  }
-  // Return absolute IRIs unmodified
-  if (/^[a-z][a-z0-9.+-]*:/i.test(iri)) {
-    return iri;
-  }
-  const base = sparqlContext.base;
-  if (!base) {
-    throw new Error(
-      "Cannot resolve relative IRI " + iri + " because no base IRI was set.",
-    );
-  }
-  if (resolvedBase !== base) {
-    resolvedBase = base;
-    resolvedBasePath = base.replace(/[^/:]*$/, "");
-    const rootMatch = /^(?:[a-z]+:\/*)?[^/]*/.exec(base);
-    resolvedBaseRoot = rootMatch === null ? "" : rootMatch[0];
-  }
-  if (iri.length === 0) {
-    // An empty relative IRI indicates the base IRI
-    return base;
-  }
-  switch (iri.charAt(0)) {
-    // Resolve relative fragment IRIs against the base IRI
-    case "#":
-      return base + iri;
-    // Resolve relative query string IRIs by replacing the query string
-    case "?":
-      return base.replace(/(?:\?.*)?$/, iri);
-    // Resolve root relative IRIs at the root of the base IRI
-    case "/":
-      return resolvedBaseRoot + iri;
-    // Resolve all other IRIs at the base IRI's path
-    default:
-      return resolvedBasePath + iri;
-  }
+  const iri = token.startsWith("<") ? token.slice(1, -1) : token;
+  if (sparqlContext.base) return resolveIri(iri, sparqlContext.base);
+  if (isAbsoluteIri(iri)) return iri;
+  throw new Error(
+    "Cannot resolve relative IRI " + iri + " because no base IRI was set.",
+  );
 }
 
 // Blank node labels
@@ -418,34 +382,33 @@ export function declarePrefix(
   sparqlContext.declaredPrefixes.set(prefix, iri);
 }
 
-function lookupPrefix(prefix: string): string | undefined {
+// A declared namespace was resolved when it was declared. A preset one comes
+// from the parser options and may be relative.
+function lookupNamespace(prefix: string): string {
   const declared = sparqlContext.declaredPrefixes.get(prefix);
   if (declared !== undefined) {
     return declared;
   }
-  return sparqlContext.presetPrefixes.get(prefix);
-}
-
-/** prefixedNameLocal expands a `prefix:local` token. */
-export function prefixedNameLocal(token: string): NamedNodeTerm {
-  const namePos = token.indexOf(":");
-  const prefix = token.substring(0, namePos);
-  const expansion = lookupPrefix(prefix);
-  if (!expansion) {
+  const preset = sparqlContext.presetPrefixes.get(prefix);
+  if (preset === undefined) {
     throw new Error("Unknown prefix: " + prefix);
   }
-  const uriString = resolveIRI(expansion + token.substring(namePos + 1));
-  return namedNodeTerm(uriString);
+  return resolveIRI(preset);
+}
+
+/**
+ * prefixedNameLocal expands a `prefix:local` token. The result is the namespace
+ * and the local part joined together; it is never resolved as a reference.
+ */
+export function prefixedNameLocal(token: string): NamedNodeTerm {
+  const colon = token.indexOf(":");
+  const namespace = lookupNamespace(token.slice(0, colon));
+  return namedNodeTerm(namespace + unescapeLocalName(token.slice(colon + 1)));
 }
 
 /** prefixedNameNamespace expands a `prefix:` token. */
 export function prefixedNameNamespace(token: string): NamedNodeTerm {
-  const prefix = token.substring(0, token.length - 1);
-  const expansion = lookupPrefix(prefix);
-  if (expansion === undefined) {
-    throw new Error("Unknown prefix: " + prefix);
-  }
-  return namedNodeTerm(resolveIRI(expansion));
+  return namedNodeTerm(lookupNamespace(token.slice(0, -1)));
 }
 
 // --- Literals ---
@@ -742,60 +705,46 @@ export function reifierClause(reifier: Term | undefined): ReifierPart {
   return { reifier: reifier || null };
 }
 
-// Each `{| ... |}` block parses to an array of annotation triples; the
-// annotation parts list holds one such array per block. Flatten them so
-// applyAnnotationTriples iterates annotation triples directly.
-function flatAnnotations(blocks: ParsedTriple[][]): ParsedTriple[] {
-  const triples: ParsedTriple[] = [];
-  for (const block of blocks) {
-    for (const item of block) triples.push(item);
-  }
-  return triples;
-}
-
-function applyAnnotationTriples(
-  subject: Term,
-  annotations: ParsedTriple[],
+/**
+ * applyAnnotationParts adds the triples of one annotation clause (SPARQL 1.2
+ * section 4.3.2). Each `~` reifies the triple. A `{| |}` block describes the
+ * reifier of the `~` directly before it, or else a fresh one of its own.
+ */
+function applyAnnotationParts(
+  annotated: ParsedTriple,
+  parts: AnnotationPart[],
   output: ParsedTriple[],
 ): undefined {
-  for (const annotation of annotations) {
-    // If the annotation already has a subject then just push the annotation
-    // to the upper scope as it is a blank node introduced from a pattern like
-    // :s :p :o {| :p1 [ :p2 :o2; :p3 :o3 ] |}
-    output.push(
-      triple(
-        annotation.subject !== undefined ? annotation.subject : subject,
-        annotation.predicate,
-        annotation.object,
-      ),
-    );
-
-    if (annotation.annotations) {
-      const predicate = annotation.predicate;
-      const object = annotation.object;
-      if (
-        predicate === undefined ||
-        object === undefined ||
-        !("termType" in predicate)
-      ) {
-        throw new Error("Nested triples cannot contain paths");
-      }
-      applyAnnotationTriples(
-        nestedTriple(subject, predicate, object),
-        flatPropertyLists(annotation.annotations),
-        output,
-      );
-    }
+  const { subject, predicate, object } = annotated;
+  if (
+    subject === undefined ||
+    predicate === undefined ||
+    object === undefined ||
+    !("termType" in predicate)
+  ) {
+    throw new Error("Nested triples cannot contain paths");
   }
-}
-
-// Nested annotation clauses hold property lists only.
-function flatPropertyLists(parts: AnnotationPart[]): ParsedTriple[] {
-  const blocks: ParsedTriple[][] = [];
+  let reifier: Term | null = null;
   for (const part of parts) {
-    if (Array.isArray(part)) blocks.push(part);
+    // Without a name, the quad stands for the reifier that the evaluator
+    // mints. Each part gets its own quad, so each gets its own reifier.
+    const quoted = nestedTriple(subject, predicate, object);
+    if (!Array.isArray(part)) {
+      if (part.reifier) quoted.reifier = part.reifier;
+      for (const pattern of reifiedTriplePattern(quoted)) output.push(pattern);
+      reifier = part.reifier || quoted;
+      continue;
+    }
+    for (const annotation of withSubjectAll(reifier || quoted, part)) {
+      output.push(
+        triple(annotation.subject, annotation.predicate, annotation.object),
+      );
+      if (annotation.annotations) {
+        applyAnnotationParts(annotation, annotation.annotations, output);
+      }
+    }
+    reifier = null;
   }
-  return flatAnnotations(blocks);
 }
 
 /**
@@ -810,61 +759,7 @@ export function applyAnnotations(triples: ParsedTriple[]): Triple[] {
   const newTriples: ParsedTriple[] = [];
   for (const t of triples) {
     newTriples.push(triple(t.subject, t.predicate, t.object));
-    const annotations = t.annotations;
-    if (!annotations) {
-      continue;
-    }
-    // Annotation parts (SPARQL 1.2 [111]) are `{ reifier: term|null }` for `~`
-    // clauses and property-list arrays for `{| ... |}` blocks.
-    let reifierTerm: Term | null = null;
-    let hasReifier = false;
-    const blocks: ParsedTriple[][] = [];
-    for (const part of annotations) {
-      if (Array.isArray(part)) {
-        blocks.push(part);
-      } else {
-        hasReifier = true;
-        reifierTerm = part.reifier;
-      }
-    }
-
-    const subject = t.subject;
-    const predicate = t.predicate;
-    const object = t.object;
-    if (
-      subject === undefined ||
-      predicate === undefined ||
-      object === undefined ||
-      !("termType" in predicate)
-    ) {
-      throw new Error("Nested triples cannot contain paths");
-    }
-
-    // The reified triple term the annotation(s) attach to. A named reifier
-    // (`~ r`) travels on the quad so the evaluator binds it; otherwise the
-    // evaluator mints a fresh reifier at evaluation time.
-    const quoted =
-      hasReifier && reifierTerm
-        ? reifiedTriple(subject, predicate, object, reifierTerm)
-        : nestedTriple(subject, predicate, object);
-
-    if (hasReifier) {
-      // `s p o ~ r` / `s p o ~` - emit the `reifier rdf:reifies <<( s p o )>>`
-      // pattern triple; a bare `~` lets the quad stand in for the reifier so
-      // the evaluator mints a fresh one.
-      for (const pattern of reifiedTriplePattern(quoted)) {
-        newTriples.push(pattern);
-      }
-      if (blocks.length) {
-        applyAnnotationTriples(
-          reifierTerm || quoted,
-          flatAnnotations(blocks),
-          newTriples,
-        );
-      }
-    } else if (blocks.length) {
-      applyAnnotationTriples(quoted, flatAnnotations(blocks), newTriples);
-    }
+    if (t.annotations) applyAnnotationParts(t, t.annotations, newTriples);
   }
   return asTriples(newTriples);
 }

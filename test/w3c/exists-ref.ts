@@ -186,6 +186,23 @@ const CASES: Case[] = [
       ". ?s <http://example.org/inG> ?g " +
       "FILTER EXISTS { GRAPH ?g { ?s <http://example.org/r> ?z } } }",
   },
+  {
+    // A UNION branch sees the outer ?v, which only its FILTER uses (#399).
+    name: "union-branch-outer-variable",
+    query:
+      "SELECT ?s WHERE { ?s <http://example.org/p> ?v " +
+      "FILTER EXISTS { { ?x <http://example.org/r> ?z " +
+      "FILTER(?v = <http://example.org/a>) } " +
+      "UNION { ?s <http://example.org/none> ?z } } }",
+  },
+  {
+    // A FILTER written first still applies to its whole group (#400).
+    name: "filter-before-its-pattern",
+    query:
+      "SELECT ?s WHERE { ?s <http://example.org/p> ?v " +
+      "FILTER EXISTS { FILTER NOT EXISTS { ?x <http://example.org/r> ?z } " +
+      '?x <http://example.org/q> ?w FILTER(?w = "y") } }',
+  },
 ];
 
 const { namedNode, literal, quad } = DataFactory;

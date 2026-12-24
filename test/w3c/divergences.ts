@@ -35,6 +35,23 @@ export const documentedDivergences: Record<string, string> = {
   "graph:graph-not-exist":
     "Wazoo returns no solution for GRAPH <iri> {} when the graph does not exist; Comunica returns one. SPARQL 1.1 Query §18.6.",
 
+  // VALUES inside GRAPH ?g without ?g: each row joins with every named graph
+  // and ?g is bound. Comunica returns the rows once, without ?g.
+  "bindings:graph-no-var":
+    "Wazoo binds ?g to each named graph (4 rows, matching graph-no-var.ttl); Comunica drops ?g (2 rows). SPARQL 1.1 Query §13.3/§18.6.",
+
+  // The same with FROM NAMED: only the graphs it names are in the dataset, so
+  // GRAPH ?g has no solution for any other IRI. Comunica keeps those rows.
+  "bindings:graph-from-named-1":
+    "Wazoo returns the 2 rows for ex:g1 (matching graph-from-named-1.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
+  "bindings:graph-from-named-2":
+    "Wazoo returns the 1 row for ex:g1 (matching graph-from-named-2.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
+
+  // GRAPH <iri> around VALUES: ex:g2 is outside the dataset and ex:unknown does
+  // not exist, so neither has a solution. Comunica keeps both rows.
+  "bindings:graph-from-named-3":
+    "Wazoo returns the 1 row for ex:g1 (matching graph-from-named-3.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
+
   // LOAD ... SILENT: a failed remote retrieval must be ignored, leaving the
   // store unchanged. Wazoo honors SILENT; Comunica lite has no loader for
   // the somescheme:// IRI and throws a query-source identification error.

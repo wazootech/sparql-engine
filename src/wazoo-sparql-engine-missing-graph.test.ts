@@ -126,6 +126,10 @@ test("FROM NAMED adds one named graph per clause, even an empty one", async () =
       "SELECT * FROM NAMED :missing { FILTER EXISTS { GRAPH ?g { FILTER(true) } } }",
       [""],
     ],
+    [
+      "SELECT * FROM NAMED :missing { VALUES ?g { :g :missing } FILTER EXISTS { GRAPH ?g {} } }",
+      ["g=:missing"],
+    ],
     ["SELECT * FROM NAMED :g { GRAPH :h { VALUES ?x { 3 } } }", []],
     ["SELECT * FROM NAMED :g { FILTER EXISTS { GRAPH :h {} } }", []],
     ["SELECT * FROM :g { GRAPH :g {} }", []],
@@ -200,8 +204,32 @@ test("a check after EXISTS uses what EXISTS read", async () => {
     const { store: source, reads } = countingStore(store);
     const found = await rows(source, `SELECT * { GRAPH ${graph} ${group} }`);
     assert.deepEqual(found, expected);
-    // The outer group and the group in GRAPH each read for EXISTS.
+    // One read for EXISTS, which found no quad and so does not show whether the
+    // graph exists, and one that does.
     assert.equal(reads.scans, 2);
+  }
+});
+
+test("EXISTS checks graphs without another read", async () => {
+  const store = await loadedStore();
+  const cases: [pattern: string, expected: string[], scans: number][] = [
+    ["FILTER EXISTS { GRAPH :missing {} }", [], 1],
+    ["FILTER EXISTS { GRAPH :g {} }", [""], 1],
+    ["FILTER EXISTS { GRAPH :g { GRAPH :missing {} } }", [], 1],
+    ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :missing {}", [], 2],
+    // The narrow read for EXISTS found nothing, and :g still exists.
+    ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :g {}", [""], 2],
+    [
+      "VALUES ?g { :g :missing } FILTER EXISTS { GRAPH ?g { { BIND(1 AS ?x) } } }",
+      ["g=:g"],
+      1,
+    ],
+  ];
+  for (const [pattern, expected, scans] of cases) {
+    const { store: source, reads } = countingStore(store);
+    const found = await rows(source, `SELECT * { ${pattern} }`);
+    assert.deepEqual(found, expected, pattern);
+    assert.equal(reads.scans, scans, pattern);
   }
 });
 

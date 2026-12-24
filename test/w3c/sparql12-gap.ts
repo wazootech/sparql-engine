@@ -16,7 +16,7 @@ import type { SparqlResponse } from "@/sparql-engine-interface.ts";
 import { loadManifest } from "./manifest.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import { srjValueToCanonical } from "./sparql12-gap-canonical.ts";
+import { parseResultFile } from "./result-file.ts";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 
@@ -94,20 +94,6 @@ function loadStore(testCase: W3cTestCase): MemoryStore {
 function queryText(testCase: W3cTestCase): string {
   const raw = fixtureText(testCase, testCase.queryFile);
   return `BASE <${canonicalUrl(testCase.queryFile)}>\n${raw}`;
-}
-
-function parseSrj(file: string): Record<string, CanonicalTerm>[] {
-  const json = JSON.parse(
-    fixtureText({ category: CATEGORY } as W3cTestCase, file),
-  );
-  const bindings = json.results?.bindings ?? [];
-  return bindings.map((binding: Record<string, unknown>) => {
-    const record: Record<string, CanonicalTerm> = {};
-    for (const name of Object.keys(binding)) {
-      record[name] = srjValueToCanonical(binding[name]);
-    }
-    return record;
-  });
 }
 
 function parseGraphReference(
@@ -195,11 +181,7 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
     };
   }
 
-  // SPARQL XML results (.srx) and their JSON siblings (.srj) encode the same
-  // expected bindings — the W3C suite ships both serializations for one
-  // test — so route XML results through the JSON reader.
-  const compareFile =
-    kind === "srx" ? resultFile?.replace(/\.srx$/, ".srj") : resultFile;
+  const compareFile = resultFile;
   const compareKind = kind === "srx" ? "srj" : kind;
 
   if (!compareFile) {
@@ -213,7 +195,15 @@ async function evaluate(testCase: W3cTestCase): Promise<Verdict> {
         detail: `expected SELECT, wazoo returned ${wazoo.result.kind}`,
       };
     }
-    const reference = parseSrj(compareFile);
+    const expected = parseResultFile(
+      compareFile,
+      fixtureText(testCase, compareFile),
+      canonicalUrl(compareFile),
+    );
+    if (expected.kind !== "select") {
+      return { status: "error", detail: `expected rows in ${compareFile}` };
+    }
+    const reference = expected.rows;
     const actual = wazooSelectBindings(wazoo.result);
     if (
       isomorphicMultiset(actual.map(selectRecord), reference.map(selectRecord))
@@ -294,7 +284,7 @@ console.log(`total:    ${rows.length}`);
 console.log(`pass:     ${pass}`);
 console.log(`gap:      ${gap}`);
 console.log(`error:    ${error}`);
-console.log(`deferred: ${deferred} (srx)`);
+console.log(`deferred: ${deferred}`);
 
 for (const row of rows) {
   const tag = row.verdict.status.toUpperCase();

@@ -2,7 +2,7 @@ import type { Expression, Pattern } from "@/parser/sparql-parser.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluator.ts";
 import type { ExistsScope } from "@/evaluator/exists-scope.ts";
 import { joinValues } from "@/evaluator/join-values.ts";
-import { innerJoin, leftJoin, minus } from "@/evaluator/join.ts";
+import { innerJoin, leftJoin } from "@/evaluator/join.ts";
 import { extendSolution } from "@/evaluator/extend-solution.ts";
 import {
   filterBindingsArray,
@@ -13,8 +13,12 @@ import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { optionalExpressionFilter } from "@/evaluator/exists-context.ts";
 import {
   evaluateExistsScoped,
-  evaluateExistsGroup,
+  evaluateNestedGroup,
+  groupPatterns,
+  joinNestedGroup,
 } from "@/evaluator/evaluate-exists-group.ts";
+import { assigningScope } from "@/evaluator/exists-assigned.ts";
+import { existsMinus } from "@/evaluator/exists-joins.ts";
 import { existsTriples } from "@/evaluator/exists-triples.ts";
 import { existsGraph } from "@/evaluator/exists-graph.ts";
 import { existsQuery } from "@/evaluator/exists-query.ts";
@@ -53,19 +57,22 @@ export function evaluateExistsPattern(
       );
     case "graph":
       return existsGraph(state, pattern, bindings, scope);
-    case "bind":
-      return mapBindingsArray(bindings, (binding) =>
-        extendSolution(
-          binding,
-          pattern.variable.value,
-          state.expressionEvaluator.evaluate(
-            pattern.expression,
-            binding,
-            context,
-          ),
-          limits,
-        ),
-      );
+    case "bind": {
+      const { replaced } = scope;
+      const reads = Object.keys(replaced).length > 0;
+      return mapBindingsArray(bindings, (binding) => {
+        const row = reads ? { ...replaced, ...binding } : binding;
+        // BNODE("a") is the same node for `row` as for the solution it copies.
+        limits?.blankNodes.keep(binding, row);
+        const term = state.expressionEvaluator.evaluate(
+          pattern.expression,
+          row,
+          context,
+        );
+        limits?.blankNodes.keep(row, binding);
+        return extendSolution(binding, pattern.variable.value, term, limits);
+      });
+    }
     case "values":
       return joinValues(bindings, pattern.values, limits);
     case "optional": {
@@ -83,7 +90,12 @@ export function evaluateExistsPattern(
           innerPatterns.push(inner);
         }
       }
-      const right = evaluateExistsGroup(state, innerPatterns, [{}], scope);
+      const right = evaluateNestedGroup(
+        state,
+        innerPatterns,
+        bindings,
+        assigningScope(innerPatterns, scope),
+      );
       return leftJoin(
         bindings,
         right,
@@ -92,16 +104,26 @@ export function evaluateExistsPattern(
       ) as unknown as TermBinding[];
     }
     case "minus": {
-      const right = evaluateExistsGroup(state, pattern.patterns, [{}], scope);
-      return minus(bindings, right, limits) as unknown as TermBinding[];
+      const inside = assigningScope(pattern.patterns, scope);
+      const right = evaluateNestedGroup(
+        state,
+        pattern.patterns,
+        bindings,
+        inside,
+      );
+      return existsMinus(bindings, right, inside);
     }
     case "union": {
-      // Each branch evaluates independently over the graph scope; the union
+      // Each branch evaluates on its own over the graph scope; the union
       // is the multiset concatenation of the branches, naturally joined
       // with the incoming solutions — mirroring Join(P, Union(Q1, Q2)).
       const branchResults: TermBinding[][] = [];
       for (const branch of pattern.patterns) {
-        branchResults.push(evaluateExistsGroup(state, [branch], [{}], scope));
+        const patterns = groupPatterns(branch);
+        const inside = assigningScope(patterns, scope);
+        branchResults.push(
+          evaluateNestedGroup(state, patterns, bindings, inside),
+        );
       }
       return innerJoin(
         bindings,
@@ -110,9 +132,7 @@ export function evaluateExistsPattern(
       ) as unknown as TermBinding[];
     }
     case "group":
-      // A nested { ... } block recurses over the same scope, mirroring the
-      // main path's group case.
-      return evaluateExistsGroup(state, pattern.patterns, bindings, scope);
+      return joinNestedGroup(state, pattern.patterns, bindings, scope);
     case "query":
       return existsQuery(state, pattern, bindings, scope);
     default:

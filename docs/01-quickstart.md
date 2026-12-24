@@ -158,7 +158,7 @@ bun run check:package # install the packed dist/ and use it on Node.js, Bun and 
 ```bash
 bun run test         # unit + integration + parity tests (bun test --timeout 120000)
 bun run test:w3c     # W3C SPARQL 1.1 evaluation-core, differential vs Comunica
-bun run test:sparql12    # W3C SPARQL 1.2 evaluation suite
+bun run test:sparql12    # W3C SPARQL 1.2 tests + syntax samples
 bun run test:sparql12:gap # RDF 1.2 eval-triple-terms gap suite
 bun run test:rdf11   # RDF 1.1 Turtle/TriG/N-Triples/N-Quads syntax gate
 bun run test:rdf12   # RDF 1.2 triple-term/reifier syntax gate

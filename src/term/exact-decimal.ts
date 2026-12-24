@@ -40,6 +40,42 @@ export function parseExactDecimal(
   return { significand: significand * 10n ** BigInt(-scale), scale: 0 };
 }
 
+/**
+ * formatExactDecimal renders a decimal with trailing fractional zeros stripped
+ * ("111"/1 -> "11.1", "30"/1 -> "3").
+ */
+export function formatExactDecimal(value: ExactDecimal): string {
+  const negative = value.significand < 0n;
+  const digits = (negative ? -value.significand : value.significand)
+    .toString()
+    .padStart(value.scale + 1, "0");
+  const split = digits.length - value.scale;
+  const whole = digits.slice(0, split);
+  const fraction = digits.slice(split).replace(/0+$/, "");
+  const text = fraction === "" ? whole : `${whole}.${fraction}`;
+  return negative ? `-${text}` : text;
+}
+
+/**
+ * plainDecimal shortens decimal text without changing its value: no plus sign,
+ * no outer zeros, and no bare point. It works on the text alone, so a long
+ * decimal keeps every digit and costs no big-number arithmetic.
+ */
+export function plainDecimal(text: string): string {
+  const negative = text.startsWith("-");
+  const digits = negative || text.startsWith("+") ? text.slice(1) : text;
+  const point = digits.indexOf(".");
+  const whole = point === -1 ? digits : digits.slice(0, point);
+  let start = 0;
+  while (start < whole.length - 1 && whole[start] === "0") start++;
+  let end = digits.length;
+  while (end > point + 1 && digits[end - 1] === "0") end--;
+  const fraction = point === -1 ? "" : digits.slice(point + 1, end);
+  const kept = whole === "" ? "0" : whole.slice(start);
+  const plain = fraction === "" ? kept : `${kept}.${fraction}`;
+  return negative && plain !== "0" ? `-${plain}` : plain;
+}
+
 /** alignExactDecimals scales two decimals to their wider scale. */
 export function alignExactDecimals(
   a: ExactDecimal,

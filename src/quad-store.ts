@@ -10,4 +10,8 @@ export {
 } from "@/graph-scoped-store.ts";
 export { buildDatasetStore } from "@/build-dataset-store.ts";
 export type { QuadIndex } from "@/quad-index.ts";
-export { buildQuadIndex, probeQuadIndex } from "@/quad-index.ts";
+export {
+  buildQuadIndex,
+  probeQuadIndex,
+  smallestBucket,
+} from "@/quad-index.ts";

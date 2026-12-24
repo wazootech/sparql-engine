@@ -43,10 +43,10 @@ export async function graphExists(
 
 /**
  * snapshotHolds returns whether a snapshot shows that a graph holds a quad. One
- * that says it is not `complete` cannot show that a graph has none.
+ * that is not complete cannot show that a graph has none.
  */
 function snapshotHolds(
-  snapshot: (ExistsSnapshot & { complete?: boolean }) | null,
+  snapshot: ExistsSnapshot | null,
   graph: RdfQuadGraph,
   limits?: ExecutionLimits,
 ): boolean | undefined {
@@ -57,7 +57,7 @@ function snapshotHolds(
   if (snapshot.quads.some((item) => sameRdfTerm(item.graph, graph))) {
     return true;
   }
-  return snapshot.complete === false ? undefined : false;
+  return snapshot.complete ? false : undefined;
 }
 
 function holdsQuad(

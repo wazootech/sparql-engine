@@ -1,4 +1,4 @@
-import type { RdfBlankNode, RdfQuad } from "@/parser/rdf-terms.ts";
+import type { RdfBlankNode, RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import type {
   InsertDeleteOperation,
   Pattern,
@@ -8,6 +8,12 @@ import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { buildDatasetStore, GraphScopedStore } from "@/quad-store.ts";
 import { requireQuadGraph } from "@/term/quad-narrow.ts";
 import { sparqlTermToRdfTerm } from "@/term/mod.ts";
+import type { TermBinding } from "@/evaluator/bgp-evaluator.ts";
+import {
+  holdsTripleTermSubject,
+  insertsLostBy,
+  lostReplacementError,
+} from "@/evaluator/triple-term-subjects.ts";
 import { templateWork } from "@/evaluator/update-template.ts";
 import type { UpdateState } from "@/evaluator/apply-operation.ts";
 import { deleteMatches } from "@/evaluator/delete-matches.ts";
@@ -31,7 +37,7 @@ export async function applyDeleteInsert(
     ? sparqlTermToRdfTerm(operation.graph)
     : null;
 
-  let evaluator = state.bgpEvaluator;
+  let evaluator = state.bgpEvaluator.forRequest();
   if (operation.using) {
     const usingObj = operation.using as unknown as {
       default?: SparqlTerm[];
@@ -45,13 +51,13 @@ export async function applyDeleteInsert(
       namedTerms.map((t) => sparqlTermToRdfTerm(t)),
       limits,
     );
-    evaluator = state.bgpEvaluator.forStore(dataset);
+    evaluator = evaluator.forStore(dataset);
   } else if (withGraph !== null) {
     const scopedStore = new GraphScopedStore(
       state.source,
       requireQuadGraph(withGraph),
     );
-    evaluator = state.bgpEvaluator.forStore(scopedStore);
+    evaluator = evaluator.forStore(scopedStore);
   }
 
   const bindings = await evaluator.evaluateBgp(
@@ -60,10 +66,7 @@ export async function applyDeleteInsert(
     limits,
   );
 
-  for (const pattern of operation.delete ?? []) {
-    limits?.check();
-    await deleteMatches(state, pattern, bindings, remove, withGraph, limits);
-  }
+  await applyDeletes(state, operation, bindings, remove, withGraph, limits);
   limits?.check();
   const insertWork = templateWork(operation.insert ?? []);
   for (const binding of bindings) {
@@ -79,6 +82,50 @@ export async function applyDeleteInsert(
         add(item);
       }
     }
+  }
+}
+
+/**
+ * applyDeletes removes what the DELETE templates match. If some solutions lose
+ * an insert to a triple term subject, the quads to remove are found first, and
+ * nothing is removed when such a solution would delete a triple of that kind.
+ */
+async function applyDeletes(
+  state: UpdateState,
+  operation: InsertDeleteOperation,
+  bindings: TermBinding[],
+  remove: (item: RdfQuad) => void,
+  withGraph: RdfTerm | null,
+  limits?: ExecutionLimits,
+): Promise<void> {
+  const patterns = operation.delete ?? [];
+  const inserts = operation.insert ?? [];
+  const lost =
+    patterns.length === 0 || inserts.length === 0
+      ? new Set<TermBinding>()
+      : insertsLostBy(inserts, bindings);
+  const held: RdfQuad[] = [];
+  const removeOrHold =
+    lost.size === 0 ? remove : (item: RdfQuad) => void held.push(item);
+  const check = (item: RdfQuad, binding: TermBinding): void => {
+    if (lost.has(binding) && holdsTripleTermSubject(item)) {
+      throw lostReplacementError();
+    }
+  };
+  for (const pattern of patterns) {
+    limits?.check();
+    await deleteMatches(
+      state,
+      pattern,
+      bindings,
+      removeOrHold,
+      withGraph,
+      limits,
+      lost.size === 0 ? undefined : check,
+    );
+  }
+  for (const item of held) {
+    remove(item);
   }
 }
 

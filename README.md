@@ -26,18 +26,19 @@ run gets a shareable URL.
 - **SPARQL 1.1 — full.** `SELECT` / `ASK` / `CONSTRUCT` / `DESCRIBE`, UPDATE,
   property paths, aggregation, subqueries, `VALUES`, and filters over any RDF/JS
   quad store. Gated by the [W3C](https://www.w3.org/) SPARQL 1.1 evaluation
-  suite (differential vs [Comunica](https://comunica.dev/)): **345/345**.
+  suite (differential vs [Comunica](https://comunica.dev/)): **364/364**.
 - **[SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) — working-draft surface
   implemented.** Direction functions (`LANGDIR`, `STRLANGDIR`, `hasLang`,
   `hasLangDir`; `hasLang` is variadic, 1–3 args, as a documented superset
   extension), RDF 1.2 reified triple terms (`<< s p o >>`) in patterns, paths,
   and updates, and the 1.2 lexical/grammar surface (a single
   Turtle/TriG/N-Triples/N-Quads superset grammar backing `LOAD`). Gated by the
-  W3C SPARQL 1.2 evaluation suite (**249/249**), the RDF 1.2 eval-triple-terms
-  gap suite (**41/41**), and the RDF 1.1/1.2 grammar gates.
-- **CI-enforced.** Every gate above runs in the `w3c-parity` CI job — a
-  spec-required behavior that regresses fails the build rather than silently
-  drifting.
+  46 W3C SPARQL 1.2 evaluation tests vendored so far (**46/46**: 41 for triple
+  terms and 5 for expressions) and the RDF 1.1/1.2 grammar gates. The rest of
+  the W3C SPARQL 1.2 suite isn't vendored yet.
+- **CI-enforced.** The SPARQL 1.1 suite runs in the `w3c-parity` CI job and the
+  other gates above in the `ci` job, so a spec-required behavior that regresses
+  fails the build rather than silently drifting.
 
 See [docs/05 — Verification & Testing](docs/05-testing.md) for the suite
 inventory and [docs/06 — Supplemental Context](docs/06-supplemental-context.md)
@@ -52,9 +53,9 @@ for the W3C suite notes.
 - **SPARQL 1.1 & 1.2 Update Engine**: Support for `INSERT DATA`, `DELETE DATA`,
   `DELETE/INSERT`, `LOAD`, and atomic patch transactions, including updates over
   reified triple terms.
-- **W3C SPARQL 1.2 Gate**: CI runs the W3C SPARQL 1.2 evaluation suite
-  differentially against Comunica — currently **249/249** pass — plus **41/41**
-  on the RDF 1.2 eval-triple-terms gap suite.
+- **W3C SPARQL 1.2 Gate**: CI compares results with the W3C result files for the
+  46 vendored evaluation tests — currently **46/46** pass — and parses 203 syntax
+  samples written in this repo, which aren't W3C tests.
 - **Zero Runtime Dependencies**: Lightweight AST parsing via the in-repo SPARQL
   parser (a maintained sparqljs 3.7.4 grammar), plus an in-repo jison
   Turtle/TriG/N-Triples/N-Quads parser backing `LOAD` (including RDF 1.2 triple
@@ -690,11 +691,13 @@ answer. Treat them as the operator's responsibility:
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
   still pays the scan (streaming is tracked as
   [#74](https://github.com/wazootech/sparql-engine/issues/74)).
-- **Correlated EXISTS over broad scopes.** EXISTS snapshots drain and index once
-  per query, and probes touch only the candidate bucket — but a correlated
-  `FILTER EXISTS { ?s <knows> ?who }` whose correlation variable is bound
-  _outside_ the EXISTS still runs once per outer solution. Bind the correlation
-  variable in the outer query.
+- **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
+  once per query, narrowed only by the constants written there. If one has
+  neither a constant subject nor a constant object, and is not the only one,
+  their whole graph is read once instead. Probes touch only the candidate bucket
+  — but a correlated `FILTER EXISTS { ?s <knows> ?who }` whose correlation
+  variable is bound _outside_ the EXISTS still runs once per outer solution.
+  Bind the correlation variable in the outer query.
 - **Non-selective data shapes.** If every node is connected to every node, the
   compatible-candidate set for a join _is_ the whole right side, and no join
   strategy beats scanning it. Prefer selective predicates on the hot path —

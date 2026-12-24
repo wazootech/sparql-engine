@@ -1,29 +1,25 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import type { RdfQuad, RdfQuadGraph, RdfTerm } from "@/parser/rdf-terms.ts";
 import { RDF_REIFIES } from "@/evaluator/reified.ts";
 import type { QuadIndex } from "@/quad-store.ts";
 import { sameRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
- * ExistsSnapshot is one drained, indexed view of the evaluator's store. Each
- * query evaluation resolves its own snapshot once (from the version-cached
- * fields or a fresh drain) and threads it explicitly through the EXISTS
- * hooks — never re-reading the shared cache mid-evaluation — so concurrent
- * execute() calls on one engine cannot swap the snapshot out from under each
- * other (issue #72).
+ * ExistsSnapshot is the indexed quads that the EXISTS probes of a group read.
+ * Each group resolves its own snapshot once (see ExistsReads) and threads it
+ * explicitly through the EXISTS hooks — never re-reading the shared cache
+ * mid-evaluation — so concurrent execute() calls on one engine cannot swap the
+ * snapshot out from under each other (issue #72).
  */
 export interface ExistsSnapshot {
   quads: RdfQuad[];
   index: QuadIndex;
-  version: number | null;
-}
-
-/**
- * ExistsSnapshotCache holds the latest snapshot of one dataset, shared by every
- * evaluator over that dataset whichever graph it is scoped to.
- */
-export interface ExistsSnapshotCache {
-  current: ExistsSnapshot | null;
+  /**
+   * complete tells that it holds the whole dataset. Otherwise it holds what the
+   * group's EXISTS patterns can match, and only those may be probed with it.
+   */
+  complete: boolean;
 }
 
 /**
@@ -37,6 +33,10 @@ export interface ExistsScope {
   quads: RdfQuad[];
   baseIri: string | undefined;
   limits: ExecutionLimits | undefined;
+  /** solution is the outer solution, which every group of the probe starts from. */
+  solution: TermBinding;
+  /** replaced holds the outer terms of variables that the group sets itself. */
+  replaced: TermBinding;
 }
 
 /**
@@ -53,7 +53,16 @@ export function existsScope(
   limits?.countWork(quads.length);
   const candidates = quads.filter((item) => sameRdfTerm(item.graph, graph));
   limits?.countBytes(8 * candidates.length);
-  return { candidates, graph, index, quads, baseIri, limits };
+  return {
+    candidates,
+    graph,
+    index,
+    quads,
+    baseIri,
+    limits,
+    solution: {},
+    replaced: {},
+  };
 }
 
 /**

@@ -12,8 +12,10 @@ import {
   RDF_TYPE,
   TYPE_NEG_SYNTAX,
   TYPE_NEG_SYNTAX_LEGACY,
+  TYPE_NEG_UPDATE_SYNTAX,
   TYPE_POS_SYNTAX,
   TYPE_POS_SYNTAX_LEGACY,
+  TYPE_POS_UPDATE_SYNTAX,
   TYPE_QUERY_EVAL,
   TYPE_UPDATE_EVAL,
   UT_DATA,
@@ -33,6 +35,20 @@ import {
 } from "./manifest-helpers.ts";
 export type { W3cGraphData } from "./manifest-types.ts";
 export type { W3cTestCase } from "./manifest-types.ts";
+
+// Suites name syntax tests with or without a version, and by query or update.
+const NEG_SYNTAX_TYPES = [
+  TYPE_NEG_SYNTAX,
+  TYPE_NEG_SYNTAX_LEGACY,
+  TYPE_NEG_UPDATE_SYNTAX,
+  `${TYPE_NEG_UPDATE_SYNTAX}11`,
+];
+const POS_SYNTAX_TYPES = [
+  TYPE_POS_SYNTAX,
+  TYPE_POS_SYNTAX_LEGACY,
+  TYPE_POS_UPDATE_SYNTAX,
+  `${TYPE_POS_UPDATE_SYNTAX}11`,
+];
 
 /**
  * parseTestCase resolves one manifest entry into a W3cTestCase.
@@ -57,10 +73,10 @@ function parseTestCase(
 
   const isQueryEval = types.includes(TYPE_QUERY_EVAL);
   const isUpdateEval = types.includes(TYPE_UPDATE_EVAL);
-  const negativeSyntax =
-    types.includes(TYPE_NEG_SYNTAX) || types.includes(TYPE_NEG_SYNTAX_LEGACY);
-  const positiveSyntax =
-    types.includes(TYPE_POS_SYNTAX) || types.includes(TYPE_POS_SYNTAX_LEGACY);
+  const negativeSyntax = NEG_SYNTAX_TYPES.some((type) => types.includes(type));
+  const positiveSyntax = POS_SYNTAX_TYPES.some((type) => types.includes(type));
+
+  const syntaxOnly = negativeSyntax || positiveSyntax;
 
   // NegativeSyntaxTest11 and PositiveSyntaxTest11 entries are query syntax tests;
   // treat them as query-kind tests.
@@ -130,6 +146,7 @@ function parseTestCase(
       kind: "update",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${request.object.value.split("/").pop()}`,
       dataFiles,
       graphData,
@@ -150,6 +167,7 @@ function parseTestCase(
       kind: "query",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${action.value.split("/").pop()}`,
       dataFiles: [],
       graphData: [],
@@ -169,6 +187,7 @@ function parseTestCase(
       kind: "update",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${action.value.split("/").pop()}`,
       dataFiles: [],
       graphData: [],
@@ -194,6 +213,7 @@ function parseTestCase(
     kind: "query",
     name,
     negativeSyntax,
+    syntaxOnly,
     queryFile: `${query.object.value.split("/").pop()}`,
     dataFiles,
     graphData,

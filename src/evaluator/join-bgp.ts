@@ -26,13 +26,14 @@ import { evaluateWithReordering } from "@/evaluator/evaluate-with-reordering.ts"
  * scanned quad is in the snapshot). In every other case — a named scope,
  * or named graphs in the store — probing the all-graph index could return
  * quads outside the scope, so the per-join build over the scoped candidates
- * stays.
+ * stays. It also stays for a snapshot that is not complete: that one holds
+ * only what EXISTS needs, so a join over it would lose solutions.
  */
 function existsIndexForScope(
   store: RdfSource<RdfQuad>,
   snapshot: ExistsSnapshot | null,
 ): QuadIndex | null {
-  if (snapshot === null) {
+  if (snapshot === null || !snapshot.complete) {
     return null;
   }
   if (

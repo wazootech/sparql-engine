@@ -31,10 +31,15 @@ export interface SparqlRequest {
 `SparqlEvaluator.evaluateQuery()` and updates to
 `UpdateEvaluator.executeUpdate()`, and returns a discriminated union:
 
-`baseIri` is the base for relative IRIs (`IRI()`/`URI()`, relative `PREFIX`
-IRIs, and relative `LOAD` sources). The query's own `BASE` directive wins when
-both are present (decision #117, Fork B — the directive is authoritative per
-SPARQL §4.2, matching Comunica).
+`baseIri` is the base for relative IRIs (`<...>` in the query text,
+`IRI()`/`URI()`, relative `PREFIX` IRIs, and relative `LOAD` sources). They
+resolve by RFC 3986 with no other normalization, and an IRI with a scheme is
+never changed. The query's own `BASE` directive wins when both are present
+(decision #117, Fork B — the directive is authoritative per SPARQL §4.2,
+matching Comunica).
+
+`IRI()` gives an error, so an unbound value, for text with a character that
+`<...>` can't hold: U+0000 to U+0020 and `< > " { } | \ ^` or a backtick.
 
 ### Execution limits
 
@@ -237,6 +242,19 @@ sources), `CLEAR`/`DROP` (`DEFAULT`/`NAMED`/`ALL`/`GRAPH`), `CREATE`, `ADD`,
 `COPY`, `MOVE` — all with `SILENT` where the grammar allows. `CREATE` succeeds
 and changes nothing, because RDF/JS stores do not record empty graphs.
 
+RDF 1.2 allows a triple term only as an object. `INSERT DATA` throws if one is a
+subject, and `INSERT WHERE` leaves such a triple out. A store may still hold one
+from an earlier version: any `DELETE` removes it, but a `DELETE/INSERT` that would
+delete it and leave out its replacement throws, and that operation changes
+nothing. Without a transaction, the operations before it in the request stay
+applied. The check looks at one solution at a time: if one solution deletes the
+triple and another one leaves out the insert, the triple is lost without an error.
+
+A reified triple stands for its reifier wherever it is written, so
+`<< << :x :y :z ~ :r >> :q :w ~ :r2 >> .` stores `:r rdf:reifies <<( :x :y :z )>>`
+and `:r2 rdf:reifies <<( :r :q :w )>>`. In a `DELETE` template, name every
+reifier: one without a name, or a blank node, matches no stored reifier.
+
 ## Extensibility interfaces
 
 ### 1. Custom quad stores (the data boundary)
@@ -308,10 +326,36 @@ projection) with the current graph scope, so EXISTS works uniformly in every
 expression position — nested `&&`, inside OPTIONAL, EXISTS-inside-EXISTS, and
 subqueries inside EXISTS.
 
+Every group of the pattern starts from the outer solution, as in the
+[SPARQL 1.2 draft](https://www.w3.org/TR/sparql12-query/#sparqlAlgebraEval)
+(§18.3.2.7 and §18.6.2). So a `FILTER` or `BIND` sees it at every depth: in a
+nested group, a `UNION` branch, `OPTIONAL`, `MINUS` or `GRAPH`. What a sibling of
+that group binds is not visible there. Four effects are worth knowing:
+
+- Both sides of a `MINUS` hold the outer solution, so they share a variable
+  whenever it binds one. `EXISTS { ?a :p ?b MINUS { ?c :q ?d } }` is then false
+  once `:q` has a match
+  ([w3c/sparql-query#441](https://github.com/w3c/sparql-query/issues/441) is open
+  about this).
+- A subquery sees only the outer variables it projects, in its `WHERE`, `SELECT`,
+  `HAVING` and `ORDER BY`. This is our choice, and Oxigraph's: the draft shows it
+  all of them
+  ([w3c/sparql-query#475](https://github.com/w3c/sparql-query/issues/475)).
+- A `BIND` onto a variable of the outer solution is undefined in the draft. Anywhere
+  inside a `UNION` branch, `OPTIONAL`, the right side of `MINUS`, or a subquery that
+  projects the variable, it sets a value that must match the outer term when the rows
+  are joined. That holds in a nested group or a `GRAPH` there too. Outside those four,
+  it changes nothing.
+  So `MINUS { ?s :key ?n BIND(IRI(?n) AS ?x) }` excludes a computed `?x`.
+- A `FILTER` runs as soon as its variables are bound, so one that calls a custom
+  function that throws, or that is not registered, can fail a query whose pattern
+  matches nothing.
+
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +
-[`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) +
-`version` record; previously `Promise<void>`), and the private context builders
+[`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)
+record of what the group's EXISTS patterns can match), and the private context
+builders
 — `scopedExistsContext(store, snapshot)`, `pipelineExistsContext(snapshot)` —
 capture it once so a concurrent `execute()`'s cache rebuild is never observable
 mid-evaluation (issue

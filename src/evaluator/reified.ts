@@ -33,48 +33,75 @@ function freshReifier(): RdfBlankNode {
   return DataFactory.blankNode(`reifier-${reifierCounter++}`);
 }
 
-interface ExpandedTerm {
-  /** term is the substituted term (a reifier for quoted triples). */
-  term: SparqlTerm;
-  /** triples are the emitted `rdf:reifies` statements for nested reifiers. */
-  triples: Triple[];
-}
-
 /**
  * expandQuotedTerm expands one RDF 1.2 reified-triple pattern term
- * (`<< s p o >>`) into a reifier term plus the `rdf:reifies` statement that
- * binds it to the quoted triple term. Nested quoted triples recurse, so
- * `<< << s p o >> q r >>` produces two reifiers chained through their
- * `rdf:reifies` statements. Two kinds of quad terms pass through unchanged:
- * data triple terms (`<<( s p o )>>`, marked `tripleTerm`) and quads already
- * carrying a reifier binding (`<< s p o ~ r >>`).
+ * (`<< s p o >>`) into its reifier, and adds to `out` the `rdf:reifies`
+ * statement that binds the reifier to the quoted triple term. Nested reified
+ * triples recurse, so `<< << s p o >> q r >>` produces two reifiers chained
+ * through their `rdf:reifies` statements. A data triple term (`<<( s p o )>>`,
+ * marked `tripleTerm`) passes through unchanged.
+ *
+ * `reifiers` holds the reifier of each reified triple met so far. The parser
+ * repeats one term object where the shorthand repeats one reified triple, as in
+ * `<< s p o >> :a 1 ; :b 2`, so every use gets the same reifier.
  */
-function expandQuotedTerm(term: SparqlTerm): ExpandedTerm {
+function expandQuotedTerm(
+  term: SparqlTerm,
+  reifiers: Map<SparqlTerm, SparqlTerm>,
+  out: Triple[],
+): SparqlTerm {
   if (term.termType !== "Quad") {
-    return { term, triples: [] };
+    return term;
   }
   const quad = term as ReifiedQuad;
   if (quad.tripleTerm) {
-    return { term, triples: [] };
+    return term;
   }
-  const s = expandQuotedTerm(quad.subject);
-  const p = expandQuotedTerm(quad.predicate);
-  const o = expandQuotedTerm(quad.object);
+  const known = reifiers.get(term);
+  if (known !== undefined) {
+    return known;
+  }
   const reifier = quad.reifier ?? freshReifier();
-  const tripleTerm: RdfQuad = DataFactory.quad(
-    s.term as RdfQuadSubject,
-    p.term as RdfQuadPredicate,
-    o.term as RdfQuadObject,
-  );
-  const reifies: Triple = {
+  reifiers.set(term, reifier);
+  const object = expandInside(quad, reifiers, out);
+  out.push({
     subject: reifier,
     predicate: DataFactory.namedNode(RDF_REIFIES),
-    object: tripleTerm,
-  };
-  return {
-    term: reifier,
-    triples: [...s.triples, ...p.triples, ...o.triples, reifies],
-  };
+    object,
+  });
+  return reifier;
+}
+
+/**
+ * expandInside is the triple term of a reified triple: its subject and object
+ * with every reified triple in them replaced by its reifier.
+ */
+function expandInside(
+  quad: ReifiedQuad,
+  reifiers: Map<SparqlTerm, SparqlTerm>,
+  out: Triple[],
+): RdfQuad {
+  const subject = expandQuotedTerm(quad.subject, reifiers, out);
+  const object = expandQuotedTerm(quad.object, reifiers, out);
+  return DataFactory.quad(
+    subject as RdfQuadSubject,
+    quad.predicate as RdfQuadPredicate,
+    object as RdfQuadObject,
+  );
+}
+
+/**
+ * reifiedObject returns the object of an `rdf:reifies` triple that the parser
+ * wrote for a reified triple, or null for any other triple. A `<<( s p o )>>`
+ * object is data and needs no expansion.
+ */
+export function reifiedObject(triple: Triple): ReifiedQuad | null {
+  const { object, predicate } = triple;
+  if (object.termType !== "Quad" || !("termType" in predicate)) {
+    return null;
+  }
+  const quad = object as ReifiedQuad;
+  return isReifiesPattern(predicate, object) && !quad.tripleTerm ? quad : null;
 }
 
 /**
@@ -87,9 +114,9 @@ function expandQuotedTerm(term: SparqlTerm): ExpandedTerm {
  *
  * A triple that is already an `rdf:reifies` statement with a triple-term
  * object — the standalone reified-triple pattern `<< s p o >>` /
- * `<< s p o ~ r >>`, or an explicit `?r rdf:reifies <<( s p o )>>` — passes
- * through with only its reifier side expanded: the object is a data triple
- * term and is decomposed by the join, never re-expanded.
+ * `<< s p o ~ r >>`, an annotated triple, or an explicit
+ * `?r rdf:reifies <<( s p o )>>` — keeps that object, which the join
+ * decomposes. Reified triples inside the object still become their reifiers.
  *
  * Prior art: materializing statement-level metadata as reifier resources
  * connected by `rdf:reifies` — instead of storing quoted triples as
@@ -100,26 +127,18 @@ function expandQuotedTerm(term: SparqlTerm): ExpandedTerm {
  */
 export function expandReifiedTriples(triples: Triple[]): Triple[] {
   const expanded: Triple[] = [];
+  const reifiers = new Map<SparqlTerm, SparqlTerm>();
   for (const triple of triples) {
-    const p = triple.predicate;
-    if (
-      "termType" in p &&
-      p.termType === "NamedNode" &&
-      p.value === RDF_REIFIES &&
-      triple.object.termType === "Quad"
-    ) {
-      const s = expandQuotedTerm(triple.subject);
-      for (const expandedTriple of s.triples) expanded.push(expandedTriple);
-      expanded.push({ subject: s.term, predicate: p, object: triple.object });
-      continue;
-    }
-    const s = expandQuotedTerm(triple.subject);
-    const o = expandQuotedTerm(triple.object);
     // A predicate is never a quoted triple (property paths are not terms),
     // so it passes through unchanged.
-    for (const expandedTriple of s.triples) expanded.push(expandedTriple);
-    for (const expandedTriple of o.triples) expanded.push(expandedTriple);
-    expanded.push({ subject: s.term, predicate: p, object: o.term });
+    const predicate = triple.predicate;
+    const subject = expandQuotedTerm(triple.subject, reifiers, expanded);
+    const quad = reifiedObject(triple);
+    const object =
+      quad === null
+        ? expandQuotedTerm(triple.object, reifiers, expanded)
+        : expandInside(quad, reifiers, expanded);
+    expanded.push({ subject, predicate, object });
   }
   return expanded;
 }
