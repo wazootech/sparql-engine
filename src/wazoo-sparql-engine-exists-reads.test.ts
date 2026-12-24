@@ -270,6 +270,32 @@ test("EXISTS reads - concurrent queries keep what each one read", async () => {
   assert.deepEqual(reads.sort(), once.sort());
 });
 
+test("EXISTS reads - a slow read of an old version is not kept", async () => {
+  const { engine, store } = await counted(1, ":a :old 1");
+  const newer = await counted(2, ":a :new 1");
+  const { match } = store;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const started = new Promise<void>((resolve) => {
+    store.match = (...terms) => {
+      const quads = match(...terms);
+      resolve();
+      const on = (event: string, listener: () => void) =>
+        void released.then(() => quads.on(event, listener));
+      return { on } as unknown as typeof quads;
+    };
+  });
+  const query = "SELECT * { FILTER EXISTS { :a :old ?x } }";
+  const first = rowCount(engine, query);
+  await started;
+  store.version = 2;
+  store.match = newer.store.match;
+  await rowCount(engine, "SELECT * { FILTER EXISTS { :zz :new ?x } }");
+  release();
+  assert.equal(await first, 1);
+  assert.equal(await rowCount(engine, query), 0);
+});
+
 test("EXISTS reads - many scans run a few at a time", async () => {
   const { engine, reads, store } = await counted();
   const { match } = store;
