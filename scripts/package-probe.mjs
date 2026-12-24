@@ -54,9 +54,27 @@ const largeGraphLines = [large(DataFactory.defaultGraph()), large(next)].map(
   (graph) => serializeTurtle(graph).split("\n").length,
 );
 
+// Only Node.js copies a long string each time code adds to it and then reads
+// it, so this checks that resolving a long IRI stays linear. It takes
+// milliseconds; when each `..` copied the whole path, it took about 10 seconds.
+// The query doubles two short strings 16 times to build the IRI.
+let doubling = 'BIND("x/" AS ?a0) BIND("y/../" AS ?b0)';
+for (let n = 0; n < 16; n++) {
+  doubling += ` BIND(CONCAT(?a${n}, ?a${n}) AS ?a${n + 1})`;
+  doubling += ` BIND(CONCAT(?b${n}, ?b${n}) AS ?b${n + 1})`;
+}
+const started = performance.now();
+const longIri = await engine.execute({
+  query: `BASE <http://h/a> SELECT (STRLEN(STR(IRI(CONCAT(?a16, ?b16)))) AS ?length) { ${doubling} }`,
+});
+if (performance.now() - started > 3_000) {
+  throw new Error("IRI() took over 3 seconds for a long path");
+}
+
 console.log(
   JSON.stringify({
     largeGraphLines,
+    longIri,
     exports,
     queryType: new SparqlParser().parse("ASK { ?s ?p ?o }").queryType,
     select,

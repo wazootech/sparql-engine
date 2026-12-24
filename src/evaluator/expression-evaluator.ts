@@ -13,6 +13,7 @@ import { countedResult } from "@/evaluator/counted-result.ts";
 import { countedText, countedReplace } from "@/evaluator/counted-text.ts";
 import { encodeForUri } from "@/evaluator/encode-for-uri.ts";
 import { str } from "@/evaluator/str.ts";
+import { hasExcludedCharacter } from "@/parser/iri-characters.ts";
 import { resolveIri } from "@/parser/resolve-iri.ts";
 import type {
   RdfBaseQuad,
@@ -589,7 +590,7 @@ export class ExpressionEvaluator {
           return val;
         }
         if (val.termType === "Literal" && this.isStringTyped(val)) {
-          if (/[\s<>"{}`\\^]/.test(val.value)) {
+          if (hasExcludedCharacter(val.value)) {
             return undefined;
           }
           return namedNode(this.resolveIri(val.value, context?.baseIri));

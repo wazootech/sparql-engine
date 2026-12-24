@@ -82,6 +82,26 @@ test("resolveIri: a base without a path, or with a slash in its query", () => {
   });
 });
 
+test("resolveIri: dot segments after a new authority are removed", () => {
+  checkCases("http://a/b/c/d;p?q", {
+    "//g/a/../b": "http://g/b",
+    "//g/./a/..?y": "http://g/?y",
+    "//g/../../a": "http://g/a",
+  });
+});
+
+test("resolveIri: a merged path without a leading slash", () => {
+  checkCases("urn:a", {
+    "../g": "urn:g",
+    "./g": "urn:g",
+    ".././../g/.": "urn:g/",
+    "..": "urn:",
+    ".": "urn:",
+  });
+  // The RFC steps leave the slash of the segment they remove.
+  checkCases("urn:a/b", { "../g": "urn:/g", "x/../../g": "urn:/g" });
+});
+
 test("resolveIri: opaque and authority-less bases", () => {
   checkCases("urn:a:b", { "": "urn:a:b", "#s": "urn:a:b#s", g: "urn:g" });
   checkCases("file:///a/b", { "../../g": "file:///g", "//h/g": "file://h/g" });

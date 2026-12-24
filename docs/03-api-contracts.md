@@ -34,7 +34,8 @@ export interface SparqlRequest {
 `baseIri` is the base for relative IRIs (`<...>` in the query text,
 `IRI()`/`URI()`, relative `PREFIX` IRIs, and relative `LOAD` sources). They
 resolve by RFC 3986 with no other normalization, and an IRI with a scheme is
-never changed. The query's own `BASE` directive wins when
+never changed. `IRI()` gives an error, so an unbound value, for text with a character that
+`<...>` can't hold: U+0000 to U+0020 and `< > " { } | \ ^` or a backtick. The query's own `BASE` directive wins when
 both are present (decision #117, Fork B — the directive is authoritative per
 SPARQL §4.2, matching Comunica).
 

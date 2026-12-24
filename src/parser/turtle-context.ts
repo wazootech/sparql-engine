@@ -1,3 +1,4 @@
+import { hasExcludedCharacter } from "./iri-characters.ts";
 import { unescapeLocalName } from "./local-name.ts";
 import { resolveIri } from "./resolve-iri.ts";
 import { createLabelMaker } from "./turtle-labels.ts";
@@ -240,8 +241,10 @@ export function makeQuad(
   return turtleContext.factory.quad(subject, predicate, object);
 }
 
-// Resolves an IRI against the current base. Without a base it stays as written.
-function resolveAgainstBase(iri: string): string {
+// Reads an `<IRIREF>` token: decodes its escapes, then resolves the IRI against
+// the current base. Without a base the IRI stays relative.
+function iriOfToken(token: string): string {
+  const iri = unescapeIri(token.slice(1, -1));
   if (!turtleContext.base) return iri;
   return resolveIri(iri, turtleContext.base);
 }
@@ -321,9 +324,8 @@ export function unescapeString(raw: string): string {
 /** unescapeIri decodes the `\u` / `\U` escapes of the text between `<` and `>`. */
 export function unescapeIri(iri: string): string {
   const result = decodeEscapes(iri, IRI_ESCAPE);
-  // IRIREF excludes U+0000-U+0020 and <>"{}|^`\\; an escape must not
-  // smuggle any of them into the decoded IRI.
-  if (/[\u0000-\u0020<>"{}|^`\\]/.test(result)) {
+  // An escape must not smuggle in a character that IRIREF excludes.
+  if (hasExcludedCharacter(result)) {
     throw new Error("Invalid IRI escape: disallowed character");
   }
   return result;
@@ -331,9 +333,7 @@ export function unescapeIri(iri: string): string {
 
 /** iriFromToken builds the named node of an `<IRIREF>` token. */
 export function iriFromToken(token: string): RdfTerm {
-  return turtleContext.factory.namedNode(
-    resolveAgainstBase(unescapeIri(token.slice(1, -1))),
-  );
+  return turtleContext.factory.namedNode(iriOfToken(token));
 }
 
 /** prefixedName builds the named node of a `prefix:local` token. */
@@ -352,12 +352,12 @@ export function prefixedName(token: string): RdfTerm {
 /** addPrefix records a `@prefix` / `PREFIX` declaration. */
 export function addPrefix(prefixToken: string, iriToken: string): undefined {
   const prefix = prefixToken.slice(0, -1);
-  turtleContext.prefixes.set(prefix, resolveAgainstBase(iriToken.slice(1, -1)));
+  turtleContext.prefixes.set(prefix, iriOfToken(iriToken));
 }
 
 /** setBase records a `@base` / `BASE` declaration and returns the new base. */
 export function setBase(iriToken: string): string {
-  turtleContext.base = resolveAgainstBase(iriToken.slice(1, -1));
+  turtleContext.base = iriOfToken(iriToken);
   return turtleContext.base;
 }
 

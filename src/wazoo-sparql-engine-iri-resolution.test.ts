@@ -33,6 +33,32 @@ test("WazooSparqlEngine - IRI() and an IRI in the query text agree", async () =>
   }
 });
 
+test("WazooSparqlEngine - IRI() is unbound for a character an IRI can't hold", async () => {
+  const engine = emptyEngine();
+  const controls = Array.from({ length: 0x21 }, (_, code) => code);
+  const others = [...'<>"{}|\\^`'].map((character) => character.charCodeAt(0));
+  const allowed = ["\u00a0", "\u2003", "\u3000", "é", "~", "'", "[", "%41"];
+  for (const [base, reference] of [
+    ["BASE <http://h/x>", "a"],
+    ["", "http://h/a"],
+  ]) {
+    const read = (text: string) =>
+      bindValue(
+        engine,
+        `${base} SELECT ?v { BIND(IRI("${reference}${text}b") AS ?v) }`,
+        "v",
+      );
+    for (const code of [...controls, ...others]) {
+      const escape = "\\u" + code.toString(16).padStart(4, "0");
+      assert.equal(await read(escape), null, `${base} ${escape}`);
+    }
+    for (const text of allowed) {
+      const expected = { type: "uri", value: `http://h/a${text}b` };
+      assert.deepEqual(await read(text), expected);
+    }
+  }
+});
+
 test("WazooSparqlEngine - updates resolve relative IRIs in every position", async () => {
   const insert = "INSERT DATA { GRAPH <../g> { <./s> <urn:p> <//h/o> } }";
   const expected = ["http://b/x/s", "http://h/o", "http://b/g"];

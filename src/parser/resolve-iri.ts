@@ -37,39 +37,32 @@ function parseAfterScheme(scheme: string, rest: string): IriComponents {
   };
 }
 
-function withoutLastSegment(path: string): string {
-  return path.slice(0, Math.max(0, path.lastIndexOf("/")));
-}
-
-// RFC 3986 §5.2.4 remove_dot_segments.
+// RFC 3986 §5.2.4 remove_dot_segments. The RFC edits its output string at each
+// `..`. Here the output is a list of segments, each with the slash before it,
+// so the work stays linear in the length of the path.
 function removeDotSegments(path: string): string {
   // A dot segment starts the path or follows a slash.
   if (!path.startsWith(".") && !path.includes("/.")) return path;
-  let input = path;
-  let output = "";
-  while (input.length > 0) {
-    if (input.startsWith("../")) {
-      input = input.slice(3);
-    } else if (input.startsWith("./") || input.startsWith("/./")) {
-      input = input.slice(2);
-    } else if (input === "/.") {
-      input = "/";
-    } else if (input.startsWith("/../")) {
-      input = input.slice(3);
-      output = withoutLastSegment(output);
-    } else if (input === "/..") {
-      input = "/";
-      output = withoutLastSegment(output);
-    } else if (input === "." || input === "..") {
-      input = "";
-    } else {
-      const nextSlash = input.indexOf("/", 1);
-      const segmentEnd = nextSlash === -1 ? input.length : nextSlash;
-      output += input.slice(0, segmentEnd);
-      input = input.slice(segmentEnd);
-    }
+  const output: string[] = [];
+  let start = 0;
+  // Only a path without a leading slash can start with a dot segment.
+  while (path.startsWith("../", start) || path.startsWith("./", start)) {
+    start = path.indexOf("/", start) + 1;
   }
-  return output;
+  while (start < path.length) {
+    const nextSlash = path.indexOf("/", start + 1);
+    const end = nextSlash === -1 ? path.length : nextSlash;
+    const segment = path.slice(start, end);
+    if (segment === "/..") output.pop();
+    if (segment === "/." || segment === "/..") {
+      // A dot segment at the end leaves its slash.
+      if (end === path.length) output.push("/");
+    } else if (segment !== "." && segment !== "..") {
+      output.push(segment);
+    }
+    start = end;
+  }
+  return output.join("");
 }
 
 // RFC 3986 §5.2.3 merge (base path with a relative reference path).
