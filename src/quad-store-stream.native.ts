@@ -17,3 +17,15 @@ export function matchQuadsViaStream(
     "matchQuads requires a MemoryStore-backed source in native builds",
   );
 }
+
+/** anyQuadViaStream is never called in native builds, like matchQuadsViaStream. */
+export function anyQuadViaStream(
+  _store: RdfSource<RdfQuad>,
+  _graph: RdfTerm,
+  _accept: (quad: RdfQuad) => boolean,
+  _limits?: ExecutionLimits,
+): Promise<boolean> {
+  throw new Error(
+    "anyQuadViaStream requires a MemoryStore-backed source in native builds",
+  );
+}

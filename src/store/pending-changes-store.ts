@@ -1,5 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { KEY_WORK } from "@/evaluator/term-size.ts";
+import { KEY_WORK, SCAN_WORK } from "@/evaluator/term-size.ts";
 import type {
   RdfQuad,
   RdfSource,
@@ -7,10 +7,13 @@ import type {
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
 import { matchQuads } from "@/quad-match.ts";
+import { anyQuadViaStream } from "@/quad-store-stream.ts";
+import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 import { deferredQuadStream } from "@/store/deferred-quad-stream.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { askReadsNarrowly, hasReadsNarrowly } from "@/store/reads-narrowly.ts";
 import type { ReadsNarrowlyHook } from "@/store/reads-narrowly-hook.ts";
+import { termKey } from "@/term/mod.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 
 /**
@@ -21,6 +24,9 @@ import { quadDedupKey } from "@/term/quad-narrow.ts";
  * order, each on the result of the last). Nothing here reaches the store.
  */
 export class PendingChangesStore implements RdfSource<RdfQuad> {
+  /** kind marks this store as a view of pending changes (see StoreKind). */
+  public readonly kind = "pending-changes" as const;
+
   /**
    * readsNarrowly passes on the answer of the store, since every scan here is
    * one of the store. It stays unset for a store without the method.
@@ -32,6 +38,18 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
 
   /** changed holds the key of every quad that was inserted or deleted. */
   private readonly changed = new Set<string>();
+
+  /**
+   * emptied holds the graphs without a stored quad left. They stay so, because
+   * `changed` only grows; a later insert is in `added`.
+   */
+  private readonly emptied = new Set<string>();
+
+  /**
+   * witnesses holds, for a graph, the key of a stored quad that was not changed
+   * when it was read. The graph exists until `changed` has that key.
+   */
+  private readonly witnesses = new Map<string, string>();
 
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
@@ -64,6 +82,55 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
   ): RdfStream<RdfQuad> {
     return deferredQuadStream(
       this.currentQuads(subject, predicate, object, graph),
+    );
+  }
+
+  /**
+   * holdsQuad reports whether a graph has any quad after the changes. It reads
+   * the store only if neither an insert nor an earlier read answers, and stops
+   * at the first quad kept.
+   */
+  public async holdsQuad(graph: RdfTerm): Promise<boolean> {
+    this.limits?.countWork(SCAN_WORK);
+    if (this.added.scanSize(null, null, null, graph) > 0) {
+      return true;
+    }
+    const key = termKey(graph);
+    if (this.emptied.has(key)) {
+      return false;
+    }
+    const witness = this.witnesses.get(key);
+    if (witness !== undefined && !this.changed.has(witness)) {
+      return true;
+    }
+    const kept = await this.keepsStoredQuad(graph, key);
+    if (!kept) {
+      this.emptied.add(key);
+    }
+    return kept;
+  }
+
+  private keepsStoredQuad(
+    graph: RdfTerm,
+    graphKey: string,
+  ): boolean | Promise<boolean> {
+    const kept = (item: RdfQuad): boolean => {
+      this.limits?.countWork(KEY_WORK + this.limits.quadSize(item) / 16);
+      const key = quadDedupKey(item);
+      if (this.changed.has(key)) {
+        return false;
+      }
+      this.witnesses.set(graphKey, key);
+      return true;
+    };
+    if (storeKindOf(this.store) !== "memory") {
+      return anyQuadViaStream(this.store, graph, kept, this.limits);
+    }
+    const stored = asMemoryStore(this.store);
+    // Every stored quad that is gone has its key in `changed`.
+    return (
+      stored.scanSize(null, null, null, graph) > this.changed.size ||
+      stored.someInGraph(graph, kept)
     );
   }
 

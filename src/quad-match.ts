@@ -41,7 +41,12 @@ export async function matchQuads(
   if (quads !== null) {
     return quads;
   }
-  return await matchQuadsViaStream(store, s, p, o, graphTerm, limits);
+  const matched = await matchQuadsViaStream(store, s, p, o, graphTerm, limits);
+  if (storeKindOf(store) === "graph-scoped" && graphTerm !== null) {
+    const wholeGraph = s === null && p === null && o === null;
+    asGraphScopedStore(store).noteScan(graphTerm, matched.length, wholeGraph);
+  }
+  return matched;
 }
 
 /**

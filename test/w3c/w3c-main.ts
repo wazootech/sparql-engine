@@ -130,7 +130,7 @@ const report = await new W3cRunner(readFixture).run(cases);
 printReport(report, skipped);
 
 // Coverage gate: the terminal milestone requires a full pass — every test
-// green (363/363), i.e. zero parity gaps. Runner errors are always fatal —
+// green (364/364), i.e. zero parity gaps. Runner errors are always fatal —
 // they indicate a harness bug, not a parity gap.
 const threshold = report.total;
 if (report.pass < threshold || report.error > 0) {

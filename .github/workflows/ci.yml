@@ -171,7 +171,7 @@ jobs:
           fi
   # W3C differential gate: wazoo must agree with comunica on the vendored
   # SPARQL 1.1 evaluation-core suite. The pass rate is the tracked progress
-  # metric — this job goes green only on a full pass (363/363): wazoo agrees
+  # metric — this job goes green only on a full pass (364/364): wazoo agrees
   # with comunica, or matches the W3C reference where comunica is wrong.
   w3c-parity:
     runs-on: ubuntu-latest

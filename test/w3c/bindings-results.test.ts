@@ -44,7 +44,7 @@ function loadStore(testCase: W3cTestCase): MemoryStore {
 const { cases } = loadManifest("bindings", read("manifest.ttl"));
 
 test("the bindings manifest lists every vendored test", () => {
-  assert.equal(cases.length, 29);
+  assert.equal(cases.length, 30);
 });
 
 for (const testCase of cases) {

@@ -27,6 +27,14 @@ export const documentedDivergences: Record<string, string> = {
   "bindings:graph":
     "Wazoo keeps ?g bound through VALUES-in-GRAPH (3 rows, matching graph.ttl); Comunica drops ?g (2 rows). SPARQL 1.1 Query §10.2/§13.3.",
 
+  // GRAPH <iri> {} where no such graph exists: Graph(IRI, P) is the empty
+  // multiset, whatever P is. Comunica lite returns P's solutions. The sparql10
+  // graph category is not vendored, so
+  // test/parity/missing-graph-divergence.test.ts covers this directly.
+  // (SPARQL 1.1 Query §18.6.)
+  "graph:graph-not-exist":
+    "Wazoo returns no solution for GRAPH <iri> {} when the graph does not exist; Comunica returns one. SPARQL 1.1 Query §18.6.",
+
   // VALUES inside GRAPH ?g without ?g: each row joins with every named graph
   // and ?g is bound. Comunica returns the rows once, without ?g.
   "bindings:graph-no-var":
@@ -38,6 +46,11 @@ export const documentedDivergences: Record<string, string> = {
     "Wazoo returns the 2 rows for ex:g1 (matching graph-from-named-1.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
   "bindings:graph-from-named-2":
     "Wazoo returns the 1 row for ex:g1 (matching graph-from-named-2.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
+
+  // GRAPH <iri> around VALUES: ex:g2 is outside the dataset and ex:unknown does
+  // not exist, so neither has a solution. Comunica keeps both rows.
+  "bindings:graph-from-named-3":
+    "Wazoo returns the 1 row for ex:g1 (matching graph-from-named-3.srx); Comunica also returns rows for graphs outside the dataset. SPARQL 1.1 Query §13.2/§18.6.",
 
   // LOAD ... SILENT: a failed remote retrieval must be ignored, leaving the
   // store unchanged. Wazoo honors SILENT; Comunica lite has no loader for

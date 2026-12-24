@@ -45,3 +45,44 @@ export function matchQuadsViaStream(
     stream.on("error", reject);
   });
 }
+
+/**
+ * anyQuadViaStream reports whether a graph holds a quad that `accept` takes.
+ * It closes the stream at the first one, so a store that pages its reads reads
+ * no further page.
+ */
+export function anyQuadViaStream(
+  store: RdfSource<RdfQuad>,
+  graph: RdfTerm,
+  accept: (quad: RdfQuad) => boolean,
+  limits?: ExecutionLimits,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve, reject) => {
+    limits?.countScan();
+    let stopped = false;
+    const stream = store.match(
+      null,
+      null,
+      null,
+      graph,
+    ) as unknown as QuadEventSource & { destroy?: () => void };
+    stream.on("data", (quad: RdfQuad) => {
+      if (stopped) {
+        return;
+      }
+      try {
+        limits?.countScannedQuad(quad);
+        if (!accept(quad)) {
+          return;
+        }
+        resolve(true);
+      } catch (error) {
+        reject(error);
+      }
+      stopped = true;
+      stream.destroy?.();
+    });
+    stream.on("end", () => resolve(false));
+    stream.on("error", reject);
+  });
+}

@@ -36,6 +36,12 @@ export class ExistsReads {
 
   public constructor(private readonly dataset: RdfSource<RdfQuad>) {}
 
+  /** kept returns the last snapshot, or null if the store changed since. */
+  public kept(): ExistsSnapshot | null {
+    this.currentVersion();
+    return this.latest?.snapshot ?? null;
+  }
+
   /**
    * snapshot returns a snapshot that holds every quad of the scans, and maybe
    * others. A MemoryStore ignores them and gives the whole dataset, which costs
@@ -80,6 +86,7 @@ export class ExistsReads {
       quads,
       index: buildQuadIndex(quads),
       complete: used.some(({ scan }) => readsEverything(scan)),
+      scans: used.map(({ scan }) => scan),
     };
     if (current) {
       this.latest = { scans: used.map(({ scan }) => scan), snapshot };

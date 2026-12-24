@@ -47,10 +47,9 @@ tests.
 ## Vendored fixtures and re-fetching
 
 `fixtures/sparql11/` holds a snapshot of the W3C rdf-tests evaluation core (~2.6
-MB, 363 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
+MB, 364 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
 gh-pages branch. `bindings` is newer than the rest: it matches upstream commit
-`d50a268`, without `graph-from-named-3`, which fails until
-[#402](https://github.com/wazootech/sparql-engine/issues/402) is fixed. Committing the fixtures keeps CI deterministic and
+`d50a268`. Committing the fixtures keeps CI deterministic and
 offline-capable; queries and data resolve against canonical
 `http://www.w3.org/2009/sparql/docs/tests/data-sparql11/...` URLs so relative
 IRIs (including the empty IRI `<>`) resolve identically in both engines.

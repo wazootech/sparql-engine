@@ -166,6 +166,11 @@ export class BgpEvaluator {
     return this.existsReads.snapshot(collectScans, limits);
   }
 
+  /** keptExistsSnapshot returns what EXISTS last read, if it is still current. */
+  public keptExistsSnapshot(): ExistsSnapshot | null {
+    return this.existsReads.kept();
+  }
+
   /**
    * readsNarrowly tells whether the store takes a narrow scan for each pattern,
    * or is read once in full (see ReadsNarrowlyHook).
