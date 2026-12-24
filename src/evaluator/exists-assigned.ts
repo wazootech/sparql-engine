@@ -32,7 +32,8 @@ export function assigningScope(
 
 /**
  * addAssigned collects the variables that a BIND sets for the rows of a group.
- * Those that a subquery or the right side of a MINUS sets do not leave it.
+ * Those of a subquery or a MINUS do not leave it. An OPTIONAL compares its own
+ * with the outer terms, which the rest of the group sees.
  */
 function addAssigned(patterns: Pattern[], names: Set<string>): void {
   for (const pattern of patterns) {
@@ -41,7 +42,6 @@ function addAssigned(patterns: Pattern[], names: Set<string>): void {
     } else if (
       pattern.type === "group" ||
       pattern.type === "graph" ||
-      pattern.type === "optional" ||
       pattern.type === "union"
     ) {
       addAssigned(pattern.patterns, names);

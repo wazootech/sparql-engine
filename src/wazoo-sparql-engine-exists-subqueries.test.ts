@@ -91,10 +91,10 @@ testCases("BIND in a subquery", [
     holds: "a",
   },
   {
-    // Oxigraph gives every row: it shows ?x to the rest of the subquery.
-    name: "so is one in OPTIONAL",
+    // The draft leaves this undefined. The rest of the subquery sees the outer ?x.
+    name: "one in OPTIONAL is compared there only",
     body: "{ SELECT ?x { ?s :w :nog OPTIONAL { ?s :w :nog BIND(:a AS ?x) } } }",
-    holds: "a",
+    holds: "abc",
   },
   {
     name: "one in MINUS removes only its own term",

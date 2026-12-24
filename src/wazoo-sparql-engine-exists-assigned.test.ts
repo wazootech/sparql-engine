@@ -29,10 +29,10 @@ testCases("BIND onto an outer variable", [
     holds: "bc",
   },
   {
-    // Oxigraph gives no rows.
-    name: "MINUS compares one in an OPTIONAL",
+    // The draft leaves this undefined. The OPTIONAL compares it, not the MINUS.
+    name: "MINUS does not compare one in an OPTIONAL",
     body: "?x :v ?k MINUS { ?s :w :nog OPTIONAL { ?s :w :nog BIND(:a AS ?x) } }",
-    holds: "bc",
+    holds: "",
   },
   {
     name: "a FILTER in the MINUS sees its value",
