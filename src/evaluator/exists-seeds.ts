@@ -98,10 +98,15 @@ function definedNames(row: ValuePatternRow): Set<string> {
 
 /** inEvery returns the names that are in every set. */
 function inEvery(sets: Set<string>[]): Set<string> {
-  const [first, ...others] = sets;
-  return new Set(
-    [...(first ?? [])].filter((name) => others.every((set) => set.has(name))),
-  );
+  const names = new Set<string>();
+  if (sets.length > 0) {
+    for (const name of sets[0]) {
+      if (sets.every((set) => set.has(name))) {
+        names.add(name);
+      }
+    }
+  }
+  return names;
 }
 
 function addAll(names: Set<string>, into: Set<string>): void {
