@@ -327,9 +327,11 @@ that group binds is not visible there. Four effects are worth knowing:
   `HAVING` and `ORDER BY`. This is our choice, and Oxigraph's: the draft shows it
   all of them
   ([w3c/sparql-query#475](https://github.com/w3c/sparql-query/issues/475)).
-- A `BIND` onto a variable of the outer solution changes nothing. The draft leaves
-  it undefined. In a subquery that projects the variable, `BIND` sets it as
-  `(expression AS ?v)` in `SELECT` does, and the result must match the outer term.
+- A `BIND` onto a variable of the outer solution is undefined in the draft. Directly
+  in `EXISTS`, in a nested group or in `GRAPH`, it changes nothing. In a `UNION`
+  branch, `OPTIONAL`, the right side of `MINUS`, or a subquery that projects the
+  variable, it sets a value that must match the outer term when the rows are joined.
+  So `MINUS { ?s :key ?n BIND(IRI(?n) AS ?x) }` excludes a computed `?x`.
 - A `FILTER` runs as soon as its variables are bound, so one that calls a custom
   function that throws, or that is not registered, can fail a query whose pattern
   matches nothing.

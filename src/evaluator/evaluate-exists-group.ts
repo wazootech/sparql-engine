@@ -20,7 +20,7 @@ export function evaluateExistsScoped(
   solution: TermBinding,
   scope: ExistsScope,
 ): boolean {
-  const probe: ExistsScope = { ...scope, solution };
+  const probe: ExistsScope = { ...scope, solution, replaced: {} };
   return (
     evaluateExistsGroup(state, groupPatterns(pattern), [solution], probe)
       .length > 0

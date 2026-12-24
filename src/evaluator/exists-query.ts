@@ -1,5 +1,6 @@
 import type { Pattern, SelectQuery } from "@/parser/sparql-parser.ts";
 import type { ExpressionEvaluationContext } from "@/evaluator/expression-evaluator.ts";
+import { assigningScope } from "@/evaluator/exists-assigned.ts";
 import type { ExistsScope } from "@/evaluator/exists-scope.ts";
 import { innerJoin } from "@/evaluator/join.ts";
 import { copyBoundTerm } from "@/evaluator/join-bindings.ts";
@@ -29,7 +30,11 @@ export function existsQuery(
   // does for the main path via the shared applySelectPipeline.
   const selectQuery = pattern as unknown as SelectQuery;
   const solution = subquerySolution(selectQuery, scope.solution);
-  const inside: ExistsScope = { ...scope, solution };
+  const inside = assigningScope(selectQuery.where ?? [], {
+    ...scope,
+    solution,
+    replaced: {},
+  });
   const subContext: ExpressionEvaluationContext = {
     evaluateExists: (subPattern, row) =>
       evaluateExistsScoped(state, subPattern, row, inside),
@@ -39,7 +44,7 @@ export function existsQuery(
   const subRaw = evaluateExistsGroup(
     state,
     selectQuery.where ?? [],
-    [solution],
+    [inside.solution],
     inside,
   );
   // The synchronous EXISTS index is guaranteed prepared here — this
@@ -59,8 +64,7 @@ export function existsQuery(
  * variables it projects, as another variable only shares its name. That is our
  * choice, like Oxigraph's. The SPARQL 1.2 draft (§18.6.2) shows it all of them,
  * which https://github.com/w3c/sparql-query/issues/475 questions. An
- * `(expression AS ?v)` in SELECT or in a BIND sets ?v itself, and is compared
- * when the rows join.
+ * `(expression AS ?v)` sets ?v itself, and is compared when the rows join.
  */
 function subquerySolution(
   query: SelectQuery,
@@ -71,7 +75,6 @@ function subquerySolution(
   for (const alias of projectionAliases(query).keys()) {
     names.delete(alias);
   }
-  dropAssigned(query.where ?? [], names);
   const visible: TermBinding = {};
   for (const name of names) {
     if (solution[name] !== undefined) {
@@ -79,21 +82,4 @@ function subquerySolution(
     }
   }
   return visible;
-}
-
-/** dropAssigned removes the variables that a BIND sets, except in a subquery. */
-function dropAssigned(patterns: Pattern[], names: Set<string>): void {
-  for (const pattern of patterns) {
-    if (pattern.type === "bind") {
-      names.delete(pattern.variable.value);
-    } else if (
-      pattern.type === "group" ||
-      pattern.type === "graph" ||
-      pattern.type === "minus" ||
-      pattern.type === "optional" ||
-      pattern.type === "union"
-    ) {
-      dropAssigned(pattern.patterns, names);
-    }
-  }
 }

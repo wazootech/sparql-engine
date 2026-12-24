@@ -69,6 +69,6 @@ export function existsGraph(
 
 /** graphScope moves a scope to another graph and keeps its outer solution. */
 function graphScope(scope: ExistsScope, graph: RdfTerm): ExistsScope {
-  const { solution, baseIri, limits } = scope;
-  return { ...existsScope(scope, graph, baseIri, limits), solution };
+  const { solution, replaced, baseIri, limits } = scope;
+  return { ...existsScope(scope, graph, baseIri, limits), solution, replaced };
 }
