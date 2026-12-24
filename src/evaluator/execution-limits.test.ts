@@ -220,6 +220,37 @@ test("ExecutionLimits - a path over a store looks at the clock", async () => {
   assert.equal(error.kind, "time");
 });
 
+test("ExecutionLimits - trailing VALUES skips the groups it can't join", () => {
+  // 1000 groups of 4 solutions; HAVING and the keys are the costly part.
+  const bindings = Array.from({ length: 4000 }, (_, i) => ({
+    s: namedNode(`urn:s${i % 1000}`),
+    o: literal(String(i)),
+  }));
+  const workOf = (values: string) => {
+    let work = 0;
+    const limits = new ExecutionLimits({ maxRows: 1_000_000 });
+    const countWork = limits.countWork.bind(limits);
+    limits.countWork = (units) => {
+      work += units;
+      countWork(units);
+    };
+    const query = `SELECT ?s {} GROUP BY ?s HAVING (COUNT(DISTINCT ?o) > 1) ${values}`;
+    const rows = applySelectPipeline(
+      bindings,
+      select(query),
+      new ExpressionEvaluator(),
+      { limits },
+    );
+    return { work, rows: rows.length };
+  };
+  const all = workOf("");
+  const two = workOf("VALUES ?s { :s1 :s2 }");
+  assert.deepEqual([all.rows, two.rows], [1000, 2]);
+  assert.ok(two.work < all.work / 5, `${two.work} of ${all.work}`);
+  const none = workOf("VALUES ?s { }");
+  assert.deepEqual([none.rows, none.work], [0, 0]);
+});
+
 test("ExecutionLimits - work below one check never reads the clock", () => {
   const limits = pastDeadline();
   limits.countWork(WORK_PER_CHECK - 1);

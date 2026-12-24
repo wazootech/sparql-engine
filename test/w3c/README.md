@@ -23,8 +23,8 @@ The runner prints a report and exits nonzero while **parity gaps** remain:
 - **documented divergence** — a test keyed in
   [`divergences.ts`](./divergences.ts) with a documented reason (reserved for
   decided Comunica bugs where wazoo is spec-correct — never for unimplemented
-  surface). These are validated against the W3C reference result (result-set TTL
-  for SELECT, an empty store for the SILENT update cases) instead of against
+  surface). These are validated against the W3C reference result (the `.srx` or
+  result-set TTL for SELECT, an empty store for the SILENT update cases) instead of against
   Comunica, so a spec-correct wazoo result **passes**.
 - **conformance** — a soft, never-gating cross-check of the spec-expected result
   where it is parseable (update post-states and CONSTRUCT result files are TTL;
@@ -47,8 +47,10 @@ tests.
 ## Vendored fixtures and re-fetching
 
 `fixtures/sparql11/` holds a snapshot of the W3C rdf-tests evaluation core (~2.6
-MB, 345 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
-gh-pages branch. Committing the fixtures keeps CI deterministic and
+MB, 363 tests across 31 categories) fetched from the upstream `w3c/rdf-tests`
+gh-pages branch. `bindings` is newer than the rest: it matches upstream commit
+`d50a268`, without `graph-from-named-3`, which fails until
+[#402](https://github.com/wazootech/sparql-engine/issues/402) is fixed. Committing the fixtures keeps CI deterministic and
 offline-capable; queries and data resolve against canonical
 `http://www.w3.org/2009/sparql/docs/tests/data-sparql11/...` URLs so relative
 IRIs (including the empty IRI `<>`) resolve identically in both engines.
