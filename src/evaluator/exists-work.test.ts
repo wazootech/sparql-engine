@@ -125,3 +125,26 @@ test("EXISTS reads few matches instead of adding many seeds", async () => {
   const nested = await workFor(`${many} OPTIONAL { ?c :only ?d }`, 200);
   assert.ok(nested < 1.5 * without, `${without} units, then ${nested}`);
 });
+
+test("looking for a graph among those of FROM NAMED counts as work", async () => {
+  const workWith = async (graphs: number, rows: number): Promise<number> => {
+    const named = Array.from(
+      { length: graphs },
+      (_, index) => `FROM NAMED <http://e/g${index}>`,
+    ).join(" ");
+    const query = new SparqlParser().parse(
+      `SELECT * ${named} { VALUES ?n { ${"1 ".repeat(rows)} }
+        FILTER NOT EXISTS { GRAPH <http://e/none> {} } }`,
+    ) as SelectQuery;
+    const limits = new WorkedLimits();
+    await new SparqlEvaluator(people(1), {}).evaluateSelectTermBindings(
+      query,
+      undefined,
+      limits,
+    );
+    return limits.units;
+  };
+  const tenRows = async (graphs: number): Promise<number> =>
+    (await workWith(graphs, 11)) - (await workWith(graphs, 1));
+  assert.equal((await tenRows(101)) - (await tenRows(1)), 10 * 100);
+});

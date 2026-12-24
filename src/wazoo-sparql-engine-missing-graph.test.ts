@@ -217,6 +217,8 @@ test("EXISTS checks graphs without another read", async () => {
     ["FILTER EXISTS { GRAPH :g {} }", [""], 1],
     ["FILTER EXISTS { GRAPH :g { GRAPH :missing {} } }", [], 1],
     ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :missing {}", [], 2],
+    // What EXISTS read answers for the GRAPH next to it.
+    ["FILTER EXISTS { GRAPH :g {} } GRAPH :g {}", [""], 1],
     // The narrow read for EXISTS found nothing, and :g still exists.
     ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :g {}", [""], 2],
     [
