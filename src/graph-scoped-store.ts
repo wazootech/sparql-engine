@@ -10,6 +10,7 @@ import { defaultGraphInstance } from "@/term/data-factory.ts";
 import { matchQuadStream } from "@/store/quad-stream.ts";
 import { estimateStatsViaStore } from "@/store/store-statistics.ts";
 import { DataFactory, termKey } from "@/term/mod.ts";
+import { KnownGraphs } from "@/known-graphs.ts";
 import { describedGraphs } from "@/query-dataset.ts";
 import type { PatternStats } from "@/planner/pattern-statistics.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
@@ -35,19 +36,19 @@ export class GraphScopedStore implements RdfSource<RdfQuad> {
     this.knownGraphs =
       storeKindOf(store) === "graph-scoped"
         ? asGraphScopedStore(store).knownGraphs
-        : new Map<string, boolean>();
+        : new KnownGraphs();
   }
 
   /**
-   * knownGraphs says, by term key, which graphs were found to hold a quad or
-   * none. Nested scopes share it, so one evaluation checks a graph once.
+   * knownGraphs says which graphs were found to hold a quad or none. Nested
+   * scopes share it, so one evaluation checks a graph once.
    */
-  public readonly knownGraphs: Map<string, boolean>;
+  public readonly knownGraphs: KnownGraphs;
 
   /** noteScan records what a finished scan shows about its graph. */
   public noteScan(graph: RdfTerm, quads: number, wholeGraph: boolean): void {
     if (quads > 0 || wholeGraph) {
-      this.knownGraphs.set(termKey(graph), quads > 0);
+      this.knownGraphs.note(graph, quads > 0);
     }
   }
 

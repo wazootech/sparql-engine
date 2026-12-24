@@ -1,6 +1,8 @@
 import type { RdfQuad, RdfQuadGraph, RdfSource } from "@/parser/rdf-terms.ts";
-import { storeKindOf } from "@/store-kind.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
+
+/** QUERY_DATASET is a value that no store of a caller has by accident. */
+const QUERY_DATASET = "@wazootech/sparql-engine/query-dataset";
 
 /**
  * QueryDataset is the dataset that FROM / FROM NAMED or USING / USING NAMED
@@ -8,6 +10,9 @@ import { MemoryStore } from "@/store/memory-store.ts";
  * so it keeps their names: quads alone cannot show an empty graph.
  */
 export class QueryDataset extends MemoryStore {
+  /** datasetKind marks a QueryDataset, which another store never claims. */
+  public readonly datasetKind = QUERY_DATASET;
+
   /** graphNames holds the distinct FROM NAMED graphs, empty ones included. */
   public readonly graphNames: RdfQuadGraph[];
 
@@ -24,10 +29,6 @@ export class QueryDataset extends MemoryStore {
 export function describedGraphs(
   source: RdfSource<RdfQuad>,
 ): RdfQuadGraph[] | null {
-  // Another store may have a graphNames of its own.
-  if (storeKindOf(source) !== "memory") {
-    return null;
-  }
-  const names = (source as { graphNames?: unknown }).graphNames;
-  return names === undefined ? null : (source as QueryDataset).graphNames;
+  const kind = (source as { datasetKind?: unknown }).datasetKind;
+  return kind === QUERY_DATASET ? (source as QueryDataset).graphNames : null;
 }

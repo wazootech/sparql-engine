@@ -110,6 +110,15 @@ export class MemoryStore implements RdfStore<RdfQuad> {
     );
   }
 
+  /** someInGraph reports whether `accept` takes a quad, and stops at that one. */
+  public someInGraph(
+    graph: RdfTerm,
+    accept: (quad: RdfQuad) => boolean,
+  ): boolean {
+    const bucket = this.index.smallestBucket(null, null, null, graph) ?? [];
+    return bucket.some(accept);
+  }
+
   /** scanSize returns how many quads getQuads reads to answer a pattern. */
   public scanSize(
     subject?: RdfTerm | null,

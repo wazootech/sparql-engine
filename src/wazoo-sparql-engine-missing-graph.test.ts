@@ -190,6 +190,36 @@ test("updates see a named graph while it holds a quad", async () => {
 const wroteMarker = (store: RdfStore) =>
   ask(store, "{ :x :y 1 } UNION { GRAPH ?g { :x :y 1 } }");
 
+test("a check after EXISTS uses what EXISTS read", async () => {
+  const store = await loadedStore();
+  const group = "{ FILTER NOT EXISTS { :zz :p ?x } }";
+  for (const [graph, expected] of [
+    [":g", [""]],
+    [":missing", []],
+  ] as const) {
+    const { store: source, reads } = countingStore(store);
+    const found = await rows(source, `SELECT * { GRAPH ${graph} ${group} }`);
+    assert.deepEqual(found, expected);
+    // The outer group and the group in GRAPH each read for EXISTS.
+    assert.equal(reads.scans, 2);
+  }
+});
+
+test("a MemoryStore subclass may have its own graphNames", async () => {
+  class NamedStore extends MemoryStore {
+    public graphNames(): string[] {
+      return [];
+    }
+  }
+  const store = new NamedStore((await loadedStore()).getQuads());
+  assert.deepEqual(await rows(store, "SELECT * { GRAPH ?g {} }"), [
+    "g=:g",
+    "g=:h",
+  ]);
+  assert.equal(await ask(store, "GRAPH :g {}"), true);
+  assert.equal(await ask(store, "FILTER EXISTS { GRAPH :missing {} }"), false);
+});
+
 /** countingStore has only match() to read, and counts scans and quads sent. */
 function countingStore(memory: MemoryStore) {
   const reads = { scans: 0, quads: 0 };
@@ -224,7 +254,9 @@ test("GRAPH <iri> reads one quad more only when no scan says it exists", async (
     ["GRAPH :g {}", 1, 1],
     ["GRAPH :missing { VALUES ?x { 3 } }", 1, 0],
     ["GRAPH :g { OPTIONAL { ?s :none ?o } }", 2, 1],
-    // One evaluation checks a graph once.
+    // One evaluation checks a graph once, and learns from its other reads.
+    ["GRAPH ?g { GRAPH :g {} }", 1, 50],
+    ["GRAPH ?g { GRAPH :missing {} }", 1, 50],
     ["GRAPH :g {} GRAPH :g { GRAPH :g { BIND(1 AS ?x) } }", 1, 1],
   ];
   for (const [pattern, scans, sent] of cases) {

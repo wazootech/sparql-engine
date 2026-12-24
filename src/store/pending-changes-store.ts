@@ -1,5 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { KEY_WORK } from "@/evaluator/term-size.ts";
+import { KEY_WORK, SCAN_WORK } from "@/evaluator/term-size.ts";
 import type {
   RdfQuad,
   RdfSource,
@@ -11,6 +11,7 @@ import { anyQuadViaStream } from "@/quad-store-stream.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 import { deferredQuadStream } from "@/store/deferred-quad-stream.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
+import { termKey } from "@/term/mod.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 
 /**
@@ -29,6 +30,12 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
 
   /** changed holds the key of every quad that was inserted or deleted. */
   private readonly changed = new Set<string>();
+
+  /**
+   * emptied holds the graphs without a stored quad left. They stay so, because
+   * `changed` only grows; a later insert is in `added`.
+   */
+  private readonly emptied = new Set<string>();
 
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
@@ -64,18 +71,36 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
    * holdsQuad reports whether a graph has any quad after the changes. It reads
    * the store only if no insert answers, and stops at the first quad kept.
    */
-  public holdsQuad(graph: RdfTerm): boolean | Promise<boolean> {
+  public async holdsQuad(graph: RdfTerm): Promise<boolean> {
+    this.limits?.countWork(SCAN_WORK);
     if (this.added.scanSize(null, null, null, graph) > 0) {
       return true;
     }
-    const kept = (item: RdfQuad): boolean =>
-      !this.changed.has(quadDedupKey(item));
-    if (storeKindOf(this.store) === "memory") {
-      const stored = asMemoryStore(this.store);
-      this.limits?.countWork(stored.scanSize(null, null, null, graph));
-      return stored.getQuads(null, null, null, graph).some(kept);
+    const key = termKey(graph);
+    if (this.emptied.has(key)) {
+      return false;
     }
-    return anyQuadViaStream(this.store, graph, kept, this.limits);
+    const kept = await this.keepsStoredQuad(graph);
+    if (!kept) {
+      this.emptied.add(key);
+    }
+    return kept;
+  }
+
+  private keepsStoredQuad(graph: RdfTerm): boolean | Promise<boolean> {
+    const kept = (item: RdfQuad): boolean => {
+      this.limits?.countWork(KEY_WORK + this.limits.quadSize(item) / 16);
+      return !this.changed.has(quadDedupKey(item));
+    };
+    if (storeKindOf(this.store) !== "memory") {
+      return anyQuadViaStream(this.store, graph, kept, this.limits);
+    }
+    const stored = asMemoryStore(this.store);
+    // Every stored quad that is gone has its key in `changed`.
+    return (
+      stored.scanSize(null, null, null, graph) > this.changed.size ||
+      stored.someInGraph(graph, kept)
+    );
   }
 
   // The store answers for the quads no operation touched, `added` for the rest.

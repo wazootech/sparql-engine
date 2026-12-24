@@ -39,6 +39,7 @@ export async function evaluateGraph(
     for (const term of await namedGraphs(state.dataset, limits)) {
       graphTerms.push(term);
     }
+    (store as GraphScopedStore).knownGraphs.noteAll(graphTerms);
   } else {
     graphTerms.push(sparqlTermToRdfTerm(graphName));
   }
@@ -68,7 +69,7 @@ export async function evaluateGraph(
     if (
       graphName.termType === "NamedNode" &&
       inner.length > 0 &&
-      !(await graphExists(scopedStore, limits))
+      !(await graphExists(scopedStore, scope.snapshot, limits))
     ) {
       continue;
     }

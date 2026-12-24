@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { ExistsSnapshot } from "@/evaluator/exists-scope.ts";
 import { SCAN_WORK } from "@/evaluator/term-size.ts";
 import { datasetStoreOf, type GraphScopedStore } from "@/graph-scoped-store.ts";
 import type { RdfQuad, RdfQuadGraph, RdfSource } from "@/parser/rdf-terms.ts";
@@ -9,16 +10,17 @@ import {
   asPendingChangesStore,
   storeKindOf,
 } from "@/store-kind.ts";
-import { sameRdfTerm, termKey } from "@/term/mod.ts";
+import { sameRdfTerm } from "@/term/mod.ts";
 
 /**
  * graphExists reports whether the graph of a scope is a named graph of the
  * dataset. RDF/JS stores have no empty graphs, so in a store it is one that
- * holds a quad. The scans already made answer when they can; otherwise this
- * reads until the first quad.
+ * holds a quad. The reads already made answer when they can, the group's EXISTS
+ * snapshot included; otherwise this reads until the first quad.
  */
 export async function graphExists(
   scope: GraphScopedStore,
+  snapshot: ExistsSnapshot | null,
   limits?: ExecutionLimits,
 ): Promise<boolean> {
   const dataset = datasetStoreOf(scope);
@@ -27,13 +29,35 @@ export async function graphExists(
   if (described !== null) {
     return described.some((name) => sameRdfTerm(name, graph));
   }
-  const known = scope.knownGraphs.get(termKey(graph));
-  if (known !== undefined) {
-    return known;
+  if (storeKindOf(dataset) === "memory") {
+    limits?.countWork(SCAN_WORK);
+    return asMemoryStore(dataset).scanSize(null, null, null, graph) > 0;
   }
-  const found = await holdsQuad(dataset, graph, limits);
-  scope.knownGraphs.set(termKey(graph), found);
-  return found;
+  const held =
+    scope.knownGraphs.holds(graph) ??
+    snapshotHolds(snapshot, graph, limits) ??
+    (await holdsQuad(dataset, graph, limits));
+  scope.knownGraphs.note(graph, held);
+  return held;
+}
+
+/**
+ * snapshotHolds returns whether a snapshot shows that a graph holds a quad. One
+ * that says it is not `complete` cannot show that a graph has none.
+ */
+function snapshotHolds(
+  snapshot: (ExistsSnapshot & { complete?: boolean }) | null,
+  graph: RdfQuadGraph,
+  limits?: ExecutionLimits,
+): boolean | undefined {
+  if (snapshot === null) {
+    return undefined;
+  }
+  limits?.countWork(snapshot.quads.length);
+  if (snapshot.quads.some((item) => sameRdfTerm(item.graph, graph))) {
+    return true;
+  }
+  return snapshot.complete === false ? undefined : false;
 }
 
 function holdsQuad(
@@ -41,12 +65,7 @@ function holdsQuad(
   graph: RdfQuadGraph,
   limits?: ExecutionLimits,
 ): boolean | Promise<boolean> {
-  const kind = storeKindOf(dataset);
-  if (kind === "memory") {
-    limits?.countWork(SCAN_WORK);
-    return asMemoryStore(dataset).scanSize(null, null, null, graph) > 0;
-  }
-  if (kind === "pending-changes") {
+  if (storeKindOf(dataset) === "pending-changes") {
     return asPendingChangesStore(dataset).holdsQuad(graph);
   }
   return anyQuadViaStream(dataset, graph, () => true, limits);

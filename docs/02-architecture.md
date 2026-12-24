@@ -369,7 +369,7 @@ joins the pair set against the incoming bindings.
   `{}` or `VALUES`. RDF/JS stores hold no empty graphs, so a graph exists while
   it holds a quad, and `CREATE GRAPH` adds nothing. `graphExists`
   (`src/graph-exists.ts`) runs only when the pattern had solutions. It uses what
-  the pattern's own scans showed, and otherwise reads the graph up to its first
+  the evaluation's other reads showed, and otherwise reads the graph up to its first
   quad. Your store's `match(null, null, null, graph)` decides what that costs:
   a store that pages or sorts can read far more than one row.
 - `FROM <g>` / `FROM NAMED <g>` materialize the active dataset
