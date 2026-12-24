@@ -43,6 +43,13 @@ export function scansOverlap(left: ExistsScan, right: ExistsScan): boolean {
   );
 }
 
+/** sameScanGraph reports whether two scans read the same graph, or both all. */
+export function sameScanGraph(left: ExistsScan, right: ExistsScan): boolean {
+  return (
+    termCovers(left.graph, right.graph) && termCovers(right.graph, left.graph)
+  );
+}
+
 /** widestScans drops each scan that another one covers. */
 export function widestScans(
   scans: ExistsScan[],

@@ -216,8 +216,11 @@ in every clause (`exists-arbitrary.ts`). It checks that a store with only
 `match()`, from which `EXISTS` reads just what its patterns need, gives the same
 rows as a `MemoryStore`, where it sees the whole dataset. Set `EXISTS_FUZZ_RUNS`
 and `EXISTS_FUZZ_SEED` for a longer run.
-`src/wazoo-sparql-engine-exists-reads.test.ts` lists the exact reads of each
-query shape (issue [#412](https://github.com/wazootech/sparql-engine/issues/412)).
+`test/fuzz/exists-full-reads.test.ts` checks on the same queries that `EXISTS`
+adds at most one scan without a subject and an object, which D1 answers by
+walking everything. `src/wazoo-sparql-engine-exists-reads.test.ts` lists the
+exact reads of each query shape (issue
+[#412](https://github.com/wazootech/sparql-engine/issues/412)).
 
 ## Mutation testing (pilot)
 

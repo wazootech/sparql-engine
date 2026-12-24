@@ -37,16 +37,6 @@ export function collectExistsScans(
   return scans;
 }
 
-/** collectModifierScans does the same for a query's expressions outside WHERE. */
-export function collectModifierScans(
-  query: SelectQuery,
-  graph: RdfTerm | null,
-): ExistsScan[] {
-  const scans: ExistsScan[] = [];
-  walkModifiers(query, { graph, inExists: false, scans });
-  return scans;
-}
-
 function walkPatterns(patterns: Pattern[], walk: ScanWalk): void {
   for (const pattern of patterns) {
     walkPattern(pattern, walk);

@@ -8,20 +8,19 @@ import {
   wholeGraph,
   widestScans,
 } from "@/evaluator/exists-scan.ts";
+import { isOpenScan, planExistsReads } from "@/evaluator/exists-read-plan.ts";
 import type { ExistsSnapshot } from "@/evaluator/exists-scope.ts";
+import {
+  runExistsScans,
+  type ScanResult,
+} from "@/evaluator/run-exists-scans.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
-import { buildQuadIndex, matchQuads, storeVersion } from "@/quad-store.ts";
+import { buildQuadIndex, storeVersion } from "@/quad-store.ts";
 import { storeKindOf } from "@/store-kind.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 
 /** MAX_KEPT_SCANS bounds what a store with a version keeps between requests. */
 const MAX_KEPT_SCANS = 256;
-
-/** ScanResult is a scan with the quads it returned. */
-interface ScanResult {
-  scan: ExistsScan;
-  quads: RdfQuad[];
-}
 
 /**
  * ExistsReads reads what EXISTS needs from one dataset, and each scan once. It
@@ -62,42 +61,34 @@ export class ExistsReads {
     // Another request may see a newer version and replace the results while
     // these scans run. They then stay with the older ones.
     const kept = this.results;
-    const results = await Promise.all(
-      scans.map((scan) => this.read(scan, kept, limits)),
+    limits?.countWork(scans.length * kept.length);
+    const held = kept.filter(({ scan }) =>
+      scans.some((needed) => scanCovers(scan, needed)),
     );
-    const used = [...new Set(results)];
-    keepResults(kept, used);
+    const missing = scans.filter(
+      (scan) => !held.some((other) => scanCovers(other.scan, scan)),
+    );
+    const planned = planExistsReads(
+      missing,
+      kept.map(({ scan }) => scan),
+      limits,
+    );
+    const read = await runExistsScans(this.dataset, planned, limits);
+    const used = [...withoutCovered(held, read), ...read];
+    const current = this.results === kept;
+    if (current) {
+      this.results = newest([...withoutCovered(kept, read), ...read]);
+    }
     const quads = mergedQuads(used, limits);
     const snapshot: ExistsSnapshot = {
       quads,
       index: buildQuadIndex(quads),
       complete: used.some(({ scan }) => readsEverything(scan)),
     };
-    if (this.results === kept) {
+    if (current) {
       this.latest = { scans: used.map(({ scan }) => scan), snapshot };
     }
     return snapshot;
-  }
-
-  private async read(
-    scan: ExistsScan,
-    kept: ScanResult[],
-    limits: ExecutionLimits | undefined,
-  ): Promise<ScanResult> {
-    const result = kept.find((other) => scanCovers(other.scan, scan));
-    if (result !== undefined) {
-      return result;
-    }
-    const { subject, predicate, object, graph } = scan;
-    const quads = await matchQuads(
-      this.dataset,
-      subject,
-      predicate,
-      object,
-      graph,
-      limits,
-    );
-    return { scan, quads };
   }
 }
 
@@ -105,14 +96,22 @@ function covered(scan: ExistsScan, scans: ExistsScan[]): boolean {
   return scans.some((other) => scanCovers(other, scan));
 }
 
-/** keepResults adds new results and lets go of the oldest ones over the limit. */
-function keepResults(kept: ScanResult[], results: ScanResult[]): void {
-  for (const result of results) {
-    if (!kept.includes(result)) {
-      kept.push(result);
-    }
-  }
-  kept.splice(0, Math.max(0, kept.length - MAX_KEPT_SCANS));
+/** newest drops the oldest results over the limit, but no open scan. */
+function newest(results: ScanResult[]): ScanResult[] {
+  const extra = results.length - MAX_KEPT_SCANS;
+  return results.filter(
+    ({ scan }, index) => index >= extra || isOpenScan(scan),
+  );
+}
+
+/** withoutCovered drops the results that newer ones hold too. */
+function withoutCovered(
+  results: ScanResult[],
+  newer: ScanResult[],
+): ScanResult[] {
+  return results.filter(
+    ({ scan }) => !newer.some((other) => scanCovers(other.scan, scan)),
+  );
 }
 
 /** mergedQuads joins the results, with a quad that two scans returned only once. */

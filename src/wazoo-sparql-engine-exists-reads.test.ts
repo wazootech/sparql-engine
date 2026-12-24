@@ -106,6 +106,36 @@ const cases: ReadCase[] = [
     "{ SELECT ?x { ?x :q ?y } GROUP BY ?x HAVING (EXISTS { ?x :p 1 }) }",
     ...at("? :q ?", "? :p 1"),
   ),
+  // Two scans with neither a subject nor an object are read as one, of the
+  // graph they share or else of the dataset, with whatever that covers.
+  holds("?x :p ?y . ?x :q ?z", ...at("? ? ?")),
+  holds("?x :p ?y ; :q ?z ; :name ?n . :a :p 1 . ?u :s :d", ...at("? ? ?")),
+  holds("GRAPH :g { ?x :p ?y . ?x :name ?z }", "? ? ? :g"),
+  holds("GRAPH ?g { ?x :p ?y . ?x :name ?z }", WHOLE),
+  holds("?x :p ?y . GRAPH :g { ?a :s ?b }", WHOLE),
+  holds("?x :p ?y . GRAPH :g { :a :p ?b }", "? :p ? default", ":a :p ? :g"),
+  holds(":a (:p|:q)+ :c", ...at("? ? ?")),
+  [
+    "three separate NOT EXISTS",
+    `SELECT * { :a :name ?n FILTER NOT EXISTS { ?n :p ?v }
+      FILTER NOT EXISTS { ?n :q ?v } FILTER NOT EXISTS { ?n :s ?v } }`,
+    1,
+    [NAME_OF_A, "? ? ? default"],
+  ],
+  [
+    "EXISTS in nested groups",
+    `SELECT * { :a :name ?n { FILTER EXISTS { ?x :p ?v } }
+      { { FILTER EXISTS { ?x :q ?v } } } { SELECT * { FILTER EXISTS { ?x :s ?v } } } }`,
+    1,
+    [NAME_OF_A, "? ? ? default"],
+  ],
+  [
+    "a different EXISTS in WHERE, projection and ORDER BY",
+    `SELECT (EXISTS { ?x :p ?v } AS ?e) { :a :name ?n FILTER EXISTS { ?x :q ?v } }
+      ORDER BY (EXISTS { ?x :s ?v })`,
+    1,
+    [NAME_OF_A, "? ? ? default"],
+  ],
   holds("?r rdf:reifies <<( ?s :p ?o )>>", ...at("? :reifies ?")),
   holds("?r ?p <<( ?s :p ?o )>>", ...at("? ? ?")),
   // Paths read each step, narrowed by the fixed end next to it.
@@ -196,6 +226,31 @@ test("EXISTS reads - a store with a version is read again when it changes", asyn
   store.version = 2;
   await rowCount(engine, query);
   assert.deepEqual(existsReads(), at(":a :p ?", "? :q ?", ":a :p ?"));
+});
+
+test("EXISTS reads - a store with a version is read whole at most once", async () => {
+  const { engine, reads } = await counted(1);
+  for (const name of [":p", ":q", ":s", ":none"]) {
+    await rowCount(engine, inside(`?x ${name} ?y`));
+  }
+  const existsReads = reads.filter((read) => read !== NAME_OF_A);
+  assert.deepEqual(existsReads, ["? :p ? default", WHOLE]);
+});
+
+test("EXISTS reads - many scans run a few at a time", async () => {
+  const { engine, reads, store } = await counted();
+  const { match } = store;
+  let running = 0;
+  let most = 0;
+  store.match = (...terms) => {
+    most = Math.max(most, ++running);
+    return match(...terms).on("end", () => running--);
+  };
+  const patterns = Array.from({ length: 50 }, (_, id) => `{ :s${id} :p ?v }`);
+  const query = inside(`${patterns.join(" UNION ")} UNION { :a :p ?v }`);
+  assert.equal(await rowCount(engine, query), 1);
+  assert.equal(reads.length, 52);
+  assert.equal(most, 4);
 });
 
 test("EXISTS reads - each operation of an update sees the ones before", async () => {

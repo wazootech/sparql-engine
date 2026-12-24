@@ -22,18 +22,19 @@ export async function selectBindings(
   expressionEvaluator: ExpressionEvaluator,
   { baseIri, limits }: SelectContext,
 ): Promise<TermBinding[]> {
+  // Projection / HAVING / ORDER BY expressions share one candidate set,
+  // scoped to the active graph, across every solution (once per query) instead
+  // of re-filtering the snapshot per expression evaluation. Only queries that
+  // actually use EXISTS in the pipeline prepare the index, before WHERE, which
+  // then finds in it what its own EXISTS need.
+  const pipelineSnapshot = pipelineNeedsExistsIndex(query)
+    ? await evaluator.prepareQueryExistsIndex(query, limits)
+    : null;
   const rawBindings = await evaluator.evaluateBgp(
     query.where || [],
     baseIri,
     limits,
   );
-  // Projection / HAVING / ORDER BY expressions share one candidate set,
-  // scoped to the active graph, across every solution (once per query) instead
-  // of re-filtering the snapshot per expression evaluation. Only queries that
-  // actually use EXISTS in the pipeline prepare the index.
-  const pipelineSnapshot = pipelineNeedsExistsIndex(query)
-    ? await evaluator.prepareModifierExistsIndex(query, limits)
-    : null;
   const effectiveBase = baseIri ?? query.base;
   const existsContext: ExpressionEvaluationContext = pipelineSnapshot
     ? evaluator.pipelineExistsContext(pipelineSnapshot, limits)

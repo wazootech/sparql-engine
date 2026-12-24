@@ -438,6 +438,17 @@ joins the pair set against the incoming bindings.
   whole graph: `?s ?p ?o`, `?s :p* ?o` and `?s !:p ?o`. A `GRAPH` body that can
   match nothing, such as `GRAPH ?g {}`, also needs to know which graphs exist. A
   partial snapshot never serves the main joins.
+- **At most one full read.** D1 walks every row for a scan with neither a subject
+  nor an object, whatever its predicate or graph. When `EXISTS` needs two or more
+  of those, `planExistsReads` (`src/evaluator/exists-read-plan.ts`) reads the
+  graph they share once instead, or else the dataset. `WHERE` and the solution
+  modifiers are planned together, so a query makes no more full reads than one
+  drain of the dataset would. The rest run a few at a time
+  (`src/evaluator/run-exists-scans.ts`).
+- **EXISTS is not one point in time.** Its scans, like those of ordinary joins,
+  are separate reads. If another writer commits between two of them, one shows
+  the store before that commit and the other after it. Run queries that need one
+  consistent state against a store that provides it, such as a database snapshot.
 - **Identity & hashing.**
   [`termKey`](https://github.com/wazootech/sparql-engine/blob/main/src/term/identity.ts)
   (`src/term/identity.ts`) is a sound RDF-term equality key used for all hashing

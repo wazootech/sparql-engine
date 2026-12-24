@@ -16,7 +16,7 @@ import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { existsScope, type ExistsSnapshot } from "@/evaluator/exists-scope.ts";
 import type { ExistsScan } from "@/evaluator/exists-scan.ts";
 import { ExistsReads } from "@/evaluator/exists-reads.ts";
-import { collectModifierScans } from "@/evaluator/collect-exists-scans.ts";
+import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import {
   BaselineJoinCostEstimator,
@@ -167,17 +167,17 @@ export class BgpEvaluator {
   }
 
   /**
-   * prepareModifierExistsIndex does the same for the projection, GROUP BY,
-   * HAVING and ORDER BY expressions of a query, whose WHERE clause may have no
-   * EXISTS.
+   * prepareQueryExistsIndex does the same for a whole query, WHERE clause and
+   * the projection, GROUP BY, HAVING and ORDER BY expressions together, so that
+   * they share one plan of what to read.
    */
-  public prepareModifierExistsIndex(
+  public prepareQueryExistsIndex(
     query: SelectQuery,
     limits?: ExecutionLimits,
   ): Promise<ExistsSnapshot> {
     const graph = resolveGraphScope(this.store);
     return this.prepareExistsIndex(
-      () => collectModifierScans(query, graph),
+      () => collectExistsScans([query], graph),
       limits,
     );
   }
