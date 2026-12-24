@@ -64,6 +64,42 @@ const cases: Array<[string, string, string[] | boolean]> = [
     ["c=3 s=:a"],
   ],
   [
+    "duplicate rows repeat a group without changing its count",
+    "SELECT ?s (COUNT(*) AS ?c) { ?s ?p ?o } GROUP BY ?s VALUES ?s { :a :a }",
+    ["c=3 s=:a", "c=3 s=:a"],
+  ],
+  [
+    "a group with an unbound key joins every row that binds it",
+    "SELECT ?s ?z (COUNT(*) AS ?c) { ?s :p ?o OPTIONAL { ?s :q ?z } } GROUP BY ?s ?z VALUES ?z { 4 7 }",
+    [
+      "c=1 s=:b z=4",
+      "c=1 s=:b z=7",
+      "c=1 s=:c z=4",
+      "c=1 s=:c z=7",
+      "c=2 s=:a z=4",
+    ],
+  ],
+  [
+    "a key with the text of a row but another type does not join",
+    "SELECT ?o { ?s :p ?o } GROUP BY ?o VALUES ?o { '1' 2 }",
+    ["o=2"],
+  ],
+  [
+    "UNDEF in one row keeps the groups that the other rows don't match",
+    "SELECT ?s (COUNT(*) AS ?c) { ?s :p ?o } GROUP BY ?s HAVING (EXISTS { ?s :q ?z } || COUNT(*) = 1) VALUES (?s ?v) { (:a 1) (UNDEF 2) }",
+    ["c=1 s=:b", "c=1 s=:c", "c=2 s=:a", "c=2 s=:a"],
+  ],
+  [
+    "a group that HAVING can't evaluate is left out",
+    "SELECT ?s { ?s :p ?o } GROUP BY ?s HAVING (?nope > 1) VALUES ?s { :a }",
+    [],
+  ],
+  [
+    "a triple term as group key joins an equal one",
+    "SELECT (COUNT(*) AS ?c) { ?s ?p ?o BIND(TRIPLE(?s, ?p, ?o) AS ?t) } GROUP BY ?t VALUES ?t { <<( :a :q 4 )>> }",
+    ["c=1"],
+  ],
+  [
     "the alias of a group key joins too",
     "SELECT ?k { ?s :p ?o } GROUP BY (?o > 2 AS ?k) VALUES ?k { true }",
     ["k=true"],
