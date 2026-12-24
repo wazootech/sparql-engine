@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import type { RdfQuad, RdfQuadGraph, RdfTerm } from "@/parser/rdf-terms.ts";
 import { RDF_REIFIES } from "@/evaluator/reified.ts";
 import type { QuadIndex } from "@/quad-store.ts";
@@ -37,6 +38,10 @@ export interface ExistsScope {
   quads: RdfQuad[];
   baseIri: string | undefined;
   limits: ExecutionLimits | undefined;
+  /** solution is the outer solution of the probe. */
+  solution: TermBinding;
+  /** nested tells that the rows do not hold the outer solution's terms. */
+  nested: boolean;
 }
 
 /**
@@ -53,7 +58,16 @@ export function existsScope(
   limits?.countWork(quads.length);
   const candidates = quads.filter((item) => sameRdfTerm(item.graph, graph));
   limits?.countBytes(8 * candidates.length);
-  return { candidates, graph, index, quads, baseIri, limits };
+  return {
+    candidates,
+    graph,
+    index,
+    quads,
+    baseIri,
+    limits,
+    solution: {},
+    nested: false,
+  };
 }
 
 /**

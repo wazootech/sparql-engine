@@ -307,6 +307,11 @@ projection) with the current graph scope, so EXISTS works uniformly in every
 expression position — nested `&&`, inside OPTIONAL, EXISTS-inside-EXISTS, and
 subqueries inside EXISTS.
 
+The outer solution is visible at every depth of the pattern (SPARQL 1.1 §18.6),
+including in a `FILTER` or `BIND` of a nested group, a `UNION` branch, `OPTIONAL`,
+`MINUS` or `GRAPH`. What a sibling of that group binds is not visible there, and
+a subquery sees only the outer variables it projects.
+
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +
 [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts) +
