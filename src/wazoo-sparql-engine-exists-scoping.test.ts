@@ -1,5 +1,7 @@
-import { MemoryStore } from "@/store/memory-store.ts";
-import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
+import {
+  holdsAlone,
+  testCases,
+} from "@/wazoo-sparql-engine-exists-test-helpers.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -10,45 +12,6 @@ import { test } from "node:test";
  * same rows for every case here, and so does Comunica except where a case says
  * otherwise.
  */
-
-const PREFIX = "PREFIX : <http://e/> ";
-
-const DATA =
-  "INSERT DATA { :a :v 1 . :b :v 2 . :c :v 3 . :a :p :b . :b :p :c . " +
-  ":c :q :a . :b :q :b . :a :w :g1 . :b :w :nog . GRAPH :g1 { :a :v 1 . :b :p :a } GRAPH :g2 { :b :v 2 } }";
-
-/** Case is an EXISTS body and the ?x of :a, :b and :c for which it holds. */
-interface Case {
-  name: string;
-  body: string;
-  holds: string;
-}
-
-/** testCases checks EXISTS and NOT EXISTS, which split the three rows. */
-function testCases(group: string, cases: Case[]): void {
-  for (const { name, body, holds } of cases) {
-    test(`EXISTS scoping - ${group}: ${name}`, async () => {
-      const engine = new WazooSparqlEngine({ store: new MemoryStore() });
-      await engine.execute({ query: PREFIX + DATA });
-      const rest = [..."abc"].filter((row) => !holds.includes(row)).join("");
-      assert.equal(await matching(engine, `EXISTS { ${body} }`), holds);
-      assert.equal(await matching(engine, `NOT EXISTS { ${body} }`), rest);
-    });
-  }
-}
-
-async function matching(
-  engine: WazooSparqlEngine,
-  condition: string,
-): Promise<string> {
-  const query = `${PREFIX}SELECT ?x { ?x :v ?v FILTER ${condition} }`;
-  const result = await engine.execute({ query });
-  assert.ok(result.kind === "select");
-  return result.data.results.bindings
-    .map((row) => String(row["x"].value).replace("http://e/", ""))
-    .sort()
-    .join("");
-}
 
 testCases("UNION", [
   {
@@ -182,9 +145,10 @@ testCases("MINUS", [
     body: "?y :v ?w MINUS { ?y :v ?z FILTER(?w > 0) }",
     holds: "abc",
   },
-  // Both sides hold the outer solution, so they always share a variable. The
-  // draft says so, and https://github.com/w3c/sparql-query/issues/441 asks
-  // whether it should. Comunica compares only what the two sides bind.
+  // Both sides hold the outer solution, so they share a variable whenever it
+  // binds one. The draft says so, and
+  // https://github.com/w3c/sparql-query/issues/441 asks whether it should.
+  // Comunica compares only what the two sides bind.
   {
     name: "both sides hold the outer variables that they match",
     body: "?x :p ?z MINUS { OPTIONAL { ?x :q ?k } }",
@@ -245,62 +209,6 @@ testCases("GRAPH", [
   },
 ]);
 
-testCases("subquery", [
-  {
-    name: "a projected variable is the outer one",
-    body: "{ SELECT ?x { ?x :v ?w } ORDER BY ?w LIMIT 1 }",
-    holds: "abc",
-  },
-  {
-    name: "a FILTER sees a projected outer variable",
-    body: "{ SELECT ?x { ?y :v ?w FILTER(?x = :a) } }",
-    holds: "a",
-  },
-  {
-    // Comunica gives no rows.
-    name: "a SELECT expression sees a projected outer variable",
-    body: "{ SELECT ?v (MAX(?w > ?v) AS ?m) { ?y :v ?w } GROUP BY ?v } FILTER(?m)",
-    holds: "ab",
-  },
-  {
-    name: "a HAVING sees a projected outer variable",
-    body: "{ SELECT ?v { ?y :v ?w } GROUP BY ?v HAVING(MAX(?w) > ?v) }",
-    holds: "ab",
-  },
-  {
-    name: "a projected variable can be selected again under another name",
-    body: "{ SELECT ?x (?x AS ?n) { ?z :q ?w } } FILTER(?n = :a)",
-    holds: "a",
-  },
-  {
-    name: "an EXISTS in HAVING sees a projected outer variable",
-    body: "{ SELECT ?x { ?z :q ?w } GROUP BY ?x HAVING(EXISTS { ?t :q ?x }) }",
-    holds: "ab",
-  },
-  {
-    name: "a HAVING sees it before a trailing VALUES joins",
-    body: "{ SELECT ?x (COUNT(*) AS ?n) { ?z :q ?w } GROUP BY ?x HAVING(?x != :a) VALUES ?x { :a :b } }",
-    holds: "b",
-  },
-  {
-    name: "an ORDER BY with LIMIT sees a projected outer variable",
-    body: "{ SELECT ?v ?y { ?y :v ?w } ORDER BY DESC(?w = ?v) LIMIT 1 } FILTER(?y = ?x)",
-    holds: "abc",
-  },
-  {
-    // Comunica gives every row.
-    name: "an expression named after an outer variable is compared with it",
-    body: "{ SELECT (?w + 1 AS ?v) { ?y :v ?w } }",
-    holds: "bc",
-  },
-  {
-    // Our choice, like Oxigraph's. The draft and Comunica show it here too.
-    name: "a FILTER does not see an outer variable that is not projected",
-    body: "{ SELECT ?y { ?y :v ?w FILTER(?w > ?v) } }",
-    holds: "",
-  },
-]);
-
 // A nested group looks its matches up from the solutions before it. These would
 // change if that showed the group what a sibling binds, or repeated a row.
 testCases("nested group after a sibling", [
@@ -330,3 +238,9 @@ testCases("nested group after a sibling", [
     holds: "ab",
   },
 ]);
+
+test("EXISTS scoping - MINUS: an empty outer solution shares no variable", async () => {
+  const body = "?a :v ?b MINUS { ?c :q ?d }";
+  assert.equal(await holdsAlone(body), true);
+  assert.equal(await holdsAlone(`${body} FILTER(?b > 3)`), false);
+});

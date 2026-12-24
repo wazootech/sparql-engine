@@ -22,6 +22,12 @@ import { addInScope, addTermVariables } from "@/parser/sparql-scope.ts";
  * distinct and every row holds all the terms of its seed.
  */
 
+/**
+ * LOOKUP_COST is how many quads a join reads in about the time of one lookup.
+ * With more than a quarter as many seeds as matches, reading them all is faster.
+ */
+const LOOKUP_COST = 4;
+
 /** withSeeds adds seeds to a group's rows, unless that would cost more. */
 export function withSeeds(
   rows: TermBinding[],
@@ -42,7 +48,8 @@ export function withSeeds(
   }
   if (
     names.size === 0 ||
-    (siblings.length > 1 && siblings.length > largestRead(joins, names, scope))
+    (siblings.length > 1 &&
+      LOOKUP_COST * siblings.length > largestRead(joins, names, scope))
   ) {
     return rows;
   }

@@ -99,6 +99,13 @@ for (const body of GUARDS) {
   });
 }
 
+test("EXISTS reads all matches when each sibling has one", async () => {
+  const all = "?b :age ?c";
+  const without = await workFor(all, 200);
+  const nested = await workFor(`${all} MINUS { ?b :spouse ?b }`, 200);
+  assert.ok(nested < 3 * without, `${without} units, then ${nested}`);
+});
+
 test("EXISTS reads few matches instead of adding many seeds", async () => {
   const many = "?s :spouse ?o . ?b :friend ?c .";
   const without = await workFor(many, 200);

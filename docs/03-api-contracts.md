@@ -316,10 +316,11 @@ Every group of the pattern starts from the outer solution, as in the
 [SPARQL 1.2 draft](https://www.w3.org/TR/sparql12-query/#sparqlAlgebraEval)
 (§18.3.2.7 and §18.6.2). So a `FILTER` or `BIND` sees it at every depth: in a
 nested group, a `UNION` branch, `OPTIONAL`, `MINUS` or `GRAPH`. What a sibling of
-that group binds is not visible there. Three effects are worth knowing:
+that group binds is not visible there. Four effects are worth knowing:
 
-- Both sides of a `MINUS` hold the outer solution, so they always share a variable.
-  `EXISTS { ?a :p ?b MINUS { ?c :q ?d } }` is false once `:q` has a match
+- Both sides of a `MINUS` hold the outer solution, so they share a variable
+  whenever it binds one. `EXISTS { ?a :p ?b MINUS { ?c :q ?d } }` is then false
+  once `:q` has a match
   ([w3c/sparql-query#441](https://github.com/w3c/sparql-query/issues/441) is open
   about this).
 - A subquery sees only the outer variables it projects, in its `WHERE`, `SELECT`,
@@ -327,7 +328,11 @@ that group binds is not visible there. Three effects are worth knowing:
   all of them
   ([w3c/sparql-query#475](https://github.com/w3c/sparql-query/issues/475)).
 - A `BIND` onto a variable of the outer solution changes nothing. The draft leaves
-  it undefined.
+  it undefined. In a subquery that projects the variable, `BIND` sets it as
+  `(expression AS ?v)` in `SELECT` does, and the result must match the outer term.
+- A `FILTER` runs as soon as its variables are bound, so one that calls a custom
+  function that throws, or that is not registered, can fail a query whose pattern
+  matches nothing.
 
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +

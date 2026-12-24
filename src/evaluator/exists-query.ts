@@ -59,7 +59,8 @@ export function existsQuery(
  * variables it projects, as another variable only shares its name. That is our
  * choice, like Oxigraph's. The SPARQL 1.2 draft (§18.6.2) shows it all of them,
  * which https://github.com/w3c/sparql-query/issues/475 questions. An
- * `(expression AS ?v)` binds ?v itself, and is compared when the rows join.
+ * `(expression AS ?v)` in SELECT or in a BIND sets ?v itself, and is compared
+ * when the rows join.
  */
 function subquerySolution(
   query: SelectQuery,
@@ -70,6 +71,7 @@ function subquerySolution(
   for (const alias of projectionAliases(query).keys()) {
     names.delete(alias);
   }
+  dropAssigned(query.where ?? [], names);
   const visible: TermBinding = {};
   for (const name of names) {
     if (solution[name] !== undefined) {
@@ -77,4 +79,21 @@ function subquerySolution(
     }
   }
   return visible;
+}
+
+/** dropAssigned removes the variables that a BIND sets, except in a subquery. */
+function dropAssigned(patterns: Pattern[], names: Set<string>): void {
+  for (const pattern of patterns) {
+    if (pattern.type === "bind") {
+      names.delete(pattern.variable.value);
+    } else if (
+      pattern.type === "group" ||
+      pattern.type === "graph" ||
+      pattern.type === "minus" ||
+      pattern.type === "optional" ||
+      pattern.type === "union"
+    ) {
+      dropAssigned(pattern.patterns, names);
+    }
+  }
 }
