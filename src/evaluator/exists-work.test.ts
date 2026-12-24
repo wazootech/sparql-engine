@@ -39,8 +39,12 @@ function people(count: number): MemoryStore {
   return store;
 }
 
-/** workFor returns the work of an EXISTS that holds for every person. */
-async function workFor(body: string, count: number): Promise<number> {
+/** workFor returns the work of an EXISTS that holds for `kept` people. */
+async function workFor(
+  body: string,
+  count: number,
+  kept = count,
+): Promise<number> {
   const query = new SparqlParser().parse(
     `PREFIX : <http://e/> SELECT ?s { ?s :age ?a FILTER EXISTS { ${body} } }`,
   ) as SelectQuery;
@@ -49,7 +53,7 @@ async function workFor(body: string, count: number): Promise<number> {
     people(count),
     {},
   ).evaluateSelectTermBindings(query, undefined, limits);
-  assert.equal(rows.length, count);
+  assert.equal(rows.length, kept);
   return limits.units;
 }
 
@@ -77,3 +81,27 @@ for (const body of BODIES) {
     assert.ok(large < 2.5 * small, `${small} units, then ${large}`);
   });
 }
+
+// These hold for nobody. A FILTER that already fails must stop the rest.
+const GUARDS = [
+  "FILTER(?a = 999) ?z :age ?w",
+  "?s :spouse ?o FILTER(?o = :none) ?z :age ?w",
+  "?s :spouse ?o { FILTER(?a = 999) ?z :age ?w BIND(1 AS ?k) }",
+  "{ FILTER(?a = 999) ?z :age ?w } UNION { ?s :none ?z }",
+  "{ SELECT ?a { FILTER(?a = 999) ?z :age ?w } }",
+];
+
+for (const body of GUARDS) {
+  test(`EXISTS stops at a FILTER that fails: ${body}`, async () => {
+    const small = await workFor(body, 200, 0);
+    const large = await workFor(body, 400, 0);
+    assert.ok(large < 2.5 * small, `${small} units, then ${large}`);
+  });
+}
+
+test("EXISTS reads few matches instead of adding many seeds", async () => {
+  const many = "?s :spouse ?o . ?b :friend ?c .";
+  const without = await workFor(many, 200);
+  const nested = await workFor(`${many} OPTIONAL { ?c :only ?d }`, 200);
+  assert.ok(nested < 1.5 * without, `${without} units, then ${nested}`);
+});

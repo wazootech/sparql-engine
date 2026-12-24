@@ -4,8 +4,8 @@ import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { evaluateExistsPattern } from "@/evaluator/evaluate-exists-pattern.ts";
-import { nestedScope } from "@/evaluator/exists-outer.ts";
-import { isJoin, joinsFrom, seedRows } from "@/evaluator/exists-seeds.ts";
+import { filterIsReady } from "@/evaluator/exists-filters.ts";
+import { isJoin, joinsFrom, withSeeds } from "@/evaluator/exists-seeds.ts";
 
 /**
  * evaluateExistsScoped runs an EXISTS probe against an already
@@ -20,7 +20,7 @@ export function evaluateExistsScoped(
   solution: TermBinding,
   scope: ExistsScope,
 ): boolean {
-  const probe: ExistsScope = { ...scope, solution, nested: false };
+  const probe: ExistsScope = { ...scope, solution };
   return (
     evaluateExistsGroup(state, groupPatterns(pattern), [solution], probe)
       .length > 0
@@ -35,60 +35,72 @@ export function evaluateExistsScoped(
  * all over the graph-scoped candidate set, reusing the same join.ts
  * primitives as the main path). Every pattern form the grammar allows
  * inside a group — including subqueries — evaluates here.
+ *
+ * siblings are the solutions that a nested group is joined with afterwards. The
+ * result may leave out rows that are compatible with none of them.
  */
 export function evaluateExistsGroup(
   state: BgpState,
   patterns: Pattern[],
   bindings: TermBinding[],
   scope: ExistsScope,
+  siblings: TermBinding[] = [],
 ): TermBinding[] {
   // The synchronous EXISTS path stays eager (the decided sync-hook
   // contract): every pattern form returns a materialized array, including
   // the join generators collected at each pattern's return.
-  let result = bindings;
-  for (const pattern of patterns) {
-    if (pattern.type !== "filter") {
-      result = evaluateExistsPattern(state, pattern, result, scope);
-    }
-  }
+  const others = patterns.filter((pattern) => pattern.type !== "filter");
   // A FILTER applies to its whole group, wherever it is written (SPARQL 1.1
-  // §5.2.2), so filters run last.
-  for (const pattern of patterns) {
-    if (pattern.type === "filter") {
-      result = evaluateExistsPattern(state, pattern, result, scope);
+  // §5.2.2), so it waits until the rest of the group cannot change its result.
+  let waiting: Pattern[] = patterns.filter(
+    (pattern) => pattern.type === "filter",
+  );
+  let rows = bindings;
+  for (let index = 0; index <= others.length; index++) {
+    const later: Pattern[] = [];
+    for (const filter of waiting) {
+      if (
+        index === others.length ||
+        (filter.type === "filter" &&
+          filterIsReady(filter.expression, rows, scope.limits))
+      ) {
+        rows = evaluateExistsPattern(state, filter, rows, scope);
+      } else {
+        later.push(filter);
+      }
     }
+    waiting = later;
+    if (index === others.length || rows.length === 0) {
+      return rows;
+    }
+    const startsJoins =
+      isJoin(others[index]) && (index === 0 || !isJoin(others[index - 1]));
+    if (startsJoins && siblings.length > 0) {
+      rows = withSeeds(rows, joinsFrom(others, index), siblings, scope);
+    }
+    rows = evaluateExistsPattern(state, others[index], rows, scope);
   }
-  return result;
+  return rows;
 }
 
 /**
- * evaluateNestedGroup evaluates a nested group on its own: it sees the outer
- * solution, but not what the solutions before it bind. It may leave out rows
- * that are compatible with none of those solutions.
+ * evaluateNestedGroup evaluates a nested group on its own. Like every group
+ * inside EXISTS it starts from the outer solution, as `ContextSolution` does in
+ * the SPARQL 1.2 draft (§18.3.2.7), and does not see what its siblings bind.
  */
 export function evaluateNestedGroup(
   state: BgpState,
   patterns: Pattern[],
-  bindings: TermBinding[],
+  siblings: TermBinding[],
   scope: ExistsScope,
 ): TermBinding[] {
-  const inside = nestedScope(scope);
-  const others = patterns.filter((pattern) => pattern.type !== "filter");
-  const filters = patterns.filter((pattern) => pattern.type === "filter");
-  let rows: TermBinding[] = [{}];
-  others.forEach((pattern, index) => {
-    if (isJoin(pattern) && (index === 0 || !isJoin(others[index - 1]))) {
-      const seeds = seedRows(joinsFrom(others, index), bindings, scope.limits);
-      // Adding them must not cost more than reading the graph does.
-      const cost = rows.length * (seeds?.length ?? 0);
-      const free = Math.max(rows.length, seeds?.length ?? 0);
-      if (seeds !== null && cost <= Math.max(free, scope.candidates.length)) {
-        rows = innerJoin(rows, seeds, scope.limits) as unknown as TermBinding[];
-      }
-    }
-    rows = evaluateExistsPattern(state, pattern, rows, inside);
-  });
-  return evaluateExistsGroup(state, filters, rows, inside);
+  return evaluateExistsGroup(
+    state,
+    patterns,
+    [scope.solution],
+    scope,
+    siblings,
+  );
 }
 
 /** joinNestedGroup joins solutions with those of a nested group. */

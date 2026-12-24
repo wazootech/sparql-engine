@@ -17,12 +17,6 @@ import {
   groupPatterns,
   joinNestedGroup,
 } from "@/evaluator/evaluate-exists-group.ts";
-import {
-  agreeingRows,
-  subqueryScope,
-  visibleBinding,
-} from "@/evaluator/exists-outer.ts";
-import { readBoundTerm } from "@/evaluator/join-bindings.ts";
 import { existsTriples } from "@/evaluator/exists-triples.ts";
 import { existsGraph } from "@/evaluator/exists-graph.ts";
 import { existsQuery } from "@/evaluator/exists-query.ts";
@@ -54,7 +48,7 @@ export function evaluateExistsPattern(
         (binding) =>
           state.expressionEvaluator.filterPasses(
             pattern.expression,
-            visibleBinding(binding, scope),
+            binding,
             context,
           ),
         limits,
@@ -62,24 +56,20 @@ export function evaluateExistsPattern(
     case "graph":
       return existsGraph(state, pattern, bindings, scope);
     case "bind":
-      return mapBindingsArray(bindings, (binding) => {
-        const name = pattern.variable.value;
-        const visible = visibleBinding(binding, scope);
-        // A variable of the outer solution keeps its term.
-        const value =
-          readBoundTerm(visible, name) === undefined
-            ? state.expressionEvaluator.evaluate(
-                pattern.expression,
-                visible,
-                context,
-              )
-            : undefined;
-        const extended = extendSolution(binding, name, value, limits);
-        limits?.blankNodes.keep(visible, extended);
-        return extended;
-      });
+      return mapBindingsArray(bindings, (binding) =>
+        extendSolution(
+          binding,
+          pattern.variable.value,
+          state.expressionEvaluator.evaluate(
+            pattern.expression,
+            binding,
+            context,
+          ),
+          limits,
+        ),
+      );
     case "values":
-      return agreeingRows(joinValues(bindings, pattern.values, limits), scope);
+      return joinValues(bindings, pattern.values, limits);
     case "optional": {
       // The OPTIONAL group's own FILTER expressions are hoisted out and
       // evaluated against each merged binding (left joined with right), so
@@ -96,11 +86,10 @@ export function evaluateExistsPattern(
         }
       }
       const right = evaluateNestedGroup(state, innerPatterns, bindings, scope);
-      const filter = optionalExpressionFilter(state, filters, context);
       return leftJoin(
         bindings,
         right,
-        filter && ((merged) => filter(visibleBinding(merged, scope))),
+        optionalExpressionFilter(state, filters, context),
         limits,
       ) as unknown as TermBinding[];
     }
@@ -132,10 +121,7 @@ export function evaluateExistsPattern(
     case "group":
       return joinNestedGroup(state, pattern.patterns, bindings, scope);
     case "query":
-      return agreeingRows(
-        existsQuery(state, pattern, bindings, subqueryScope(scope, pattern)),
-        scope,
-      );
+      return existsQuery(state, pattern, bindings, scope);
     default:
       throw new Error(
         `Unsupported graph pattern inside EXISTS: ` + patternType,

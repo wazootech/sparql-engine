@@ -38,10 +38,8 @@ export interface ExistsScope {
   quads: RdfQuad[];
   baseIri: string | undefined;
   limits: ExecutionLimits | undefined;
-  /** solution is the outer solution of the probe. */
+  /** solution is the outer solution, which every group of the probe starts from. */
   solution: TermBinding;
-  /** nested tells that the rows do not hold the outer solution's terms. */
-  nested: boolean;
 }
 
 /**
@@ -66,7 +64,6 @@ export function existsScope(
     baseIri,
     limits,
     solution: {},
-    nested: false,
   };
 }
 

@@ -92,6 +92,30 @@ export function probeQuadIndex(
     (limits?.termSize(predicate) ?? 0) +
     (limits?.termSize(object) ?? 0);
   limits?.countWork(1 + size / 16);
+  const bucket = smallestBucket(index, subject, predicate, object, limits);
+  if (bucket === null) {
+    return candidates;
+  }
+  limits?.countWork(bucket.length * (1 + size / 256));
+  return bucket.filter(
+    (item) =>
+      (subject === null || sameRdfTerm(item.subject, subject)) &&
+      (predicate === null || sameRdfTerm(item.predicate, predicate)) &&
+      (object === null || sameRdfTerm(item.object, object)),
+  );
+}
+
+/**
+ * smallestBucket returns the fewest quads that one constrained position gives,
+ * or null when none is constrained.
+ */
+export function smallestBucket(
+  index: QuadIndex,
+  subject: RdfTerm | null,
+  predicate: RdfTerm | null,
+  object: RdfTerm | null,
+  limits?: ExecutionLimits,
+): RdfQuad[] | null {
   const options: RdfQuad[][] = [];
   // Nothing matches once one position has no quads, so the others need no key.
   if (subject !== null) {
@@ -112,16 +136,6 @@ export function probeQuadIndex(
       return [];
     }
   }
-  if (options.length === 0) {
-    return candidates;
-  }
   options.sort((a, b) => a.length - b.length);
-  const bucket = options[0];
-  limits?.countWork(bucket.length * (1 + size / 256));
-  return bucket.filter(
-    (item) =>
-      (subject === null || sameRdfTerm(item.subject, subject)) &&
-      (predicate === null || sameRdfTerm(item.predicate, predicate)) &&
-      (object === null || sameRdfTerm(item.object, object)),
-  );
+  return options.length === 0 ? null : options[0];
 }

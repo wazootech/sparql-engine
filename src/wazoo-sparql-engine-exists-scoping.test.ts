@@ -5,15 +5,17 @@ import { test } from "node:test";
 
 /**
  * Which variables an EXISTS pattern sees: the outer solution's at every depth,
- * but never what a sibling of a nested group binds. Oxigraph and Comunica give
- * the same rows for every case here, except where a case says otherwise.
+ * but never what a sibling of a nested group binds. Every group starts from the
+ * outer solution, as in the SPARQL 1.2 draft (§18.3.2.7). Oxigraph gives the
+ * same rows for every case here, and so does Comunica except where a case says
+ * otherwise.
  */
 
 const PREFIX = "PREFIX : <http://e/> ";
 
 const DATA =
   "INSERT DATA { :a :v 1 . :b :v 2 . :c :v 3 . :a :p :b . :b :p :c . " +
-  ":c :q :a . :b :q :b . GRAPH :g1 { :a :v 1 . :b :p :a } GRAPH :g2 { :b :v 2 } }";
+  ":c :q :a . :b :q :b . :a :w :g1 . :b :w :nog . GRAPH :g1 { :a :v 1 . :b :p :a } GRAPH :g2 { :b :v 2 } }";
 
 /** Case is an EXISTS body and the ?x of :a, :b and :c for which it holds. */
 interface Case {
@@ -91,6 +93,27 @@ testCases("FILTER position", [
     holds: "b",
   },
   {
+    name: "a BOUND waits for its variable",
+    body: `FILTER(!BOUND(?w)) ${LATER}`,
+    holds: "",
+  },
+  {
+    name: "a COALESCE waits for its variable",
+    body: `FILTER(COALESCE(?w, 3) = 3) ${LATER}`,
+    holds: "b",
+  },
+  {
+    name: "an IF waits for the variables of both results",
+    body: `FILTER(IF(?x = :a, ?w = 2, ?w = 1)) ${LATER}`,
+    holds: "a",
+  },
+  {
+    // Comunica gives no rows.
+    name: "it waits for a variable that an OPTIONAL leaves unbound",
+    body: "?y :v ?w OPTIONAL { ?y :q ?z } FILTER(?z = :b) ?y :p ?z",
+    holds: "abc",
+  },
+  {
     name: "first inside a nested group",
     body: "{ FILTER(?w > ?v) ?y :v ?w }",
     holds: "ab",
@@ -164,11 +187,23 @@ testCases("MINUS", [
     body: "?y :v ?w MINUS { ?y :v ?z FILTER(?w > 0) }",
     holds: "abc",
   },
+  // Both sides hold the outer solution, so they always share a variable. The
+  // draft says so, and https://github.com/w3c/sparql-query/issues/441 asks
+  // whether it should. Comunica compares only what the two sides bind.
   {
-    // Oxigraph removes :a too, and Comunica also keeps :b.
-    name: "a variable that it does not bind removes nothing",
+    name: "both sides hold the outer variables that they match",
     body: "?x :p ?z MINUS { OPTIONAL { ?x :q ?k } }",
+    holds: "",
+  },
+  {
+    name: "both sides hold the outer variables in a nested group",
+    body: "?x :v ?w { ?y :p ?z MINUS { ?x :q ?k } }",
     holds: "a",
+  },
+  {
+    name: "both sides hold the outer variables that neither matches",
+    body: "?y :v ?w MINUS { ?s :q ?t }",
+    holds: "",
   },
 ]);
 
@@ -188,6 +223,16 @@ testCases("GRAPH", [
     body: "GRAPH ?g { { ?k :v ?w FILTER(?w > ?v) } UNION { ?x :p ?w } }",
     holds: "ab",
   },
+  {
+    name: "an outer variable that names no graph has no solution",
+    body: "{ ?x :w ?g GRAPH ?g { OPTIONAL { ?s :v ?o } } } UNION { ?x :none ?g }",
+    holds: "a",
+  },
+  {
+    name: "a sibling's variable that names no graph has no solution",
+    body: "?x :w ?g { GRAPH ?g { OPTIONAL { ?s :v ?o } } }",
+    holds: "a",
+  },
 ]);
 
 testCases("subquery", [
@@ -202,7 +247,29 @@ testCases("subquery", [
     holds: "a",
   },
   {
-    // Comunica also puts the outer term into variables that are not projected.
+    // Comunica gives no rows.
+    name: "a SELECT expression sees a projected outer variable",
+    body: "{ SELECT ?v (MAX(?w > ?v) AS ?m) { ?y :v ?w } GROUP BY ?v } FILTER(?m)",
+    holds: "ab",
+  },
+  {
+    name: "a HAVING sees a projected outer variable",
+    body: "{ SELECT ?v { ?y :v ?w } GROUP BY ?v HAVING(MAX(?w) > ?v) }",
+    holds: "ab",
+  },
+  {
+    name: "an ORDER BY with LIMIT sees a projected outer variable",
+    body: "{ SELECT ?v ?y { ?y :v ?w } ORDER BY DESC(?w = ?v) LIMIT 1 } FILTER(?y = ?x)",
+    holds: "abc",
+  },
+  {
+    // Comunica gives every row.
+    name: "an expression named after an outer variable is compared with it",
+    body: "{ SELECT (?w + 1 AS ?v) { ?y :v ?w } }",
+    holds: "bc",
+  },
+  {
+    // Our choice, like Oxigraph's. The draft and Comunica show it here too.
     name: "a FILTER does not see an outer variable that is not projected",
     body: "{ SELECT ?y { ?y :v ?w FILTER(?w > ?v) } }",
     holds: "",

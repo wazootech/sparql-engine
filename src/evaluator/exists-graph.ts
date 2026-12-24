@@ -10,7 +10,6 @@ import type { TermBinding } from "@/evaluator/join.ts";
 import { sparqlTermToRdfTerm } from "@/term/mod.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { joinNestedGroup } from "@/evaluator/evaluate-exists-group.ts";
-import { visibleBinding } from "@/evaluator/exists-outer.ts";
 
 /** existsGraph probes named graphs within an EXISTS expression. */
 export function existsGraph(
@@ -40,21 +39,22 @@ export function existsGraph(
     // enumerated and ?g bound per match.
     const result: TermBinding[] = [];
     for (const binding of bindings) {
-      const bound = readBoundTerm(visibleBinding(binding, scope), name.value);
+      const bound = readBoundTerm(binding, name.value);
       if (bound === undefined) {
         limits?.countWork(quads.length);
       }
       const graphs: RdfTerm[] =
         bound === undefined ? namedGraphTerms(quads) : [bound];
       for (const graphTerm of graphs) {
+        const inside = graphScope(scope, graphTerm);
+        // A bound term may name no graph, and then not even `{}` matches. A
+        // partial snapshot holds a whole graph where a body needs no match.
+        if (inside.candidates.length === 0) {
+          continue;
+        }
         const row: TermBinding = { ...binding, [name.value]: graphTerm };
         limits?.countRow(row);
-        const inner = joinNestedGroup(
-          state,
-          pattern.patterns,
-          [row],
-          graphScope(scope, graphTerm),
-        );
+        const inner = joinNestedGroup(state, pattern.patterns, [row], inside);
         for (const innerBinding of inner) {
           result.push(innerBinding);
         }
@@ -69,6 +69,6 @@ export function existsGraph(
 
 /** graphScope moves a scope to another graph and keeps its outer solution. */
 function graphScope(scope: ExistsScope, graph: RdfTerm): ExistsScope {
-  const { solution, nested, baseIri, limits } = scope;
-  return { ...existsScope(scope, graph, baseIri, limits), solution, nested };
+  const { solution, baseIri, limits } = scope;
+  return { ...existsScope(scope, graph, baseIri, limits), solution };
 }

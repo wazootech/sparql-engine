@@ -11,7 +11,6 @@ import {
   scanPathEntrySync,
 } from "@/evaluator/join.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
-import { withOuterTerms } from "@/evaluator/exists-outer.ts";
 import { expandReifiedTriples, isReifiesPattern } from "@/evaluator/reified.ts";
 
 /** existsTriples joins triples and property paths over the scoped snapshot. */
@@ -21,7 +20,7 @@ export function existsTriples(
   scope: ExistsScope,
 ): TermBinding[] {
   const { candidates, graph, index, limits } = scope;
-  let result = withOuterTerms(pattern, bindings, scope);
+  let result = bindings;
   for (const triple of expandReifiedTriples(pattern.triples)) {
     if (isPropertyPath(triple.predicate)) {
       // Property paths inside EXISTS evaluate synchronously over the

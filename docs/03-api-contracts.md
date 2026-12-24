@@ -307,10 +307,22 @@ projection) with the current graph scope, so EXISTS works uniformly in every
 expression position — nested `&&`, inside OPTIONAL, EXISTS-inside-EXISTS, and
 subqueries inside EXISTS.
 
-The outer solution is visible at every depth of the pattern (SPARQL 1.1 §18.6),
-including in a `FILTER` or `BIND` of a nested group, a `UNION` branch, `OPTIONAL`,
-`MINUS` or `GRAPH`. What a sibling of that group binds is not visible there, and
-a subquery sees only the outer variables it projects.
+Every group of the pattern starts from the outer solution, as in the
+[SPARQL 1.2 draft](https://www.w3.org/TR/sparql12-query/#sparqlAlgebraEval)
+(§18.3.2.7 and §18.6.2). So a `FILTER` or `BIND` sees it at every depth: in a
+nested group, a `UNION` branch, `OPTIONAL`, `MINUS` or `GRAPH`. What a sibling of
+that group binds is not visible there. Three effects are worth knowing:
+
+- Both sides of a `MINUS` hold the outer solution, so they always share a variable.
+  `EXISTS { ?a :p ?b MINUS { ?c :q ?d } }` is false once `:q` has a match
+  ([w3c/sparql-query#441](https://github.com/w3c/sparql-query/issues/441) is open
+  about this).
+- A subquery sees only the outer variables it projects, in its `WHERE`, `SELECT`,
+  `HAVING` and `ORDER BY`. This is our choice, and Oxigraph's: the draft shows it
+  all of them
+  ([w3c/sparql-query#475](https://github.com/w3c/sparql-query/issues/475)).
+- A `BIND` onto a variable of the outer solution changes nothing. The draft leaves
+  it undefined.
 
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +

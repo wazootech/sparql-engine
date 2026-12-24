@@ -1,53 +1,79 @@
 import { CountedKeys } from "@/evaluator/counted-keys.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { termsOf } from "@/evaluator/exists-outer.ts";
-import { joinKey } from "@/evaluator/join-bindings.ts";
+import { largestRead } from "@/evaluator/exists-read-size.ts";
+import type { ExistsScope } from "@/evaluator/exists-scope.ts";
+import { copyBoundTerm, joinKey } from "@/evaluator/join-bindings.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
+import { innerJoin } from "@/evaluator/join.ts";
 import type { Pattern } from "@/parser/ast.ts";
 import type { ValuePatternRow } from "@/parser/ast-expressions.ts";
 import { addInScope, addTermVariables } from "@/parser/sparql-scope.ts";
 
 /**
- * A nested group is evaluated on its own and then joined with the solutions
- * before it, of which EXISTS mostly has one. Seeds are the terms that those
- * solutions hold for variables that a run of joins in the group always binds.
+ * A nested group is evaluated on its own and then joined with its siblings, the
+ * solutions before it, of which EXISTS mostly has one. Seeds are the terms that
+ * the siblings hold for variables that a run of joins in the group always binds.
  * Added just before that run, they let it look its matches up instead of reading
- * them all. seedRows returns null when there are no such variables.
+ * them all.
  *
  * That leaves out only rows that would not join later. It shows the group
  * nothing of its siblings, as the joins bind those variables before an
  * expression, OPTIONAL or MINUS can use them. No row comes twice, as seeds are
  * distinct and every row holds all the terms of its seed.
  */
-export function seedRows(
+
+/** withSeeds adds seeds to a group's rows, unless that would cost more. */
+export function withSeeds(
+  rows: TermBinding[],
   joins: Pattern[],
-  bindings: TermBinding[],
-  limits: ExecutionLimits | undefined,
-): TermBinding[] | null {
-  if (bindings.length === 0) {
-    return [];
-  }
+  siblings: TermBinding[],
+  scope: ExistsScope,
+): TermBinding[] {
+  const { limits, solution } = scope;
   const names = new Set<string>();
   for (const name of alwaysBound(joins)) {
-    limits?.countWork(bindings.length);
-    if (bindings.every((binding) => binding[name] !== undefined)) {
-      names.add(name);
+    // Every row holds the terms of the outer solution already.
+    if (solution[name] === undefined) {
+      limits?.countWork(siblings.length);
+      if (siblings.every((sibling) => sibling[name] !== undefined)) {
+        names.add(name);
+      }
     }
   }
-  if (names.size === 0) {
-    return null;
+  if (
+    names.size === 0 ||
+    (siblings.length > 1 && siblings.length > largestRead(joins, names, scope))
+  ) {
+    return rows;
   }
+  const seeds = distinctTerms(siblings, names, limits);
+  const pairs = rows.length * seeds.length;
+  const free = Math.max(rows.length, seeds.length, scope.candidates.length);
+  return pairs > free
+    ? rows
+    : (innerJoin(rows, seeds, limits) as unknown as TermBinding[]);
+}
+
+/** distinctTerms returns the terms that rows hold for some variables. */
+function distinctTerms(
+  rows: TermBinding[],
+  names: Set<string>,
+  limits: ExecutionLimits | undefined,
+): TermBinding[] {
   const keyed = [...names];
   const seen = new CountedKeys(limits);
-  const seeds: TermBinding[] = [];
-  for (const binding of bindings) {
-    const seed = termsOf(binding, names);
-    if (seen.add(limits?.rowSize(seed) ?? 0, () => joinKey(seed, keyed))) {
-      limits?.countRow(seed);
-      seeds.push(seed);
+  const distinct: TermBinding[] = [];
+  for (const row of rows) {
+    const terms: TermBinding = {};
+    for (const name of keyed) {
+      copyBoundTerm(row, terms, name);
+    }
+    if (seen.add(limits?.rowSize(terms) ?? 0, () => joinKey(terms, keyed))) {
+      limits?.countRow(terms);
+      distinct.push(terms);
     }
   }
-  return seeds;
+  return distinct;
 }
 
 /** joinsFrom returns the run of joins that starts at an index. */
