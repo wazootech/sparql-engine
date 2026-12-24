@@ -138,6 +138,42 @@ test("random patterns match what they match in Oxigraph", async () => {
   );
 });
 
+test("random EXISTS patterns match on a store with only match()", async () => {
+  let trueRows = 0;
+  await fc.assert(
+    fc.asyncProperty(statement, statement, fc.nat(), async (a, b, index) => {
+      const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
+      // Every other run keeps all triples, so both answers occur.
+      if (index % 2 === 0) quads.splice(index % quads.length, 1);
+      const inner = new MemoryStore(quads);
+      const external = {
+        match: (...terms: Parameters<MemoryStore["match"]>) =>
+          inner.match(...terms),
+      } as unknown as MemoryStore;
+      const oxigraph = oxigraphOf(quads);
+      const open = a.replaceAll(":a", "?v");
+      for (const query of [
+        `SELECT * { VALUES ?v { :a :b :c :d } FILTER EXISTS { ${open} } }`,
+        `SELECT * { VALUES ?v { :a :b :c :d } FILTER NOT EXISTS { ${a} } }`,
+      ]) {
+        const expected = oxigraph.query(PREFIXES + query) as unknown[];
+        trueRows += expected.length;
+        for (const store of [inner, external]) {
+          const found = await run(store, query);
+          assert.ok(found.kind === "select");
+          assert.equal(
+            found.data.results.bindings.length,
+            expected.length,
+            `${store === inner ? "MemoryStore" : "only match()"}: ${query}`,
+          );
+        }
+      }
+    }),
+    { numRuns: 300, seed: 416 },
+  );
+  assert.ok(trueRows > 0);
+});
+
 test("random DELETE templates remove what Oxigraph removes", async () => {
   await fc.assert(
     fc.asyncProperty(namedStatement, namedStatement, async (a, b) => {
