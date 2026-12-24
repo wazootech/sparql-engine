@@ -691,10 +691,10 @@ answer. Treat them as the operator's responsibility:
   still pays the scan (streaming is tracked as
   [#74](https://github.com/wazootech/sparql-engine/issues/74)).
 - **Correlated EXISTS over broad scopes.** EXISTS reads each pattern inside it
-  once per query, narrowed only by the constants written there, and probes touch only the candidate bucket — but a correlated
-  `FILTER EXISTS { ?s <knows> ?who }` whose correlation variable is bound
-  _outside_ the EXISTS still runs once per outer solution. Bind the correlation
-  variable in the outer query.
+  once per query, narrowed only by the constants written there, and probes touch
+  only the candidate bucket — but a correlated `FILTER EXISTS { ?s <knows> ?who }`
+  whose correlation variable is bound _outside_ the EXISTS still runs once per
+  outer solution. Bind the correlation variable in the outer query.
 - **Non-selective data shapes.** If every node is connected to every node, the
   compatible-candidate set for a join _is_ the whole right side, and no join
   strategy beats scanning it. Prefer selective predicates on the hot path —

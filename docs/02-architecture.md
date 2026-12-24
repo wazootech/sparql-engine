@@ -419,7 +419,8 @@ joins the pair set against the incoming bindings.
 - **EXISTS snapshot.** Queries containing `EXISTS`/`NOT EXISTS` resolve a
   synchronous snapshot (`quads` +
   [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts))
-  once per group via `BgpEvaluator.prepareExistsIndex()` in `src/evaluator/bgp-evaluator.ts` — the **synchronous** `evaluateExists`
+  once per group via `BgpEvaluator.prepareExistsIndex()` in
+  `src/evaluator/bgp-evaluator.ts` — the **synchronous** `evaluateExists`
   hook probes it. The resolved snapshot is captured for the call and threaded
   explicitly through every EXISTS hook, so a concurrent `execute()` whose cache
   rebuilds can never swap it mid-evaluation (issue
