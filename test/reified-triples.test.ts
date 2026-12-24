@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { Store as OxigraphStore, type Quad as OxigraphQuad } from "oxigraph";
 import { parseTurtleQuads } from "@/parser/mod.ts";
 import type { RdfQuad } from "@/parser/rdf-terms.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
+import { namedStatement, statement } from "./reified-triples-arbitrary.ts";
 import { isomorphicMultiset } from "./w3c/compare.ts";
 import { quadRecords } from "./w3c/result-file.ts";
 
@@ -76,6 +78,26 @@ const EXPANSIONS = [
     ":x :y << << :s :p :o >> :b :c >> {| :d :e |}",
     "_:n rdf:reifies <<( :s :p :o )>> . _:m rdf:reifies <<( _:n :b :c )>> . :x :y _:m . _:a rdf:reifies <<( :x :y _:m )>> ; :d :e",
   ],
+  [
+    ":s :p :o {| :a :b |} {| :c :d |}",
+    ":s :p :o . _:n rdf:reifies <<( :s :p :o )>> ; :a :b . _:m rdf:reifies <<( :s :p :o )>> ; :c :d",
+  ],
+  [
+    ":s :p :o ~ {| :a :b |} ~ ~ :r",
+    ":s :p :o . _:n rdf:reifies <<( :s :p :o )>> ; :a :b . _:m rdf:reifies <<( :s :p :o )>> . :r rdf:reifies <<( :s :p :o )>>",
+  ],
+  [
+    ":x :y :z ~ :r {| :b :c |} ~ :r2 {| :d :e |}",
+    ":x :y :z . :r rdf:reifies <<( :x :y :z )>> ; :b :c . :r2 rdf:reifies <<( :x :y :z )>> ; :d :e",
+  ],
+  [
+    ":x :y :z ~ :r {| :b :c ~ :q {| :d :e |} |}",
+    ":x :y :z . :r rdf:reifies <<( :x :y :z )>> ; :b :c . :q rdf:reifies <<( :r :b :c )>> ; :d :e",
+  ],
+  [
+    ":x :y :z {| :b [ :c :d {| :e :f |} ] |}",
+    ":x :y :z . _:n rdf:reifies <<( :x :y :z )>> ; :b _:o . _:o :c :d . _:m rdf:reifies <<( _:o :c :d )>> ; :e :f",
+  ],
 ] as const;
 
 for (const [syntax, expected] of EXPANSIONS) {
@@ -84,34 +106,81 @@ for (const [syntax, expected] of EXPANSIONS) {
   });
 }
 
-const iri = fc.constantFrom(":a", ":b", ":c", ":d");
-const { term } = fc.letrec<{ term: string }>((tie) => ({
-  term: fc.oneof(
-    { maxDepth: 2 },
-    iri,
-    fc
-      .tuple(tie("term"), iri, tie("term"), fc.option(iri))
-      .map(
-        ([s, p, o, r]) => `<< ${s} ${p} ${o}${r === null ? "" : ` ~ ${r}`} >>`,
-      ),
-  ),
-}));
-const annotation = fc.oneof(
-  fc.constant(""),
-  iri.map((name) => `~ ${name}`),
-  fc.tuple(iri, term).map(([p, o]) => `{| ${p} ${o} |}`),
-  fc.tuple(iri, iri, term).map(([r, p, o]) => `~ ${r} {| ${p} ${o} |}`),
-);
-const statement = fc
-  .tuple(term, iri, term, annotation)
-  .map((parts) => parts.join(" "));
+/** oxigraphOf loads quads in Oxigraph. */
+function oxigraphOf(quads: RdfQuad[]): OxigraphStore {
+  return new OxigraphStore(quads as unknown as OxigraphQuad[]);
+}
 
-test("random reified triples mean what they mean in Turtle", async () => {
+test("random statements mean what they mean in Turtle and Oxigraph", async () => {
   await fc.assert(
     fc.asyncProperty(statement, async (syntax) => {
       await assertMeans(syntax, syntax);
+      const oxigraph = new OxigraphStore();
+      oxigraph.update(`${PREFIXES} INSERT DATA { ${syntax} }`);
+      assertSame(oxigraph.match() as unknown as RdfQuad[], syntax, "Oxigraph");
+    }),
+    { numRuns: 300, seed: 416 },
+  );
+});
+
+test("random patterns match what they match in Oxigraph", async () => {
+  await fc.assert(
+    fc.asyncProperty(statement, statement, fc.nat(), async (a, b, index) => {
+      // One missing triple makes many of the patterns fail.
+      const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
+      quads.splice(index % quads.length, 1);
+      const found = await run(new MemoryStore(quads), `ASK { ${a} }`);
+      assert.ok(found.kind === "ask");
+      const expected = oxigraphOf(quads).query(`${PREFIXES} ASK { ${a} }`);
+      assert.equal(found.data.boolean, expected);
+    }),
+    { numRuns: 300, seed: 416 },
+  );
+});
+
+test("random DELETE templates remove what Oxigraph removes", async () => {
+  await fc.assert(
+    fc.asyncProperty(namedStatement, namedStatement, async (a, b) => {
+      const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
+      for (const request of [
+        `DELETE DATA { ${a} }`,
+        `DELETE { ${a} } WHERE {}`,
+      ]) {
+        const store = new MemoryStore(quads);
+        await run(store, request);
+        const oxigraph = oxigraphOf(quads);
+        oxigraph.update(PREFIXES + request);
+        assert.ok(
+          isomorphicMultiset(
+            quadRecords(contents(store)),
+            quadRecords(oxigraph.match() as unknown as RdfQuad[]),
+          ),
+          request,
+        );
+      }
     }),
     { numRuns: 150, seed: 416 },
+  );
+});
+
+test("two blocks match as in the example of SPARQL 1.2 section 4.3.2", async () => {
+  const block = (authority: string, date: string) =>
+    `{| :statedBy ${authority} ; :recorded "${date}" |}`;
+  const store = new MemoryStore(
+    parseTurtleQuads(
+      `${PREFIXES} :p :name "Alice" ${block(":x", "2021-02-01")} ${block(":y", "2021-07-07")} .`,
+    ),
+  );
+  const found = await run(
+    store,
+    `SELECT ?person ?authority1 ?authority2 { ?person :name "Alice" ${block("?authority1", "2021-02-01")} ${block("?authority2", "2021-07-07")} }`,
+  );
+  assert.ok(found.kind === "select");
+  assert.deepEqual(
+    found.data.results.bindings.map((row) =>
+      [row.person, row.authority1, row.authority2].map((term) => term?.value),
+    ),
+    [["http://e/p", "http://e/x", "http://e/y"]],
   );
 });
 
