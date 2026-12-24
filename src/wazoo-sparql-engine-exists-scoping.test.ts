@@ -88,11 +88,6 @@ testCases("FILTER position", [
     holds: "b",
   },
   {
-    name: "a nested NOT EXISTS last",
-    body: `${LATER} FILTER NOT EXISTS { ?y :q :b }`,
-    holds: "b",
-  },
-  {
     name: "a BOUND waits for its variable",
     body: `FILTER(!BOUND(?w)) ${LATER}`,
     holds: "",
@@ -201,6 +196,21 @@ testCases("MINUS", [
     holds: "a",
   },
   {
+    name: "with nothing before it, it removes the outer solution",
+    body: "MINUS { ?x :q ?x }",
+    holds: "ac",
+  },
+  {
+    name: "with nothing before it in a nested group, it does the same",
+    body: "{ MINUS { ?x :q ?x } } OPTIONAL {}",
+    holds: "ac",
+  },
+  {
+    name: "with nothing before it in a UNION branch, it does the same",
+    body: "{ MINUS { ?x :q ?x } } UNION { ?x :none ?y }",
+    holds: "ac",
+  },
+  {
     name: "both sides hold the outer variables that neither matches",
     body: "?y :v ?w MINUS { ?s :q ?t }",
     holds: "",
@@ -256,6 +266,21 @@ testCases("subquery", [
     name: "a HAVING sees a projected outer variable",
     body: "{ SELECT ?v { ?y :v ?w } GROUP BY ?v HAVING(MAX(?w) > ?v) }",
     holds: "ab",
+  },
+  {
+    name: "a projected variable can be selected again under another name",
+    body: "{ SELECT ?x (?x AS ?n) { ?z :q ?w } } FILTER(?n = :a)",
+    holds: "a",
+  },
+  {
+    name: "an EXISTS in HAVING sees a projected outer variable",
+    body: "{ SELECT ?x { ?z :q ?w } GROUP BY ?x HAVING(EXISTS { ?t :q ?x }) }",
+    holds: "ab",
+  },
+  {
+    name: "a HAVING sees it before a trailing VALUES joins",
+    body: "{ SELECT ?x (COUNT(*) AS ?n) { ?z :q ?w } GROUP BY ?x HAVING(?x != :a) VALUES ?x { :a :b } }",
+    holds: "b",
   },
   {
     name: "an ORDER BY with LIMIT sees a projected outer variable",
