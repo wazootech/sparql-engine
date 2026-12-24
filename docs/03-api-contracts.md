@@ -236,6 +236,11 @@ bound argument is non-numeric; MIN/MAX use term ordering; decimal SUM is exact
 sources), `CLEAR`/`DROP` (`DEFAULT`/`NAMED`/`ALL`/`GRAPH`), `CREATE`, `ADD`,
 `COPY`, `MOVE` — all with `SILENT` where the grammar allows.
 
+RDF 1.2 allows a triple term only as an object. `INSERT DATA` throws if one is a
+subject, and `INSERT WHERE` leaves such a triple out. A store may still hold one
+from an earlier version: any `DELETE` removes it, but a `DELETE/INSERT` that would
+delete it and leave out its replacement throws and changes nothing.
+
 ## Extensibility interfaces
 
 ### 1. Custom quad stores (the data boundary)
