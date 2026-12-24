@@ -65,6 +65,7 @@ function variables(value: Term, names: Set<string>): void {
 
 /** PlanGroup tracks which variables are available within one join chain. */
 export class PlanGroup {
+  private readonly subjects = new Set<string>();
   private readonly bound: Set<string>;
   private card: number;
   private started: boolean;
@@ -114,7 +115,14 @@ export class PlanGroup {
       )
         this.plan.warnings.push({ code: "UNBOUND_PATTERN", pattern });
     }
-    if (this.started && ![...names].some((name) => this.bound.has(name)))
+    const sharedSubject =
+      subject.termType === "NamedNode" && this.subjects.has(subject.value);
+    if (subject.termType === "NamedNode") this.subjects.add(subject.value);
+    if (
+      this.started &&
+      !sharedSubject &&
+      ![...names].some((name) => this.bound.has(name))
+    )
       this.plan.warnings.push({ code: "CROSS_JOIN", pattern });
     this.plan.patterns.push({
       pattern,

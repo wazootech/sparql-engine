@@ -146,3 +146,24 @@ test("explain keeps connected estimates scoped to previously bound variables", a
   );
   assert.deepEqual(plan.warnings, []);
 });
+
+test("CROSS_JOIN distinguishes shared and unrelated fixed subjects", async () => {
+  const engine = fixture({ reorderPatterns: false });
+  const plan = await engine.explain({
+    query:
+      "SELECT * WHERE { <urn:ada> <urn:name> ?n . <urn:ada> <urn:tag> ?t . <urn:bob> <urn:tag> ?other }",
+  });
+  assert.deepEqual(plan.warnings, [
+    { code: "CROSS_JOIN", pattern: "<urn:bob> <urn:tag> ?other" },
+  ]);
+});
+
+test("an unrelated OPTIONAL can multiply rows without a warning", async () => {
+  const engine = fixture();
+  const query =
+    "SELECT * WHERE { ?s <urn:name> ?n OPTIONAL { ?x <urn:tag> ?t } }";
+  assert.deepEqual((await engine.explain({ query })).warnings, []);
+  const result = await engine.execute({ query });
+  assert.equal(result.kind, "select");
+  assert.equal(result.data.results.bindings.length, 2);
+});
