@@ -90,7 +90,14 @@ const cases: ReadCase[] = [
     ["? :name ? default", "? :p ? default"],
   ],
   holds("{ :a :none ?v } UNION { :a :p ?v }", ...at(":a :none ?", ":a :p ?")),
-  holds("OPTIONAL { :a :p ?v } MINUS { ?x :s ?y }", ...at("? ? ?")),
+  // Both sides of MINUS hold the outer ?n, so a match removes the row.
+  [
+    "MINUS with a match",
+    inside("OPTIONAL { :a :p ?v } MINUS { ?x :s ?y }"),
+    0,
+    [NAME_OF_A, ...at("? ? ?")],
+  ],
+  holds("OPTIONAL { :a :p ?v } MINUS { ?x :gone ?y }", ...at("? ? ?")),
   holds("?x :q ?y FILTER NOT EXISTS { ?y :p 1 }", ...at("? ? ?")),
   holds("GRAPH :g { ?x :p ?v }", "? :p ? :g"),
   holds("GRAPH ?g { ?x :p ?v }", "? :p ? ?"),

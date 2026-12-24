@@ -325,6 +325,31 @@ projection) with the current graph scope, so EXISTS works uniformly in every
 expression position — nested `&&`, inside OPTIONAL, EXISTS-inside-EXISTS, and
 subqueries inside EXISTS.
 
+Every group of the pattern starts from the outer solution, as in the
+[SPARQL 1.2 draft](https://www.w3.org/TR/sparql12-query/#sparqlAlgebraEval)
+(§18.3.2.7 and §18.6.2). So a `FILTER` or `BIND` sees it at every depth: in a
+nested group, a `UNION` branch, `OPTIONAL`, `MINUS` or `GRAPH`. What a sibling of
+that group binds is not visible there. Four effects are worth knowing:
+
+- Both sides of a `MINUS` hold the outer solution, so they share a variable
+  whenever it binds one. `EXISTS { ?a :p ?b MINUS { ?c :q ?d } }` is then false
+  once `:q` has a match
+  ([w3c/sparql-query#441](https://github.com/w3c/sparql-query/issues/441) is open
+  about this).
+- A subquery sees only the outer variables it projects, in its `WHERE`, `SELECT`,
+  `HAVING` and `ORDER BY`. This is our choice, and Oxigraph's: the draft shows it
+  all of them
+  ([w3c/sparql-query#475](https://github.com/w3c/sparql-query/issues/475)).
+- A `BIND` onto a variable of the outer solution is undefined in the draft. Anywhere
+  inside a `UNION` branch, `OPTIONAL`, the right side of `MINUS`, or a subquery that
+  projects the variable, it sets a value that must match the outer term when the rows
+  are joined. That holds in a nested group or a `GRAPH` there too. Outside those four,
+  it changes nothing.
+  So `MINUS { ?s :key ?n BIND(IRI(?n) AS ?x) }` excludes a computed `?x`.
+- A `FILTER` runs as soon as its variables are bound, so one that calls a custom
+  function that throws, or that is not registered, can fail a query whose pattern
+  matches nothing.
+
 The hooks evaluate against a **per-call snapshot**: `prepareExistsIndex()`
 returns `Promise<ExistsSnapshot>` (an internal `quads` +
 [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts)
