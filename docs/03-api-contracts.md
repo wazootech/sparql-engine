@@ -259,8 +259,13 @@ INSERT { GRAPH :new { :a :p 1 } }
 WHERE  { OPTIONAL { GRAPH :new { :a :p ?old } } }
 ```
 
-The same holds for `BIND`, `VALUES` and a subquery with `COUNT(*)` inside
-`GRAPH <g>`: write them outside it.
+Write `BIND` and `VALUES` outside `GRAPH <g>` too. For `COUNT(*)`, put `GRAPH`
+inside the subquery, or it counts the default graph:
+
+```sparql
+# Binds ?n to 1 while <g> has no quads.
+{ SELECT (COUNT(*) + 1 AS ?n) { GRAPH <g> { ?s ?p ?o } } }
+```
 
 RDF 1.2 allows a triple term only as an object. `INSERT DATA` throws if one is a
 subject, and `INSERT WHERE` leaves such a triple out. A store may still hold one

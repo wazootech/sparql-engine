@@ -35,6 +35,13 @@ export class ExistsReads {
 
   public constructor(private readonly dataset: RdfSource<RdfQuad>) {}
 
+  /** kept returns the last snapshot, or null if the store changed since. */
+  public kept(): ExistsSnapshot | null {
+    return storeVersion(this.dataset) === this.version
+      ? (this.latest?.snapshot ?? null)
+      : null;
+  }
+
   /**
    * snapshot returns a snapshot that holds every quad of the scans, and maybe
    * others. A MemoryStore ignores them and gives the whole dataset, which costs

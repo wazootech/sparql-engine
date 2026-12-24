@@ -16,8 +16,8 @@ import { sameRdfTerm } from "@/term/mod.ts";
 /**
  * graphExists reports whether the graph of a scope is a named graph of the
  * dataset. RDF/JS stores have no empty graphs, so in a store it is one that
- * holds a quad. The reads already made answer when they can, the group's EXISTS
- * snapshot included; otherwise this reads until the first quad.
+ * holds a quad. The reads already made answer when they can, an EXISTS snapshot
+ * included; otherwise this reads until the first quad.
  */
 export async function graphExists(
   scope: GraphScopedStore,

@@ -166,6 +166,11 @@ export class BgpEvaluator {
     return this.existsReads.snapshot(collectScans, limits);
   }
 
+  /** keptExistsSnapshot returns what EXISTS last read, if it is still current. */
+  public keptExistsSnapshot(): ExistsSnapshot | null {
+    return this.existsReads.kept();
+  }
+
   /**
    * prepareQueryExistsIndex does the same for a whole query, WHERE clause and
    * the projection, GROUP BY, HAVING and ORDER BY expressions together, so that

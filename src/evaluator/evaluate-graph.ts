@@ -82,7 +82,11 @@ export async function evaluateGraph(
     if (
       graphName.termType === "NamedNode" &&
       inner.length > 0 &&
-      !(await graphExists(scopedStore, scope.snapshot, limits))
+      !(await graphExists(
+        scopedStore,
+        scope.snapshot ?? state.evaluator.keptExistsSnapshot(),
+        limits,
+      ))
     ) {
       continue;
     }

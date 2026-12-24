@@ -117,6 +117,13 @@ test("holdsQuad reads again only when the quad it found is changed", async () =>
   }
 });
 
+test("the quad found in one graph says nothing about another", async () => {
+  const pending = new PendingChangesStore(matchOnly(storeOf(1)));
+  assert.equal(await pending.holdsQuad(graph), true);
+  assert.equal(await pending.holdsQuad(namedNode("http://e/missing")), false);
+  assert.equal(await pending.holdsQuad(graph), true);
+});
+
 /** callsOf runs operations in one transaction and counts the match() calls. */
 async function callsOf(memory: MemoryStore, operations: string[]) {
   const store = matchOnly(memory);

@@ -176,22 +176,27 @@ test("updates see a named graph while it holds a quad", async () => {
 
     // The same through a transaction over a store that has only match().
     const memory = await loadedStore();
-    const engine = new WazooSparqlEngine({
-      store: countingStore(memory).store,
-      createTransaction: () => {
-        const changes = new MemoryTransaction(memory);
-        return {
-          add: (quad) => changes.add(quad),
-          delete: (quad) => changes.delete(quad),
-          commit: () => Promise.resolve(changes.commit()),
-          rollback: () => {},
-        };
-      },
-    });
-    await engine.execute({ query: PREFIX + update });
+    await updateThrough(memory, update);
     assert.equal(await wroteMarker(memory), inserted, update);
   }
 });
+
+/** updateThrough updates a store in a transaction and reads it by match(). */
+async function updateThrough(memory: MemoryStore, update: string) {
+  const engine = new WazooSparqlEngine({
+    store: countingStore(memory).store,
+    createTransaction: () => {
+      const changes = new MemoryTransaction(memory);
+      return {
+        add: (quad) => changes.add(quad),
+        delete: (quad) => changes.delete(quad),
+        commit: () => Promise.resolve(changes.commit()),
+        rollback: () => {},
+      };
+    },
+  });
+  await engine.execute({ query: PREFIX + update });
+}
 
 /** wroteMarker reports whether an update inserted `:x :y 1` into any graph. */
 const wroteMarker = (store: RdfStore) =>
@@ -222,6 +227,9 @@ test("EXISTS checks graphs without another read", async () => {
     ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :missing {}", [], 2],
     // EXISTS read all of :missing, which shows that it holds no quad.
     ["GRAPH :missing { FILTER NOT EXISTS { ?s ?p ?o } }", [], 1],
+    // A read of another whole graph, or of one predicate, shows nothing.
+    ["FILTER NOT EXISTS { :zz ?p ?o . ?s :none ?o } GRAPH :g {}", [""], 2],
+    ["GRAPH :g { FILTER NOT EXISTS { ?s :none ?o } }", [""], 2],
     // What EXISTS read answers for the GRAPH next to it.
     ["FILTER EXISTS { GRAPH :g {} } GRAPH :g {}", [""], 1],
     // The narrow read for EXISTS found nothing, and :g still exists.
@@ -238,6 +246,41 @@ test("EXISTS checks graphs without another read", async () => {
     assert.deepEqual(found, expected, pattern);
     assert.equal(reads.scans, scans, pattern);
   }
+});
+
+test("a check uses what EXISTS read last, while the store is the same", async () => {
+  const memory = await loadedStore();
+  const exists = "(EXISTS { GRAPH :g { ?s ?p ?o } } AS ?e)";
+  const { store, reads } = countingStore(memory);
+  const query = `SELECT ${exists} { GRAPH :g {} }`;
+  assert.deepEqual(await rows(store, query), ["e=true"]);
+  assert.equal(reads.scans, 1);
+
+  // A store with a version keeps the snapshot for the next request.
+  const versioned = countingStore(memory);
+  Object.defineProperty(versioned.store, "version", {
+    get: () => memory.version,
+  });
+  const engine = new WazooSparqlEngine({ store: versioned.store });
+  const ask = async (pattern: string) => {
+    const result = await engine.execute({ query: `${PREFIX}ASK ${pattern}` });
+    return result.kind === "ask" && result.data.boolean;
+  };
+  assert.equal(await ask("{ FILTER EXISTS { GRAPH :g { ?s ?p ?o } } }"), true);
+  assert.equal(await ask("{ GRAPH :g {} }"), true);
+  assert.equal(versioned.reads.scans, 1);
+  assert.equal(await ask("FROM NAMED :h { GRAPH :g {} }"), false);
+  await run(memory, "CLEAR GRAPH :g");
+  assert.equal(await ask("{ GRAPH :g {} }"), false);
+
+  // Each operation of an update sees what the ones before it wrote.
+  const later = await loadedStore();
+  await updateThrough(
+    later,
+    `INSERT { :k :p 1 } WHERE { FILTER EXISTS { GRAPH :g { ?s ?p ?o } } } ;
+     CLEAR GRAPH :g ; INSERT { :x :y 1 } WHERE { GRAPH :g {} }`,
+  );
+  assert.equal(await wroteMarker(later), false);
 });
 
 test("a MemoryStore subclass may have its own graphNames", async () => {
