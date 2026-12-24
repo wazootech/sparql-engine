@@ -82,10 +82,13 @@ test("DELETE/INSERT fails before it loses a replacement", async () => {
     `DELETE { ${TERM} :b ?o } INSERT { ${TERM} :b2 ?o } WHERE { ?s :b ?o }`,
     "DELETE { ?s :b ?o } INSERT { :a :b2 <<(?s :b ?o)>> } WHERE { ?s :b ?o }",
   ]) {
-    const store = new MemoryStore(OLD_QUADS);
-    const before = contents(store);
-    assert.match(await update(store, request), /would lose data/, request);
-    assert.deepEqual(contents(store), before, request);
+    // Whichever triple is found first, neither may be deleted.
+    for (const quads of [OLD_QUADS, [...OLD_QUADS].reverse()]) {
+      const store = new MemoryStore(quads);
+      const before = contents(store);
+      assert.match(await update(store, request), /would lose data/, request);
+      assert.deepEqual(contents(store), before, request);
+    }
   }
 });
 
