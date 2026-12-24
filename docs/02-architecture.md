@@ -57,7 +57,7 @@ SPARQL string (request.query)
                   ▼
 ┌────────────────────────────────────────────────────────────────────┐
 │ applySelectPipeline()  src/evaluator/select-pipeline.ts            │
-│   VALUES join → GROUP BY/aggregates → HAVING → ORDER BY →          │
+│   GROUP BY/aggregates → HAVING → VALUES join → ORDER BY →          │
 │   projection → DISTINCT/REDUCED → OFFSET → LIMIT                   │
 └─────────────────┬──────────────────────────────────────────────────┘
                   ▼

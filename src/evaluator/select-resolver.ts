@@ -9,7 +9,8 @@ import { aggregateValue } from "@/evaluator/aggregate.ts";
 
 /**
  * aggregateResolver returns the aggregate resolver for a grouped solution:
- * each aggregate expression evaluates over the group's raw solutions.
+ * each aggregate expression evaluates over the group's raw solutions, and only
+ * once for all the solutions that share `aggregates`.
  */
 export function aggregateResolver(
   solution: SelectSolution,
@@ -20,12 +21,19 @@ export function aggregateResolver(
   if (group === null) {
     return () => undefined;
   }
-  return (aggregate) =>
-    aggregateValue(
+  const known = solution.aggregates;
+  return (aggregate) => {
+    if (known?.has(aggregate)) {
+      return known.get(aggregate);
+    }
+    const value = aggregateValue(
       aggregate,
       group,
       (expression, binding) =>
         expressionEvaluator.evaluate(expression, binding, context),
       context?.limits,
     );
+    known?.set(aggregate, value);
+    return value;
+  };
 }

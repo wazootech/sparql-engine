@@ -21,6 +21,7 @@ import {
 import { parseDataFile } from "./data-file.ts";
 import { documentedDivergences } from "./divergences.ts";
 import type { W3cTestCase } from "./manifest.ts";
+import { parseResultSet, RS_RESULT_SET } from "./result-set.ts";
 
 /**
  * W3C_BASE is the canonical URL namespace the fixtures resolve against. Both
@@ -35,17 +36,6 @@ function canonicalUrl(category: string, file: string): string {
   return `${W3C_BASE}${category}/${file}`;
 }
 
-/**
- * W3C result-set vocabulary (rs:ResultSet / rs:solution / rs:binding /
- * rs:variable / rs:value), used to parse the reference representation of a
- * SELECT result for documented divergences.
- */
-const RS = "http://www.w3.org/2001/sw/DataAccess/tests/result-set#";
-const RS_RESULT_SET = RS + "ResultSet";
-const RS_SOLUTION = RS + "solution";
-const RS_BINDING = RS + "binding";
-const RS_VARIABLE = RS + "variable";
-const RS_VALUE = RS + "value";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 /**
@@ -301,7 +291,7 @@ export class W3cRunner {
    * compareReference validates a documented divergence against the W3C
    * reference result instead of Comunica, so a spec-correct wazoo result
    * passes even when Comunica lite is buggy. SELECT divergences compare
-   * against the rs:ResultSet reference up to blank-node isomorphism; update
+   * against the reference result set (.srx or rs:ResultSet) up to blank-node isomorphism; update
    * divergences with an empty mf:result compare the final store against an
    * empty store.
    */
@@ -333,7 +323,11 @@ export class W3cRunner {
       };
     }
 
-    const solutions = this.parseResultSetTtl(testCase, testCase.resultFile);
+    const solutions = parseResultSet(
+      testCase.resultFile,
+      this.fixtureText(testCase, testCase.resultFile),
+      canonicalUrl(testCase.category, testCase.resultFile),
+    );
     const wazooBindings = this.wazooSelectBindings(wazooResult);
     if (
       isomorphicMultiset(
@@ -383,72 +377,6 @@ export class W3cRunner {
       status: "gap",
       detail: `wazoo left ${quads.length} quad(s) after ${testCase.id}; the W3C reference (mf:result []) expects an empty store`,
     };
-  }
-
-  /**
-   * parseResultSetTtl parses an rs:ResultSet result file into canonical
-   * binding records — the W3C reference representation of a SELECT result.
-   * Each record maps variable name -> canonical term, matching the shape
-   * wazooSelectBindings and runComunicaSelect build from live results.
-   */
-  private parseResultSetTtl(
-    testCase: W3cTestCase,
-    file: string,
-  ): Record<string, CanonicalTerm>[] {
-    const parser = new N3Parser({
-      baseIRI: canonicalUrl(testCase.category, file),
-    });
-    const quads: rdfjs.Quad[] = parser.parse(this.fixtureText(testCase, file));
-    const store = new MemoryStore();
-    for (const quad of quads) {
-      store.addQuad(quad);
-    }
-
-    const resultSetQuad = store.getQuads(
-      null,
-      DataFactory.namedNode(RDF_TYPE),
-      DataFactory.namedNode(RS_RESULT_SET),
-      null,
-    )[0];
-    if (!resultSetQuad) {
-      throw new Error(`result file is not an rs:ResultSet: ${file}`);
-    }
-    const resultSet = resultSetQuad.subject;
-
-    const solutions: Record<string, CanonicalTerm>[] = [];
-    for (const solutionQuad of store.getQuads(
-      resultSet,
-      DataFactory.namedNode(RS_SOLUTION),
-      null,
-      null,
-    )) {
-      const record: Record<string, CanonicalTerm> = {};
-      for (const bindingQuad of store.getQuads(
-        solutionQuad.object,
-        DataFactory.namedNode(RS_BINDING),
-        null,
-        null,
-      )) {
-        const variable = store.getQuads(
-          bindingQuad.object,
-          DataFactory.namedNode(RS_VARIABLE),
-          null,
-          null,
-        )[0];
-        const value = store.getQuads(
-          bindingQuad.object,
-          DataFactory.namedNode(RS_VALUE),
-          null,
-          null,
-        )[0];
-        if (!variable || !value) {
-          continue;
-        }
-        record[variable.object.value] = canonicalizeRdfTerm(value.object);
-      }
-      solutions.push(record);
-    }
-    return solutions;
   }
 
   private async compareQuery(testCase: W3cTestCase): Promise<TestOutcome> {

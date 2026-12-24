@@ -107,7 +107,10 @@ export function addAllInScope(
 }
 
 /** addValuesInScope adds the variables of VALUES rows, written as `?name` keys. */
-function addValuesInScope(rows: ValuePatternRow[], into: Set<string>): void {
+export function addValuesInScope(
+  rows: ValuePatternRow[],
+  into: Set<string>,
+): undefined {
   for (const row of rows) {
     for (const key of Object.keys(row)) {
       into.add(key.slice(1));

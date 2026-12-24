@@ -42,7 +42,7 @@ jobs:
           src/parser/turtle-context.ts 692
           src/serialize/xml-results-test-helpers.ts 167
           src/wazoo-sparql-engine-test-helpers.ts 136
-          test/w3c/runner.ts 642
+          test/w3c/runner.ts 583
           ALLOW
           fail=0
           while read -r f; do
