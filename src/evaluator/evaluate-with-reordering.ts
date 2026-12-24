@@ -16,6 +16,7 @@ import {
   DP_MAX_PATTERNS,
   searchBestJoinOrder,
 } from "@/planner/join-order-search.ts";
+import { PlanGroup } from "@/planner/query-plan.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 
 /**
@@ -38,6 +39,7 @@ export async function evaluateWithReordering(
   stats: PatternStatistics,
   limits?: ExecutionLimits,
 ): Promise<TermBinding[]> {
+  const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
   const remaining = await scanEntries(store, triplePatterns, limits);
   // Resolve each pattern's statistics once for this BGP (cached by the
   // per-query source by pattern signature), never inside the join loop.
@@ -67,6 +69,8 @@ export async function evaluateWithReordering(
     if (order !== null) {
       for (const index of order) {
         limits?.check();
+        group?.scan(remaining[index], perEntryStats[index]);
+        if (limits?.planOnly) continue;
         result = joinTriplePattern(
           result,
           remaining[index],
@@ -113,6 +117,9 @@ export async function evaluateWithReordering(
       }
     }
     const [chosen] = remaining.splice(bestIndex, 1);
+    // Look up the chosen scan by signature after the greedy list shrinks.
+    group?.scan(chosen, await stats.statsFor(store, chosen));
+    if (limits?.planOnly && remaining.length === 0) break;
     result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
   }
   return result;

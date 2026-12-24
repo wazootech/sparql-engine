@@ -5,8 +5,9 @@ import type {
   SparqlResponse,
 } from "@/sparql-engine-interface.ts";
 import type { LoadPolicy } from "@/evaluator/load-policy.ts";
-import { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { SparqlLimitError } from "@/sparql-limit-error.ts";
+import { explainWhere } from "@/evaluator/explain-where.ts";
+import { requestScope } from "@/evaluator/request-scope.ts";
+import type { QueryPlan } from "@/planner/query-plan.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
 import type { SparqlQuery } from "@/parser/ast.ts";
 import { SparqlEvaluator } from "@/evaluator/sparql-evaluator.ts";
@@ -105,25 +106,6 @@ export interface WazooSparqlEngineOptions {
   loadPolicy?: LoadPolicy;
 }
 
-// See docs/05-testing.md for the Comunica version.
-/** Default SPARQL query timeout in milliseconds (matches Comunica). */
-const DEFAULT_SPARQL_TIMEOUT_MS = 30_000;
-
-/**
- * abortReasonForSignal maps an aborted signal to the request's rejection
- * error: the signal's own reason when it is an Error, else a clear abort
- * error. The timeout aborts the engine controller with the exact Comunica
- * message ("SPARQL query timed out"), so both the end-of-request race and
- * the per-boundary checks surface the same error.
- */
-function abortReasonForSignal(signal: AbortSignal | undefined): Error {
-  const reason = signal?.reason;
-  if (reason instanceof Error) {
-    return reason;
-  }
-  return new Error("SPARQL query aborted");
-}
-
 /**
  * WazooSparqlEngine is the Wazoo SPARQL 1.1 & 1.2 engine over RDFJS Store sources.
  */
@@ -154,49 +136,23 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
    * lands at the next check inside the evaluator. maxRows and a given
    * timeoutMs are enforced there too, while rows are being produced.
    */
-  public async execute(request: SparqlRequest): Promise<SparqlResponse> {
-    // One controller composes the timeout and the caller's signal; aborting
-    // it with an Error reason makes both the race and the boundary checks
-    // throw the identical message. A manual timer (not AbortSignal.timeout)
-    // is cleared on completion, so a fast query never leaves a pending
-    // 30-second timer holding the process open.
-    const controller = new AbortController();
-    const limits = new ExecutionLimits({
-      maxRows: request.maxRows,
-      timeoutMs: request.timeoutMs,
-      defaultTimeoutMs: DEFAULT_SPARQL_TIMEOUT_MS,
-      signal: controller.signal,
-    });
-    const timeoutMs = request.timeoutMs ?? DEFAULT_SPARQL_TIMEOUT_MS;
-    const timer = setTimeout(() => {
-      controller.abort(new SparqlLimitError("time", timeoutMs));
-    }, timeoutMs);
-    const callerSignal = request.signal;
-    const onCallerAbort = (): void => {
-      controller.abort(abortReasonForSignal(callerSignal));
-    };
-    if (callerSignal !== undefined) {
-      if (callerSignal.aborted) {
-        onCallerAbort();
-      } else {
-        callerSignal.addEventListener("abort", onCallerAbort, { once: true });
-      }
-    }
-    const signal = controller.signal;
-    // The end-of-request reject race (Comunica's shape): whichever fires
-    // first — the evaluation's own error, the timeout, or the caller's
-    // abort — settles the request promise.
-    const abortPromise = new Promise<never>((_, reject) => {
-      if (signal.aborted) {
-        reject(abortReasonForSignal(signal));
-        return;
-      }
-      signal.addEventListener(
-        "abort",
-        () => reject(abortReasonForSignal(signal)),
-        { once: true },
-      );
-    });
+  public execute(request: SparqlRequest): Promise<SparqlResponse> {
+    return this.run(request);
+  }
+
+  /** explain traces query planning without returning results or applying updates. */
+  public async explain(request: SparqlRequest): Promise<QueryPlan> {
+    const plan: QueryPlan = { patterns: [], warnings: [] };
+    await this.run(request, plan);
+    return plan;
+  }
+
+  private async run(
+    request: SparqlRequest,
+    plan?: QueryPlan,
+  ): Promise<SparqlResponse> {
+    const scope = requestScope(request);
+    const { limits, abortPromise } = scope;
     try {
       const raw = request.query;
       const baseIri = request.baseIri;
@@ -224,6 +180,16 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
           }
         }
       }
+      if (plan) {
+        if (ast.type === "update")
+          throw new Error("explain only accepts read queries");
+        limits.plan = plan;
+        await Promise.race([
+          explainWhere(this.evaluator, ast, limits),
+          abortPromise,
+        ]);
+        return { kind: "void" };
+      }
       if (ast.type === "update") {
         // The parser folds the request base into the AST when the query has
         // no BASE directive, so ast.base is the effective base either way.
@@ -240,8 +206,7 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
         abortPromise,
       ]);
     } finally {
-      clearTimeout(timer);
-      callerSignal?.removeEventListener("abort", onCallerAbort);
+      scope.close();
     }
   }
 }

@@ -1,4 +1,9 @@
 export type {
+  QueryPlan,
+  PlannedPattern,
+  PlanWarning,
+} from "@/planner/query-plan.ts";
+export type {
   SparqlAskResults,
   SparqlBinding,
   SparqlConstructResults,

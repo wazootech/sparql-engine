@@ -1,3 +1,4 @@
+import type { QueryPlan } from "@/planner/query-plan.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import { RequestBudget } from "@/evaluator/request-budget.ts";
 import { SolutionBlankNodes } from "@/evaluator/solution-blank-nodes.ts";
@@ -29,6 +30,10 @@ import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
  * besides, at which they look at the clock.
  */
 export class ExecutionLimits extends RequestBudget {
+  /** plan collects scans only during explain requests. */
+  plan?: QueryPlan;
+  /** planOnly skips final joins when one basic block is the entire WHERE. */
+  planOnly?: boolean;
   /** blankNodes holds the BNODE(str) nodes of each solution of the request. */
   public readonly blankNodes = new SolutionBlankNodes();
 

@@ -12,6 +12,7 @@ import {
 } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
+import { PlanGroup } from "@/planner/query-plan.ts";
 import { storeKindOf } from "@/store-kind.ts";
 import { expandReifiedTriples } from "@/evaluator/reified.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
@@ -87,6 +88,7 @@ export async function joinBgp(
       limits,
     );
   }
+  const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
   // A single-pattern BGP has no chain to stream, so it takes the eager
   // array join (which is also measurably lighter than the generator for
   // the unselective full-scan case). Only a multi-pattern BGP composes
@@ -103,9 +105,13 @@ export async function joinBgp(
         triple.object,
         limits,
       );
+      group?.path(triple, entry.pairs.length);
+      if (limits?.planOnly) return [];
       return joinPathPattern(input, entry, limits) as unknown as TermBinding[];
     }
     const entry = await scanEntry(store, triple, limits);
+    group?.scan(entry);
+    if (limits?.planOnly) return [];
     return joinTriplePattern(input, entry, prebuiltIndex, null, limits);
   }
   let result: TermBinding[] = bindings;
@@ -121,6 +127,8 @@ export async function joinBgp(
         triple.object,
         limits,
       );
+      group?.path(triple, entry.pairs.length);
+      if (limits?.planOnly) continue;
       result = joinPathPattern(
         result,
         entry,
@@ -128,6 +136,8 @@ export async function joinBgp(
       ) as unknown as TermBinding[];
     } else {
       const entry = await scanEntry(store, triple, limits);
+      group?.scan(entry);
+      if (limits?.planOnly) continue;
       result = joinTriplePattern(result, entry, prebuiltIndex, null, limits);
     }
   }

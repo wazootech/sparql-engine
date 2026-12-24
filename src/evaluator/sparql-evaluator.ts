@@ -55,7 +55,7 @@ export class SparqlEvaluator {
    * FROM graphs merge into the default graph, FROM NAMED graphs become the
    * dataset's named graphs).
    */
-  private async bgpEvaluatorFor(
+  public async bgpEvaluatorFor(
     from: SelectQuery["from"],
     limits?: ExecutionLimits,
   ): Promise<BgpEvaluator> {
