@@ -4,8 +4,8 @@ import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { evaluateExistsPattern } from "@/evaluator/evaluate-exists-pattern.ts";
-import { nestedScope, termsOf } from "@/evaluator/exists-outer.ts";
-import { addAllInScope } from "@/parser/sparql-scope.ts";
+import { nestedScope } from "@/evaluator/exists-outer.ts";
+import { isJoin, joinsFrom, seedRows } from "@/evaluator/exists-seeds.ts";
 
 /**
  * evaluateExistsScoped runs an EXISTS probe against an already
@@ -63,14 +63,32 @@ export function evaluateExistsGroup(
 
 /**
  * evaluateNestedGroup evaluates a nested group on its own: it sees the outer
- * solution, but not what its siblings bind.
+ * solution, but not what the solutions before it bind. It may leave out rows
+ * that are compatible with none of those solutions.
  */
 export function evaluateNestedGroup(
   state: BgpState,
   patterns: Pattern[],
+  bindings: TermBinding[],
   scope: ExistsScope,
 ): TermBinding[] {
-  return evaluateExistsGroup(state, patterns, [{}], nestedScope(scope));
+  const inside = nestedScope(scope);
+  const others = patterns.filter((pattern) => pattern.type !== "filter");
+  const filters = patterns.filter((pattern) => pattern.type === "filter");
+  let rows: TermBinding[] = [{}];
+  others.forEach((pattern, index) => {
+    if (isJoin(pattern) && (index === 0 || !isJoin(others[index - 1]))) {
+      const seeds = seedRows(joinsFrom(others, index), bindings, scope.limits);
+      // Adding them must not cost more than reading the graph does.
+      const cost = rows.length * (seeds?.length ?? 0);
+      const free = Math.max(rows.length, seeds?.length ?? 0);
+      if (seeds !== null && cost <= Math.max(free, scope.candidates.length)) {
+        rows = innerJoin(rows, seeds, scope.limits) as unknown as TermBinding[];
+      }
+    }
+    rows = evaluateExistsPattern(state, pattern, rows, inside);
+  });
+  return evaluateExistsGroup(state, filters, rows, inside);
 }
 
 /** joinNestedGroup joins solutions with those of a nested group. */
@@ -80,60 +98,18 @@ export function joinNestedGroup(
   bindings: TermBinding[],
   scope: ExistsScope,
 ): TermBinding[] {
-  // A group of only joins gives the same rows from the incoming solutions,
-  // which find their matches in the index instead of reading all of them.
+  // A group of only joins gives the same rows from the incoming solutions.
   if (patterns.every(isJoin)) {
     return evaluateExistsGroup(state, patterns, bindings, scope);
   }
-  if (patterns.every(isBgpOrFilter)) {
-    return joinFilteredBgp(state, patterns, bindings, scope);
-  }
   return innerJoin(
     bindings,
-    evaluateNestedGroup(state, patterns, scope),
+    evaluateNestedGroup(state, patterns, bindings, scope),
     scope.limits,
   ) as unknown as TermBinding[];
-}
-
-/**
- * joinFilteredBgp joins solutions with a group of only BGPs and filters. The
- * BGPs join from the incoming solutions, so they still use the index, and the
- * filters see only the variables that the group itself binds.
- */
-function joinFilteredBgp(
-  state: BgpState,
-  patterns: Pattern[],
-  bindings: TermBinding[],
-  scope: ExistsScope,
-): TermBinding[] {
-  const filters = patterns.filter((pattern) => pattern.type === "filter");
-  const joins = patterns.filter((pattern) => pattern.type !== "filter");
-  const names = new Set<string>();
-  addAllInScope(joins, names);
-  const inside = nestedScope(scope);
-  return evaluateExistsGroup(state, joins, bindings, scope).filter((row) => {
-    const own = termsOf(row, names);
-    scope.limits?.countCopy(own);
-    return evaluateExistsGroup(state, filters, [own], inside).length > 0;
-  });
 }
 
 /** groupPatterns returns the patterns of a group, or a pattern as a list. */
 export function groupPatterns(pattern: Pattern): Pattern[] {
   return pattern.type === "group" ? pattern.patterns : [pattern];
-}
-
-/** isJoin reports whether a pattern only joins its rows with those before it. */
-function isJoin(pattern: Pattern): boolean {
-  return (
-    pattern.type !== "filter" &&
-    pattern.type !== "bind" &&
-    pattern.type !== "optional" &&
-    pattern.type !== "minus"
-  );
-}
-
-/** isBgpOrFilter reports whether a pattern is a BGP or a filter. */
-function isBgpOrFilter(pattern: Pattern): boolean {
-  return pattern.type === "bgp" || pattern.type === "filter";
 }

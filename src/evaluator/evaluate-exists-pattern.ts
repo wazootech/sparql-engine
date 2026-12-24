@@ -95,7 +95,7 @@ export function evaluateExistsPattern(
           innerPatterns.push(inner);
         }
       }
-      const right = evaluateNestedGroup(state, innerPatterns, scope);
+      const right = evaluateNestedGroup(state, innerPatterns, bindings, scope);
       const filter = optionalExpressionFilter(state, filters, context);
       return leftJoin(
         bindings,
@@ -105,7 +105,12 @@ export function evaluateExistsPattern(
       ) as unknown as TermBinding[];
     }
     case "minus": {
-      const right = evaluateNestedGroup(state, pattern.patterns, scope);
+      const right = evaluateNestedGroup(
+        state,
+        pattern.patterns,
+        bindings,
+        scope,
+      );
       return minus(bindings, right, limits) as unknown as TermBinding[];
     }
     case "union": {
@@ -115,7 +120,7 @@ export function evaluateExistsPattern(
       const branchResults: TermBinding[][] = [];
       for (const branch of pattern.patterns) {
         branchResults.push(
-          evaluateNestedGroup(state, groupPatterns(branch), scope),
+          evaluateNestedGroup(state, groupPatterns(branch), bindings, scope),
         );
       }
       return innerJoin(

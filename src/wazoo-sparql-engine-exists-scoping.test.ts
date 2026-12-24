@@ -208,3 +208,33 @@ testCases("subquery", [
     holds: "",
   },
 ]);
+
+// A nested group looks its matches up from the solutions before it. These would
+// change if that showed the group what a sibling binds, or repeated a row.
+testCases("nested group after a sibling", [
+  {
+    name: "solutions with the same terms do not repeat its rows",
+    body: "{ SELECT (COUNT(*) AS ?n) { ?t :v ?m . ?k :p :b { ?k :v ?w BIND(1 AS ?i) } } } FILTER(?n = 3)",
+    holds: "abc",
+  },
+  {
+    name: "a BIND before its joins does not see a sibling's variable",
+    body: "?x :p ?y { BIND(BOUND(?y) AS ?k) ?y :v ?w } FILTER(!?k)",
+    holds: "ab",
+  },
+  {
+    name: "a variable that one UNION branch binds is unbound in the other",
+    body: "?x :p ?y { { ?y :none ?m } UNION { ?t :v ?m } BIND(BOUND(?y) AS ?k) } FILTER(!?k)",
+    holds: "ab",
+  },
+  {
+    name: "a variable that is UNDEF in VALUES is unbound",
+    body: "?x :p ?y { VALUES (?y ?m) { (UNDEF 1) } BIND(BOUND(?y) AS ?k) } FILTER(!?k)",
+    holds: "ab",
+  },
+  {
+    name: "a variable that only its OPTIONAL binds is unbound without a match",
+    body: "?x :p ?y { ?t :v ?m OPTIONAL { ?y :none ?t } BIND(BOUND(?y) AS ?k) } FILTER(!?k)",
+    holds: "ab",
+  },
+]);
