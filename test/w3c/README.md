@@ -72,6 +72,14 @@ tar -xzf /tmp/rdf-tests.tar.gz -C /tmp
 # 4. Run `bun run test:w3c` and review the gap count before committing.
 ```
 
+# W3C SPARQL 1.2 tests
+
+`bun run test:sparql12` compares results with the W3C result files for the
+categories vendored unchanged from `w3c/rdf-tests`: `eval-triple-terms` and
+`expression`. The other categories in `fixtures/sparql12/` are syntax samples
+written in this repo under W3C category names. They are only parsed and don't
+count as W3C tests.
+
 # RDF 1.1 / 1.2 syntax gates
 
 The wazoo Turtle / TriG / N-Triples / N-Quads grammar used by SPARQL `LOAD`

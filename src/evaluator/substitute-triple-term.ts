@@ -43,8 +43,8 @@ export function substituteTripleTerm(
 
 /**
  * buildTripleTerm returns the triple term of three terms, or undefined when one
- * cannot stand in its position. Building it copies the triple terms inside, so
- * it counts in full first.
+ * cannot stand in its position (RDF 1.2 allows a triple term only as an object).
+ * Building it copies the triple terms inside, so it counts in full first.
  */
 export function buildTripleTerm(
   subject: RdfTerm,
@@ -52,6 +52,9 @@ export function buildTripleTerm(
   object: RdfTerm,
   limits?: ExecutionLimits,
 ): RdfBaseQuad | undefined {
+  if (subject.termType === "Quad") {
+    return undefined;
+  }
   if (limits?.measures === true) {
     limits.countText(
       NESTED_TRIPLE_SIZE +

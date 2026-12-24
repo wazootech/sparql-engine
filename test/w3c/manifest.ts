@@ -62,6 +62,8 @@ function parseTestCase(
   const positiveSyntax =
     types.includes(TYPE_POS_SYNTAX) || types.includes(TYPE_POS_SYNTAX_LEGACY);
 
+  const syntaxOnly = negativeSyntax || positiveSyntax;
+
   // NegativeSyntaxTest11 and PositiveSyntaxTest11 entries are query syntax tests;
   // treat them as query-kind tests.
   if (!isQueryEval && !isUpdateEval && !negativeSyntax && !positiveSyntax) {
@@ -130,6 +132,7 @@ function parseTestCase(
       kind: "update",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${request.object.value.split("/").pop()}`,
       dataFiles,
       graphData,
@@ -150,6 +153,7 @@ function parseTestCase(
       kind: "query",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${action.value.split("/").pop()}`,
       dataFiles: [],
       graphData: [],
@@ -169,6 +173,7 @@ function parseTestCase(
       kind: "update",
       name,
       negativeSyntax,
+      syntaxOnly,
       queryFile: `${action.value.split("/").pop()}`,
       dataFiles: [],
       graphData: [],
@@ -194,6 +199,7 @@ function parseTestCase(
     kind: "query",
     name,
     negativeSyntax,
+    syntaxOnly,
     queryFile: `${query.object.value.split("/").pop()}`,
     dataFiles,
     graphData,

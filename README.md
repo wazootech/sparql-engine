@@ -33,8 +33,9 @@ run gets a shareable URL.
   extension), RDF 1.2 reified triple terms (`<< s p o >>`) in patterns, paths,
   and updates, and the 1.2 lexical/grammar surface (a single
   Turtle/TriG/N-Triples/N-Quads superset grammar backing `LOAD`). Gated by the
-  W3C SPARQL 1.2 evaluation suite (**249/249**), the RDF 1.2 eval-triple-terms
-  gap suite (**41/41**), and the RDF 1.1/1.2 grammar gates.
+  46 W3C SPARQL 1.2 evaluation tests vendored so far (**46/46**: 41 for triple
+  terms and 5 for expressions) and the RDF 1.1/1.2 grammar gates. The rest of
+  the W3C SPARQL 1.2 suite isn't vendored yet.
 - **CI-enforced.** Every gate above runs in the `w3c-parity` CI job — a
   spec-required behavior that regresses fails the build rather than silently
   drifting.
@@ -52,9 +53,9 @@ for the W3C suite notes.
 - **SPARQL 1.1 & 1.2 Update Engine**: Support for `INSERT DATA`, `DELETE DATA`,
   `DELETE/INSERT`, `LOAD`, and atomic patch transactions, including updates over
   reified triple terms.
-- **W3C SPARQL 1.2 Gate**: CI runs the W3C SPARQL 1.2 evaluation suite
-  differentially against Comunica — currently **249/249** pass — plus **41/41**
-  on the RDF 1.2 eval-triple-terms gap suite.
+- **W3C SPARQL 1.2 Gate**: CI compares results with the W3C result files for the
+  46 vendored evaluation tests — currently **46/46** pass — and parses 203 syntax
+  samples written in this repo, which aren't W3C tests.
 - **Zero Runtime Dependencies**: Lightweight AST parsing via the in-repo SPARQL
   parser (a maintained sparqljs 3.7.4 grammar), plus an in-repo jison
   Turtle/TriG/N-Triples/N-Quads parser backing `LOAD` (including RDF 1.2 triple
