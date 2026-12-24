@@ -46,7 +46,7 @@ export class ExistsReads {
     limits?: ExecutionLimits,
   ): Promise<ExistsSnapshot> {
     let scans = this.scansOf(collectScans, limits);
-    if (this.mustAsk(scans) && !(await this.ask(limits))) {
+    if (this.mustAsk(scans) && !(await this.ask())) {
       scans = [wholeGraph(null)];
     }
     const version = this.currentVersion();
@@ -98,7 +98,7 @@ export class ExistsReads {
     return (
       !hasReadsNarrowly(this.dataset) ||
       !this.mustAsk(this.scansOf(collectScans, limits)) ||
-      (await this.ask(limits))
+      (await this.ask())
     );
   }
 
@@ -134,12 +134,9 @@ export class ExistsReads {
   }
 
   /** ask asks the store once and then repeats its answer. */
-  private async ask(limits: ExecutionLimits | undefined): Promise<boolean> {
-    limits?.check();
+  private ask(): Promise<boolean> {
     this.narrow ??= askReadsNarrowly(this.dataset);
-    const narrow = await this.narrow;
-    limits?.check();
-    return narrow;
+    return this.narrow;
   }
 }
 
