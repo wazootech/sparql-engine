@@ -60,18 +60,18 @@ export function evaluateExistsPattern(
     case "bind": {
       const { replaced } = scope;
       const reads = Object.keys(replaced).length > 0;
-      return mapBindingsArray(bindings, (binding) =>
-        extendSolution(
-          binding,
-          pattern.variable.value,
-          state.expressionEvaluator.evaluate(
-            pattern.expression,
-            reads ? { ...replaced, ...binding } : binding,
-            context,
-          ),
-          limits,
-        ),
-      );
+      return mapBindingsArray(bindings, (binding) => {
+        const row = reads ? { ...replaced, ...binding } : binding;
+        // BNODE("a") is the same node for `row` as for the solution it copies.
+        limits?.blankNodes.keep(binding, row);
+        const term = state.expressionEvaluator.evaluate(
+          pattern.expression,
+          row,
+          context,
+        );
+        limits?.blankNodes.keep(row, binding);
+        return extendSolution(binding, pattern.variable.value, term, limits);
+      });
     }
     case "values":
       return joinValues(bindings, pattern.values, limits);

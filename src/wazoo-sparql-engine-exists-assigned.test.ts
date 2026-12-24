@@ -85,3 +85,31 @@ testCases("BIND onto an outer variable", [
     holds: "abc",
   },
 ]);
+
+// BNODE("a") is one node in one solution, also when the group sets ?x.
+const SAME_NODES =
+  'BIND(BNODE("a") AS ?m) BIND(BNODE("a") AS ?n) FILTER(?m = ?n) BIND(:a AS ?x)';
+
+testCases("BNODE beside a BIND onto an outer variable", [
+  {
+    // Oxigraph gives every row.
+    name: "in a UNION branch",
+    body: `{ ${SAME_NODES} } UNION { ?x :none ?m }`,
+    holds: "a",
+  },
+  {
+    name: "in OPTIONAL",
+    body: `OPTIONAL { ${SAME_NODES} } FILTER(BOUND(?m))`,
+    holds: "a",
+  },
+  {
+    name: "in a subquery",
+    body: `{ SELECT ?x { ${SAME_NODES} } }`,
+    holds: "a",
+  },
+  {
+    name: "in MINUS",
+    body: `?x :v ?k MINUS { ${SAME_NODES} }`,
+    holds: "bc",
+  },
+]);
