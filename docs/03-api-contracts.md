@@ -241,6 +241,19 @@ bound argument is non-numeric; MIN/MAX use term ordering; decimal SUM is exact
 sources), `CLEAR`/`DROP` (`DEFAULT`/`NAMED`/`ALL`/`GRAPH`), `CREATE`, `ADD`,
 `COPY`, `MOVE` — all with `SILENT` where the grammar allows.
 
+RDF 1.2 allows a triple term only as an object. `INSERT DATA` throws if one is a
+subject, and `INSERT WHERE` leaves such a triple out. A store may still hold one
+from an earlier version: any `DELETE` removes it, but a `DELETE/INSERT` that would
+delete it and leave out its replacement throws, and that operation changes
+nothing. Without a transaction, the operations before it in the request stay
+applied. The check looks at one solution at a time: if one solution deletes the
+triple and another one leaves out the insert, the triple is lost without an error.
+
+A reified triple stands for its reifier wherever it is written, so
+`<< << :x :y :z ~ :r >> :q :w ~ :r2 >> .` stores `:r rdf:reifies <<( :x :y :z )>>`
+and `:r2 rdf:reifies <<( :r :q :w )>>`. In a `DELETE` template, name every
+reifier: one without a name, or a blank node, matches no stored reifier.
+
 ## Extensibility interfaces
 
 ### 1. Custom quad stores (the data boundary)

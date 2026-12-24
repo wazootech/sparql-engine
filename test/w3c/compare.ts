@@ -1,3 +1,4 @@
+import { isIsomorphic } from "./isomorphism.ts";
 import type { CanonicalTerm } from "@/term/mod.ts";
 
 export type { CanonicalTerm };
@@ -132,7 +133,11 @@ export function isomorphicMultiset(
   b: RecordTerm[][],
 ): boolean {
   if (a.length !== b.length) return false;
-  return multisetEqual(canonicalizeBnodes(a), canonicalizeBnodes(b));
+  // Equal labels prove it. Different ones may only mean blank nodes look alike.
+  return (
+    multisetEqual(canonicalizeBnodes(a), canonicalizeBnodes(b)) ||
+    isIsomorphic(a, b)
+  );
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   type UpdateState,
   applyOperation,
 } from "@/evaluator/apply-operation.ts";
+import { rejectTripleTermSubjects } from "@/evaluator/triple-term-subjects.ts";
 
 /**
  * QuadWriteStore is the minimal write surface an update-capable store must
@@ -109,6 +110,7 @@ export class UpdateEvaluator {
     baseIri?: string,
     limits?: ExecutionLimits,
   ): Promise<unknown> {
+    rejectTripleTermSubjects(ast.updates);
     const transaction = this.options.createTransaction?.();
     if (transaction) {
       try {

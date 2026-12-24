@@ -70,6 +70,7 @@ function runCase(
     kind: "query",
     name: "case",
     negativeSyntax: false,
+    syntaxOnly: false,
     queryFile: "query.rq",
     dataFiles: [],
     graphData: [],

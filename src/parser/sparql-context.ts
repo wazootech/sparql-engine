@@ -705,60 +705,46 @@ export function reifierClause(reifier: Term | undefined): ReifierPart {
   return { reifier: reifier || null };
 }
 
-// Each `{| ... |}` block parses to an array of annotation triples; the
-// annotation parts list holds one such array per block. Flatten them so
-// applyAnnotationTriples iterates annotation triples directly.
-function flatAnnotations(blocks: ParsedTriple[][]): ParsedTriple[] {
-  const triples: ParsedTriple[] = [];
-  for (const block of blocks) {
-    for (const item of block) triples.push(item);
-  }
-  return triples;
-}
-
-function applyAnnotationTriples(
-  subject: Term,
-  annotations: ParsedTriple[],
+/**
+ * applyAnnotationParts adds the triples of one annotation clause (SPARQL 1.2
+ * section 4.3.2). Each `~` reifies the triple. A `{| |}` block describes the
+ * reifier of the `~` directly before it, or else a fresh one of its own.
+ */
+function applyAnnotationParts(
+  annotated: ParsedTriple,
+  parts: AnnotationPart[],
   output: ParsedTriple[],
 ): undefined {
-  for (const annotation of annotations) {
-    // If the annotation already has a subject then just push the annotation
-    // to the upper scope as it is a blank node introduced from a pattern like
-    // :s :p :o {| :p1 [ :p2 :o2; :p3 :o3 ] |}
-    output.push(
-      triple(
-        annotation.subject !== undefined ? annotation.subject : subject,
-        annotation.predicate,
-        annotation.object,
-      ),
-    );
-
-    if (annotation.annotations) {
-      const predicate = annotation.predicate;
-      const object = annotation.object;
-      if (
-        predicate === undefined ||
-        object === undefined ||
-        !("termType" in predicate)
-      ) {
-        throw new Error("Nested triples cannot contain paths");
-      }
-      applyAnnotationTriples(
-        nestedTriple(subject, predicate, object),
-        flatPropertyLists(annotation.annotations),
-        output,
-      );
-    }
+  const { subject, predicate, object } = annotated;
+  if (
+    subject === undefined ||
+    predicate === undefined ||
+    object === undefined ||
+    !("termType" in predicate)
+  ) {
+    throw new Error("Nested triples cannot contain paths");
   }
-}
-
-// Nested annotation clauses hold property lists only.
-function flatPropertyLists(parts: AnnotationPart[]): ParsedTriple[] {
-  const blocks: ParsedTriple[][] = [];
+  let reifier: Term | null = null;
   for (const part of parts) {
-    if (Array.isArray(part)) blocks.push(part);
+    // Without a name, the quad stands for the reifier that the evaluator
+    // mints. Each part gets its own quad, so each gets its own reifier.
+    const quoted = nestedTriple(subject, predicate, object);
+    if (!Array.isArray(part)) {
+      if (part.reifier) quoted.reifier = part.reifier;
+      for (const pattern of reifiedTriplePattern(quoted)) output.push(pattern);
+      reifier = part.reifier || quoted;
+      continue;
+    }
+    for (const annotation of withSubjectAll(reifier || quoted, part)) {
+      output.push(
+        triple(annotation.subject, annotation.predicate, annotation.object),
+      );
+      if (annotation.annotations) {
+        applyAnnotationParts(annotation, annotation.annotations, output);
+      }
+    }
+    reifier = null;
   }
-  return flatAnnotations(blocks);
 }
 
 /**
@@ -773,61 +759,7 @@ export function applyAnnotations(triples: ParsedTriple[]): Triple[] {
   const newTriples: ParsedTriple[] = [];
   for (const t of triples) {
     newTriples.push(triple(t.subject, t.predicate, t.object));
-    const annotations = t.annotations;
-    if (!annotations) {
-      continue;
-    }
-    // Annotation parts (SPARQL 1.2 [111]) are `{ reifier: term|null }` for `~`
-    // clauses and property-list arrays for `{| ... |}` blocks.
-    let reifierTerm: Term | null = null;
-    let hasReifier = false;
-    const blocks: ParsedTriple[][] = [];
-    for (const part of annotations) {
-      if (Array.isArray(part)) {
-        blocks.push(part);
-      } else {
-        hasReifier = true;
-        reifierTerm = part.reifier;
-      }
-    }
-
-    const subject = t.subject;
-    const predicate = t.predicate;
-    const object = t.object;
-    if (
-      subject === undefined ||
-      predicate === undefined ||
-      object === undefined ||
-      !("termType" in predicate)
-    ) {
-      throw new Error("Nested triples cannot contain paths");
-    }
-
-    // The reified triple term the annotation(s) attach to. A named reifier
-    // (`~ r`) travels on the quad so the evaluator binds it; otherwise the
-    // evaluator mints a fresh reifier at evaluation time.
-    const quoted =
-      hasReifier && reifierTerm
-        ? reifiedTriple(subject, predicate, object, reifierTerm)
-        : nestedTriple(subject, predicate, object);
-
-    if (hasReifier) {
-      // `s p o ~ r` / `s p o ~` - emit the `reifier rdf:reifies <<( s p o )>>`
-      // pattern triple; a bare `~` lets the quad stand in for the reifier so
-      // the evaluator mints a fresh one.
-      for (const pattern of reifiedTriplePattern(quoted)) {
-        newTriples.push(pattern);
-      }
-      if (blocks.length) {
-        applyAnnotationTriples(
-          reifierTerm || quoted,
-          flatAnnotations(blocks),
-          newTriples,
-        );
-      }
-    } else if (blocks.length) {
-      applyAnnotationTriples(quoted, flatAnnotations(blocks), newTriples);
-    }
+    if (t.annotations) applyAnnotationParts(t, t.annotations, newTriples);
   }
   return asTriples(newTriples);
 }

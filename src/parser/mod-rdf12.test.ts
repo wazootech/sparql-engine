@@ -67,15 +67,17 @@ test("parser: bare ~ and variable reifier bind via rdf:reifies", () => {
   );
 });
 
-test("parser: annotation block and reifier combine in either order", () => {
+test("parser: a block before a reifier has its own reifier", () => {
   const triples = parseBgpTriples(
     "SELECT * { ?s ?p ?o {| :a :b |} ~ :iri {| :c :d |} . }",
   );
-  // base + reifies + annotation :a :b + annotation :c :d
+  // base + annotation :a :b + reifies + annotation :c :d
   assert.deepStrictEqual(triples.length, 4);
-  const [, reifies, annA, annC] = triples;
+  const [, annA, reifies, annC] = triples;
+  // The evaluator mints a reifier for the quad.
+  assert.deepStrictEqual(annA.subject.termType, "Quad");
   assert.deepStrictEqual(reifies.subject.value, "http://example.com/ns#iri");
-  assert.deepStrictEqual(annA.subject.value, "http://example.com/ns#iri");
+  assert.deepStrictEqual(annC.subject.value, "http://example.com/ns#iri");
   assert.deepStrictEqual(annA.predicate.value, "http://example.com/ns#a");
   assert.deepStrictEqual(annC.predicate.value, "http://example.com/ns#c");
 });

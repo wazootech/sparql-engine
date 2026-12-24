@@ -21,6 +21,8 @@ export interface W3cTestCase {
   name: string;
   /** negativeSyntax marks NegativeSyntaxTest11 entries: both engines must reject. */
   negativeSyntax: boolean;
+  /** syntaxOnly marks positive and negative syntax entries, which have no result. */
+  syntaxOnly: boolean;
   /** queryFile / requestFile is the .rq / .ru path relative to the fixtures root. */
   queryFile: string;
   /** dataFiles load into the default graph. */

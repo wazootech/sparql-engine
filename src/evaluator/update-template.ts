@@ -16,13 +16,22 @@ import { sparqlTermToRdfTerm } from "@/term/mod.ts";
 
 /** templateTriples lists the triples of a BGP or named-graph template. */
 export function templateTriples(pattern: Pattern): Triple[] {
-  return (
-    (pattern as unknown as { triples?: Triple[] }).triples ??
-    (
-      pattern as unknown as { patterns?: { triples?: Triple[] }[] }
-    ).patterns?.flatMap((inner) => inner.triples ?? []) ??
-    []
-  );
+  const template = pattern as unknown as {
+    triples?: Triple[];
+    patterns?: { triples?: Triple[] }[];
+  };
+  // Separate statements: the native compiler rejects this as one `??` chain.
+  const own = template.triples;
+  if (own !== undefined) {
+    return own;
+  }
+  const triples: Triple[] = [];
+  for (const inner of template.patterns ?? []) {
+    for (const triple of inner.triples ?? []) {
+      triples.push(triple);
+    }
+  }
+  return triples;
 }
 
 /** TRIPLE_WORK is the work of filling in a triple, without its terms. */

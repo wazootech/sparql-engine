@@ -40,7 +40,7 @@ and the package check before `npm publish`.
 | `bun run bench:check`         | `bench/budget.ts`              | Perf regression budget (vs `bench/baseline.json`)                                                                     | ci                         |
 | `bun run test:exists-ref`     | `test/w3c/exists-ref.ts`       | EXISTS/NOT EXISTS subquery surface vs Oxigraph                                                                        | ci + w3c-parity            |
 | `bun run test:sparql12:gap`   | `test/w3c/sparql12-gap.ts`     | RDF 1.2 eval-triple-terms gap suite                                                                                   | ci                         |
-| `bun run test:sparql12`       | `test/w3c/sparql12-main.ts`    | W3C [SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) evaluation suite                                              | ci                         |
+| `bun run test:sparql12`       | `test/w3c/sparql12-main.ts`    | W3C [SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) tests + in-repo syntax samples                                | ci                         |
 | `bun run test:rdf11`          | `test/w3c/rdf-differential.ts` | RDF 1.1 Turtle/TriG/N-Triples/N-Quads vs n3                                                                           | ci                         |
 | `bun run test:rdf12`          | `test/w3c/rdf-classify.ts`     | RDF 1.2 syntax classifier                                                                                             | ci                         |
 | `bun run publish:check`       | `test/publish-graph-check.ts`  | Default export graph has no `node:`/`npm:` runtime imports                                                            | ci                         |
@@ -151,10 +151,18 @@ SELECT rows compare by variable name and value, in any row order, with blank
 nodes equal up to consistent renaming (`selectRecord` and `isomorphicMultiset`
 in `test/w3c/compare.ts`).
 
-The SPARQL 1.2 gates are similar but larger-surface: `test:sparql12`
-(differential vs Comunica, including the four direction functions and RDF 1.2
-triple terms) and `test:sparql12:gap` (the RDF 1.2 eval-triple-terms gap suite,
-where Comunica's parser lags).
+`test:sparql12` doesn't use Comunica. It has two parts, counted separately:
+
+- W3C tests (`eval-triple-terms` and `expression`): each result is compared with
+  the W3C result file, whether rows and variable names, an ASK answer, or quads
+  with their graph. Rows must also follow the query's `ORDER BY`, as far as
+  SPARQL fixes the order and the sort variables are in the result. A fixture that can't be read, or an evaluation test without a
+  result file, is an error.
+- Syntax samples: the other categories hold short queries written in this repo.
+  They use W3C category names but aren't W3C tests. They are only parsed.
+
+The rest of the W3C SPARQL 1.2 suite isn't vendored yet. `test:sparql12:gap`
+runs `eval-triple-terms` alone, with a longer report.
 
 The RDF syntax gates validate the in-repo Turtle/TriG/N-Triples/N-Quads parser
 backing `LOAD`:

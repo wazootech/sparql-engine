@@ -2,6 +2,7 @@ import {
   compileJavaScriptPattern,
   type PatternCompiler,
 } from "@/evaluator/pattern-compiler.ts";
+import { isNumericLexicalForm } from "@/term/numeric-lexical-form.ts";
 import {
   buildTripleTerm,
   substituteTripleTerm,
@@ -1320,21 +1321,20 @@ export class ExpressionEvaluator {
 
   /**
    * ebv computes the effective boolean value of a term: false for empty
-   * strings, numeric zero, and xsd:boolean false; true for other literals and
-   * non-literal terms; and "error" for unbound values, lang-tagged literals,
-   * and datatypes whose EBV is undefined.
+   * strings, numeric zero, NaN and xsd:boolean false; true for other valid
+   * booleans, numbers and strings; and "error" for unbound values, invalid
+   * lexical forms and every other term (SPARQL 1.2 §17.2.3).
    */
   private ebv(term: RdfTerm | undefined): Ebv {
-    if (term === undefined) {
-      return "error";
-    }
-    // Only literals have an effective boolean value (SPARQL 1.1 §17.2.2).
-    if (term.termType !== "Literal") {
+    // Only literals have an effective boolean value.
+    if (term === undefined || term.termType !== "Literal") {
       return "error";
     }
     const datatype = term.datatype?.value;
     if (datatype === XSD_BOOLEAN) {
-      return term.value === "true" || term.value === "1";
+      const isTrue = term.value === "true" || term.value === "1";
+      const isFalse = term.value === "false" || term.value === "0";
+      return isTrue || isFalse ? isTrue : "error";
     }
     if (this.isLangTagged(term)) {
       return "error";
@@ -1343,10 +1343,11 @@ export class ExpressionEvaluator {
       return term.value !== "";
     }
     if (NUMERIC_DATATYPES.has(datatype)) {
-      // An invalid lexical form, zero and NaN are all false.
+      // Zero and NaN are false. SPARQL 1.2 makes an invalid lexical form an
+      // error; in SPARQL 1.1 it was false. numericValue alone is too lenient.
       const numeric = numericValue(term);
-      if (numeric === null) {
-        return false;
+      if (numeric === null || !isNumericLexicalForm(term.value, datatype)) {
+        return "error";
       }
       const value = numberFromNumeric(numeric);
       return value !== 0 && !Number.isNaN(value);
