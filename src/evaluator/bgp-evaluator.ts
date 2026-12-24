@@ -1,5 +1,5 @@
-import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
-import type { Pattern } from "@/parser/sparql-parser.ts";
+import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
+import type { Pattern, SelectQuery } from "@/parser/sparql-parser.ts";
 import { defaultGraphInstance } from "@/term/data-factory.ts";
 import {
   type ExpressionEvaluationContext,
@@ -7,19 +7,16 @@ import {
   type ExpressionEvaluatorOptions,
 } from "@/evaluator/expression-evaluator.ts";
 import {
-  buildQuadIndex,
   datasetStoreOf,
   GraphScopedStore,
-  matchQuads,
   resolveGraphScope,
   storeVersion,
 } from "@/quad-store.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import {
-  existsScope,
-  type ExistsSnapshot,
-  type ExistsSnapshotCache,
-} from "@/evaluator/exists-scope.ts";
+import { existsScope, type ExistsSnapshot } from "@/evaluator/exists-scope.ts";
+import type { ExistsScan } from "@/evaluator/exists-scan.ts";
+import { ExistsReads } from "@/evaluator/exists-reads.ts";
+import { collectModifierScans } from "@/evaluator/collect-exists-scans.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import {
   BaselineJoinCostEstimator,
@@ -92,15 +89,15 @@ export class BgpEvaluator {
   private readonly state: BgpState;
 
   /**
-   * The snapshots cache holds the drained, indexed snapshot of the dataset
-   * (every graph, not only the active one) that the synchronous EXISTS hooks
-   * probe. It is kept across queries and rebuilt by prepareExistsIndex when
-   * the store's mutation version changes.
+   * existsReads holds what the synchronous EXISTS hooks probe, from any graph
+   * of the dataset and not only the active one.
    */
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
     private readonly options: BgpEvaluatorOptions = {},
-    private readonly snapshots: ExistsSnapshotCache = { current: null },
+    private readonly existsReads: ExistsReads = new ExistsReads(
+      datasetStoreOf(store),
+    ),
   ) {
     this.state = {
       dataset: datasetStoreOf(this.store),
@@ -148,14 +145,10 @@ export class BgpEvaluator {
 
   /**
    * prepareExistsIndex resolves the synchronous QuadIndex snapshot used by
-   * the EXISTS hooks, draining the store only when the cached snapshot is
-   * missing or stale (mutation version changed, or the store exposes no
-   * version). It returns the snapshot so callers hold their own reference
-   * instead of re-reading the shared cache mid-evaluation; concurrent calls
-   * resolving at the same time each drain and keep their own snapshot.
-   * The SparqlEvaluator calls it for projection / ORDER BY / HAVING
-   * expressions when they contain EXISTS even though the WHERE clause does
-   * not. A snapshot of a store without a version is not kept.
+   * the EXISTS hooks, reading from the store only what the given scans need
+   * and no earlier call already read (see ExistsReads). It returns the snapshot
+   * so callers hold their own reference instead of re-reading the shared cache
+   * mid-evaluation.
    *
    * Prior art: evaluating a correlated EXISTS as a semi-join — probe the
    * (once-drained, once-indexed) candidate set per outer solution instead
@@ -166,66 +159,36 @@ export class BgpEvaluator {
    * @see {@link https://doi.org/10.1145/322234.322238 Bernstein & Chiu, "Using Semi-Joins to Solve Relational Queries," JACM 28(1), 1981, pp. 25–40}
    * @see {@link https://dblp.org/rec/journals/debu/GuptaM95.html Gupta & Mumick, "Maintenance of Materialized Views: Problems, Techniques and Applications," IEEE Data Eng. Bulletin 18(2), 1995, pp. 3–18}
    */
-  public async prepareExistsIndex(
+  public prepareExistsIndex(
+    collectScans: () => ExistsScan[],
     limits?: ExecutionLimits,
   ): Promise<ExistsSnapshot> {
-    const version = storeVersion(this.store);
-    const cached = this.snapshots.current;
-    if (cached !== null && version !== null && cached.version === version) {
-      return cached;
-    }
-    const quads = await matchQuads(
-      this.state.dataset,
-      null,
-      null,
-      null,
-      null,
+    return this.existsReads.snapshot(collectScans, limits);
+  }
+
+  /**
+   * prepareModifierExistsIndex does the same for the projection, GROUP BY,
+   * HAVING and ORDER BY expressions of a query, whose WHERE clause may have no
+   * EXISTS.
+   */
+  public prepareModifierExistsIndex(
+    query: SelectQuery,
+    limits?: ExecutionLimits,
+  ): Promise<ExistsSnapshot> {
+    const graph = resolveGraphScope(this.store);
+    return this.prepareExistsIndex(
+      () => collectModifierScans(query, graph),
       limits,
     );
-    const snapshot = { quads, index: buildQuadIndex(quads), version };
-    this.snapshots.current = version === null ? null : snapshot;
-    return snapshot;
   }
-  /**
-   * evaluateExists implements the injected pattern-evaluation hook: a group
-   * pattern evaluated against one incoming solution, returning whether any
-   * solution matches. Correlated (the solution's bindings are visible
-   * inside), and only the boolean survives — inner bindings are discarded.
-   * The graph parameter scopes the evaluation (the default graph at the top
-   * level, the enclosing GRAPH's term inside one).
-   */
-  public evaluateExists(
-    pattern: Pattern,
-    solution: TermBinding,
-    graph?: RdfTerm,
-    baseIri?: string,
-    limits?: ExecutionLimits,
-  ): boolean {
-    // Capture the current snapshot once at entry, so a concurrent call's
-    // rebuild (issue #72) cannot swap it while this probe is in flight.
-    const snapshot = this.snapshots.current;
-    if (snapshot === null) {
-      throw new Error(
-        "EXISTS requires a prepared pattern index: call prepareExistsIndex() first",
-      );
-    }
-    // The snapshot is filtered to the graph scope exactly once per
-    // evaluateExists call; the recursive probes reuse these candidates (see
-    // evaluateExistsScoped) instead of re-filtering per nested EXISTS.
-    return evaluateExistsScoped(
-      this.state,
-      pattern,
-      solution,
-      existsScope(snapshot, graph ?? defaultGraphInstance, baseIri, limits),
-    );
-  }
+
   /**
    * pipelineExistsContext builds a scoped expression context over the
    * active graph's candidates for the SELECT pipeline (projection / HAVING
    * / ORDER BY expressions). The caller must have prepared the EXISTS index
-   * (the pipelineNeedsExistsIndex gate) — the guard mirrors evaluateExists —
-   * and every solution then shares one candidate filter per query instead of
-   * re-filtering the snapshot per expression evaluation.
+   * (the pipelineNeedsExistsIndex gate), and every solution then shares one
+   * candidate filter per query instead of re-filtering the snapshot per
+   * expression evaluation.
    */
   public pipelineExistsContext(
     snapshot: ExistsSnapshot,
@@ -247,14 +210,25 @@ export class BgpEvaluator {
    * forStore returns a fresh BgpEvaluator over the given store view with the
    * same options: a query's FROM / FROM NAMED dataset, or the active graph of
    * a subquery or a WITH update. A view of the same dataset shares the EXISTS
-   * snapshot, so a subquery run once per graph drains the dataset once.
+   * reads, so a subquery run once per graph reads the store once.
    */
   public forStore(store: RdfSource<RdfQuad>): BgpEvaluator {
     const sameDataset = datasetStoreOf(store) === this.state.dataset;
     return new BgpEvaluator(
       store,
       this.options,
-      sameDataset ? this.snapshots : { current: null },
+      sameDataset ? this.existsReads : undefined,
     );
+  }
+
+  /**
+   * forRequest returns the evaluator for one query or update operation. A store
+   * without a version may change between requests without a sign of it, so each
+   * request starts with no EXISTS reads.
+   */
+  public forRequest(): BgpEvaluator {
+    return storeVersion(this.store) === null
+      ? new BgpEvaluator(this.store, this.options)
+      : this;
   }
 }

@@ -92,10 +92,6 @@ test("maxRows - a scan ends where its facts reach the limit", async () => {
 /** REPEATED reads the same facts many times in one request. */
 const REPEATED: [name: string, text: string][] = [
   ["UNION", `SELECT * { ${Array(50).fill("{ ?s :p ?t }").join(" UNION ")} }`],
-  [
-    "EXISTS",
-    `SELECT * { ${Array(50).fill("{ FILTER EXISTS { ?s :p ?t } }").join(" UNION ")} }`,
-  ],
   ["a path", "SELECT * { ?s (!:q|!:r)* ?t }"],
 ];
 
@@ -107,6 +103,17 @@ for (const [name, text] of REPEATED) {
     assert.ok(seen.quads < 400, `read ${seen.quads} quads`);
   });
 }
+
+test("maxRows - the scan of EXISTS counts, and runs once", async () => {
+  const text = `SELECT * { ${Array(50).fill("{ FILTER EXISTS { ?s :p ?t } }").join(" UNION ")} }`;
+  const large = streamed(facts(400, 10_000));
+  const error = await stopped(large.engine, text, { maxRows: 500 });
+  assert.equal(error.kind, "rows");
+  assert.ok(large.seen.quads < 200, `read ${large.seen.quads} quads`);
+  const small = streamed(facts(30, 10_000));
+  await small.engine.execute({ query: PREFIX + text, maxRows: 2000 });
+  assert.equal(small.seen.quads, 30);
+});
 
 test("timeoutMs - a path looks at the clock at every scan", async () => {
   const chain = Array.from({ length: 60 }, (_, i) =>

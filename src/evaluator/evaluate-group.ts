@@ -8,6 +8,8 @@ import type { TermBinding } from "@/evaluator/join.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import type { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
+import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
+import { resolveGraphScope } from "@/quad-store.ts";
 import { patternListContainsExists } from "@/evaluator/pattern-list-contains-exists.ts";
 import { evaluatePattern } from "@/evaluator/evaluate-pattern.ts";
 
@@ -60,10 +62,13 @@ export async function evaluateGroup(
 ): Promise<TermBinding[]> {
   limits?.check();
   // Resolve the EXISTS snapshot once for this group and thread it down, so
-  // every hook in the group shares one snapshot reference (issue #72). The
-  // version cache makes repeated resolutions cheap for the sequential case.
+  // every hook in the group shares one snapshot reference (issue #72). It also
+  // holds what nested groups need, so theirs resolve without another read.
   const snapshot = patternListContainsExists(patterns)
-    ? await state.evaluator.prepareExistsIndex(limits)
+    ? await state.evaluator.prepareExistsIndex(
+        () => collectExistsScans(patterns, resolveGraphScope(store)),
+        limits,
+      )
     : null;
   const scope: GroupScope = { store, snapshot, stats, baseIri, limits };
   const nonFilters: Pattern[] = [];

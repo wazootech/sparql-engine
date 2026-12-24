@@ -1,5 +1,6 @@
-import type { Pattern } from "@/parser/sparql-parser.ts";
+import type { Pattern, SelectQuery } from "@/parser/sparql-parser.ts";
 import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
+import { pipelineNeedsExistsIndex } from "@/evaluator/select-having.ts";
 
 /**
  * patternListContainsExists reports whether any pattern in the list (recursing
@@ -35,10 +36,13 @@ function patternContainsExists(pattern: Pattern): boolean {
         (pattern as { patterns?: Pattern[] }).patterns,
       );
     }
-    case "query":
-      return patternListContainsExists(
-        (pattern as unknown as { where: Pattern[] }).where ?? [],
+    case "query": {
+      const query = pattern as unknown as SelectQuery;
+      return (
+        patternListContainsExists(query.where) ||
+        pipelineNeedsExistsIndex(query)
       );
+    }
     default:
       return false;
   }

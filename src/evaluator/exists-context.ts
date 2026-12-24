@@ -33,26 +33,6 @@ export function optionalExpressionFilter(
 }
 
 /**
- * existsContext builds the expression evaluation context bound to the
- * current graph scope of a group evaluation, for FILTER / BIND / OPTIONAL
- * conditions evaluated inside it.
- */
-export function existsContext(
-  state: BgpState,
-  store: RdfSource<RdfQuad>,
-  baseIri?: string,
-  limits?: ExecutionLimits,
-): ExpressionEvaluationContext {
-  const graph = resolveGraphScope(store);
-  return {
-    evaluateExists: (pattern: Pattern, solution: TermBinding) =>
-      state.evaluator.evaluateExists(pattern, solution, graph, baseIri, limits),
-    baseIri,
-    limits,
-  };
-}
-
-/**
  * scopedExistsContext builds an expression context whose EXISTS hooks probe
  * an already graph-scoped candidate set, computed once per context instead
  * of re-filtering the snapshot for every solution. Callers gate on
