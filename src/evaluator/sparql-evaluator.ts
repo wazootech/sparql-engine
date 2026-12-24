@@ -61,7 +61,7 @@ export class SparqlEvaluator {
   ): Promise<BgpEvaluator> {
     const source = await datasetFor(this.store, from, limits);
     return source === this.store
-      ? this.bgpEvaluator
+      ? this.bgpEvaluator.forRequest()
       : this.bgpEvaluator.forStore(source);
   }
 
