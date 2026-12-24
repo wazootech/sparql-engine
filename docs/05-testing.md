@@ -155,7 +155,8 @@ in `test/w3c/compare.ts`).
 
 - W3C tests (`eval-triple-terms` and `expression`): each result is compared with
   the W3C result file, whether rows and variable names, an ASK answer, or quads
-  with their graph. A fixture that can't be read, or an evaluation test without a
+  with their graph. Rows must also follow the query's `ORDER BY`, as far as
+  SPARQL fixes the order and the sort variables are in the result. A fixture that can't be read, or an evaluation test without a
   result file, is an error.
 - Syntax samples: the other categories hold short queries written in this repo.
   They use W3C category names but aren't W3C tests. They are only parsed.

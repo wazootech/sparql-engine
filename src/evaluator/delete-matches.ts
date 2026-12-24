@@ -16,6 +16,7 @@ import {
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { sameRdfTerm } from "@/term/mod.ts";
 import { triplesWork, templateTriples } from "@/evaluator/update-template.ts";
+import { expandDeleteTriples } from "@/evaluator/expand-delete-triples.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import type { UpdateState } from "@/evaluator/apply-operation.ts";
 import { convertTerm } from "@/evaluator/pattern-quads.ts";
@@ -60,7 +61,7 @@ export async function deleteMatches(
       ? convertTerm(graphName, null)
       : (withGraph ?? defaultGraph())
     : null;
-  for (const triple of templateTriples(pattern)) {
+  for (const triple of expandDeleteTriples(templateTriples(pattern))) {
     const work = triplesWork([triple]);
     const scan = deleteScanPositions(triple);
     // A variable graph scans every graph and filters per solution below.

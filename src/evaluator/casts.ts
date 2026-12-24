@@ -17,6 +17,7 @@ import {
   XSD_FLOAT,
   XSD_INTEGER,
 } from "@/term/mod.ts";
+import { plainDecimal } from "@/term/exact-decimal.ts";
 import { doubleFromText } from "@/term/numeric.ts";
 import { floatFromText } from "@/term/float-from-text.ts";
 import { booleanOperand, stringOperand } from "@/evaluator/cast-operand.ts";
@@ -54,7 +55,10 @@ export function castToInteger(
     : undefined;
 }
 
-/** castToDecimal implements xsd:decimal(x). */
+/**
+ * castToDecimal implements xsd:decimal(x). Decimal text keeps its exact value;
+ * a float or double gives the decimal of its shortest number form.
+ */
 export function castToDecimal(
   term: RdfTerm | undefined,
 ): RdfLiteral | undefined {
@@ -72,13 +76,17 @@ export function castToDecimal(
     if (typeof numeric === "bigint") {
       return decimal(numeric.toString());
     }
+    const written = term.value.trim();
+    if (term.datatype?.value === XSD_DECIMAL && DECIMAL_TEXT.test(written)) {
+      return decimal(plainDecimal(written));
+    }
     return Number.isFinite(numeric)
       ? decimal(formatNumber(numeric, XSD_DECIMAL))
       : undefined;
   }
   const text = stringOperand(term)?.trim();
   return text !== undefined && DECIMAL_TEXT.test(text)
-    ? decimal(formatNumber(numberFromText(text), XSD_DECIMAL))
+    ? decimal(plainDecimal(text))
     : undefined;
 }
 

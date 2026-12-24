@@ -4,7 +4,7 @@ import { MemoryStore } from "@/store/memory-store.ts";
 import { canonicalizeSparqlValue, DataFactory } from "@/term/mod.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
 import { isomorphicMultiset, selectRecord } from "./compare.ts";
-import { type Ordering, orderedPlaces, withPlaces } from "./result-order.ts";
+import { isInOrder, type Ordering } from "./result-order.ts";
 import { parseDataFile } from "./data-file.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { parseResultFile, quadRecords, type W3cResult } from "./result-file.ts";
@@ -149,13 +149,12 @@ export function compareResults(
     const rows = actual.rows.map(selectRecord);
     const expectedRows = expected.rows.map(selectRecord);
     if (isomorphicMultiset(rows, expectedRows)) {
-      const places = orderedPlaces(expected.rows, order);
-      return isomorphicMultiset(
-        withPlaces(rows, places),
-        withPlaces(expectedRows, places),
-      )
+      if (!isInOrder(expected.rows, expected.variables, order)) {
+        return "the rows of the file are not in the order of ORDER BY";
+      }
+      return isInOrder(actual.rows, actual.variables, order)
         ? null
-        : "rows are not in the order of the file";
+        : "rows are not in the order of ORDER BY";
     }
     return (
       "rows differ" +

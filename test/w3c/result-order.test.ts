@@ -39,6 +39,12 @@ test("rows in the wrong order fail, and only with an ORDER BY", () => {
     [text("a"), text("b")],
     [iri("a"), iri("b")],
     [iri("z"), text("a")],
+    [text("\uffff"), text("\u{10000}")],
+    [number("false", "boolean"), number("true", "boolean")],
+    [
+      number("2020-01-01T12:00:00+05:00", "dateTime"),
+      number("2020-01-01T08:00:00Z", "dateTime"),
+    ],
   ]) {
     const rows = [{ a: first }, { a: second }];
     const swapped = [{ a: second }, { a: first }];
@@ -74,10 +80,27 @@ test("an order that SPARQL leaves open is not checked", () => {
   assert.equal(accepts("ORDER BY ?a", rows, [rows[1], rows[2], rows[0]]), true);
   const tagged = [{ a: english("a") }, { a: english("b") }];
   assert.equal(accepts("ORDER BY ?a", tagged, [tagged[1], tagged[0]]), true);
+  const zoned = [
+    { a: number("2020-01-01T00:00:00", "dateTime") },
+    { a: number("2020-01-01T01:00:00Z", "dateTime") },
+  ];
+  assert.equal(accepts("ORDER BY ?a", zoned, [zoned[1], zoned[0]]), true);
   // The value of an expression is not in the result.
   const texts = [{ a: text("a") }, { a: text("b") }];
   assert.equal(
     accepts("ORDER BY STRLEN(?a)", texts, [texts[1], texts[0]]),
     true,
   );
+  // Nor is a variable that the query does not select.
+  assert.equal(accepts("ORDER BY ?c ?a", texts, [texts[1], texts[0]]), true);
+  assert.equal(accepts("ORDER BY ?a ?c", texts, [texts[1], texts[0]]), false);
+});
+
+test("a pair with an open order does not hide the others", () => {
+  const rows = [{ a: number("1") }, { a: number("2") }, { a: english("x") }];
+  const [one, two, tagged] = rows;
+  assert.equal(accepts("ORDER BY ?a", rows, [tagged, one, two]), true);
+  assert.equal(accepts("ORDER BY ?a", rows, [one, tagged, two]), true);
+  assert.equal(accepts("ORDER BY ?a", rows, [two, one, tagged]), false);
+  assert.equal(accepts("ORDER BY ?a", rows, [two, tagged, one]), false);
 });
