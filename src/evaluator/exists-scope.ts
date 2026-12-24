@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { ExistsScan } from "@/evaluator/exists-scan.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import type { RdfQuad, RdfQuadGraph, RdfTerm } from "@/parser/rdf-terms.ts";
 import { RDF_REIFIES } from "@/evaluator/reified.ts";
@@ -20,6 +21,8 @@ export interface ExistsSnapshot {
    * group's EXISTS patterns can match, and only those may be probed with it.
    */
   complete: boolean;
+  /** scans says what it read: it holds every quad that one of them matches. */
+  scans: ExistsScan[];
 }
 
 /**

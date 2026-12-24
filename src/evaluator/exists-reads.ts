@@ -84,6 +84,7 @@ export class ExistsReads {
       quads,
       index: buildQuadIndex(quads),
       complete: used.some(({ scan }) => readsEverything(scan)),
+      scans: used.map(({ scan }) => scan),
     };
     if (current) {
       this.latest = { scans: used.map(({ scan }) => scan), snapshot };

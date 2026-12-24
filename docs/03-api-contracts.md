@@ -242,6 +242,26 @@ sources), `CLEAR`/`DROP` (`DEFAULT`/`NAMED`/`ALL`/`GRAPH`), `CREATE`, `ADD`,
 `COPY`, `MOVE` — all with `SILENT` where the grammar allows. `CREATE` succeeds
 and changes nothing, because RDF/JS stores do not record empty graphs.
 
+`GRAPH <g> { … }` has no solutions while `<g>` has no quads, whatever is inside
+it. So an update that writes the first quads of a graph must not depend on
+`GRAPH <g>` alone in its `WHERE`, and `CREATE GRAPH` first does not help. Put
+`OPTIONAL` or `FILTER NOT EXISTS` outside `GRAPH`:
+
+```sparql
+# Wrong: writes nothing while :new has no quads.
+DELETE { GRAPH :new { :a :p ?old } }
+INSERT { GRAPH :new { :a :p 1 } }
+WHERE  { GRAPH :new { OPTIONAL { :a :p ?old } } }
+
+# Right: also writes the first quad of :new.
+DELETE { GRAPH :new { :a :p ?old } }
+INSERT { GRAPH :new { :a :p 1 } }
+WHERE  { OPTIONAL { GRAPH :new { :a :p ?old } } }
+```
+
+The same holds for `BIND`, `VALUES` and a subquery with `COUNT(*)` inside
+`GRAPH <g>`: write them outside it.
+
 RDF 1.2 allows a triple term only as an object. `INSERT DATA` throws if one is a
 subject, and `INSERT WHERE` leaves such a triple out. A store may still hold one
 from an earlier version: any `DELETE` removes it, but a `DELETE/INSERT` that would

@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { scanCovers, wholeGraph } from "@/evaluator/exists-scan.ts";
 import type { ExistsSnapshot } from "@/evaluator/exists-scope.ts";
 import { SCAN_WORK } from "@/evaluator/term-size.ts";
 import { datasetStoreOf, type GraphScopedStore } from "@/graph-scoped-store.ts";
@@ -42,8 +43,8 @@ export async function graphExists(
 }
 
 /**
- * snapshotHolds returns whether a snapshot shows that a graph holds a quad. One
- * that is not complete cannot show that a graph has none.
+ * snapshotHolds returns whether a snapshot shows that a graph holds a quad. It
+ * shows that a graph has none only if it read all of that graph.
  */
 function snapshotHolds(
   snapshot: ExistsSnapshot | null,
@@ -53,11 +54,14 @@ function snapshotHolds(
   if (snapshot === null) {
     return undefined;
   }
-  limits?.countWork(snapshot.quads.length);
+  limits?.countWork(snapshot.quads.length + snapshot.scans.length);
   if (snapshot.quads.some((item) => sameRdfTerm(item.graph, graph))) {
     return true;
   }
-  return snapshot.complete ? false : undefined;
+  const all = wholeGraph(graph);
+  return snapshot.scans.some((scan) => scanCovers(scan, all))
+    ? false
+    : undefined;
 }
 
 function holdsQuad(

@@ -37,6 +37,12 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
    */
   private readonly emptied = new Set<string>();
 
+  /**
+   * witnesses holds, for a graph, the key of a stored quad that was not changed
+   * when it was read. The graph exists until `changed` has that key.
+   */
+  private readonly witnesses = new Map<string, string>();
+
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
     private readonly limits?: ExecutionLimits,
@@ -69,7 +75,8 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
 
   /**
    * holdsQuad reports whether a graph has any quad after the changes. It reads
-   * the store only if no insert answers, and stops at the first quad kept.
+   * the store only if neither an insert nor an earlier read answers, and stops
+   * at the first quad kept.
    */
   public async holdsQuad(graph: RdfTerm): Promise<boolean> {
     this.limits?.countWork(SCAN_WORK);
@@ -80,17 +87,29 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
     if (this.emptied.has(key)) {
       return false;
     }
-    const kept = await this.keepsStoredQuad(graph);
+    const witness = this.witnesses.get(key);
+    if (witness !== undefined && !this.changed.has(witness)) {
+      return true;
+    }
+    const kept = await this.keepsStoredQuad(graph, key);
     if (!kept) {
       this.emptied.add(key);
     }
     return kept;
   }
 
-  private keepsStoredQuad(graph: RdfTerm): boolean | Promise<boolean> {
+  private keepsStoredQuad(
+    graph: RdfTerm,
+    graphKey: string,
+  ): boolean | Promise<boolean> {
     const kept = (item: RdfQuad): boolean => {
       this.limits?.countWork(KEY_WORK + this.limits.quadSize(item) / 16);
-      return !this.changed.has(quadDedupKey(item));
+      const key = quadDedupKey(item);
+      if (this.changed.has(key)) {
+        return false;
+      }
+      this.witnesses.set(graphKey, key);
+      return true;
     };
     if (storeKindOf(this.store) !== "memory") {
       return anyQuadViaStream(this.store, graph, kept, this.limits);

@@ -150,6 +150,9 @@ test("updates see a named graph while it holds a quad", async () => {
       true,
     ],
     ["INSERT { :x :y 1 } USING NAMED :g WHERE { GRAPH :h {} }", false],
+    // An upsert into a new graph needs its OPTIONAL outside GRAPH.
+    ["INSERT { :x :y 1 } WHERE { GRAPH :n { OPTIONAL { :a :p ?o } } }", false],
+    ["INSERT { :x :y 1 } WHERE { OPTIONAL { GRAPH :n { :a :p ?o } } }", true],
     // RDF/JS stores do not record empty graphs, so CREATE adds nothing.
     ["CREATE GRAPH :n ; INSERT { :x :y 1 } WHERE { GRAPH :n {} }", false],
     ["CLEAR GRAPH :g ; INSERT { :x :y 1 } WHERE { GRAPH :g {} }", false],
@@ -217,6 +220,8 @@ test("EXISTS checks graphs without another read", async () => {
     ["FILTER EXISTS { GRAPH :g {} }", [""], 1],
     ["FILTER EXISTS { GRAPH :g { GRAPH :missing {} } }", [], 1],
     ["FILTER NOT EXISTS { GRAPH :g { :zz :p ?x } } GRAPH :missing {}", [], 2],
+    // EXISTS read all of :missing, which shows that it holds no quad.
+    ["GRAPH :missing { FILTER NOT EXISTS { ?s ?p ?o } }", [], 1],
     // What EXISTS read answers for the GRAPH next to it.
     ["FILTER EXISTS { GRAPH :g {} } GRAPH :g {}", [""], 1],
     // The narrow read for EXISTS found nothing, and :g still exists.
