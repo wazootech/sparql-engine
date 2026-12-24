@@ -9,8 +9,8 @@
  * EXISTS of a request. A store without the method is taken to read narrowly.
  *
  * The answer changes what is read and never the results. The engine asks at
- * most once per request, and only when an EXISTS is about to read. For a store
- * with a `version` it keeps the answer until the version changes. A rejection,
+ * most once per query or operation of an update, and only when an EXISTS has
+ * something left to read. For a store with a `version` it keeps the answer until the version changes. A rejection,
  * a throw or anything but true counts as false. The method must settle, as the
  * request waits for it, and should cost far less than a read.
  */
