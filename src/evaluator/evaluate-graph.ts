@@ -20,11 +20,12 @@ export async function evaluateGraph(
 ): Promise<TermBinding[]> {
   const { store, stats, baseIri, limits } = scope;
   // GRAPH <iri> evaluates the inner patterns against the named graph;
-  // GRAPH ?g additionally enumerates every named graph in the store
-  // and binds ?g to each. Both join naturally with the incoming
-  // solutions. A fresh BgpEvaluator over the scoped store view keeps
-  // the whole inner pipeline (joins, paths, OPTIONAL, MINUS, VALUES,
-  // BIND, nested GRAPH) graph-scoped without any of them knowing.
+  // GRAPH ?g additionally enumerates every named graph in the dataset,
+  // whichever graph is active (SPARQL 1.1 §18.6), and binds ?g to each.
+  // Both join naturally with the incoming solutions. Evaluating the group
+  // over the scoped store view keeps the whole inner pipeline (joins,
+  // paths, OPTIONAL, MINUS, VALUES, BIND, nested GRAPH) graph-scoped
+  // without any of them knowing.
   const graphName = pattern.name;
   // The type is read once as a plain string: after the guard the union
   // is exhausted, so there is no typed value left to read in the throw.
@@ -34,7 +35,7 @@ export async function evaluateGraph(
   }
   const graphTerms: RdfTerm[] = [];
   if (graphName.termType === "Variable") {
-    for (const term of await namedGraphs(state.store, limits)) {
+    for (const term of await namedGraphs(state.dataset, limits)) {
       graphTerms.push(term);
     }
   } else {

@@ -180,6 +180,16 @@ export function graphTermFromDescriptor(
   return DataFactory.namedNode(value);
 }
 
+/**
+ * datasetStoreOf returns the store under any graph scopes: the whole dataset,
+ * with every named graph that GRAPH may select from inside a scope.
+ */
+export function datasetStoreOf(store: RdfSource<RdfQuad>): RdfSource<RdfQuad> {
+  return storeKindOf(store) === "graph-scoped"
+    ? datasetStoreOf(asGraphScopedStore(store).sourceStore)
+    : store;
+}
+
 /** resolveGraphScope returns the active graph term for store scans. */
 export function resolveGraphScope(store: RdfSource<RdfQuad>): RdfQuadGraph {
   if (storeKindOf(store) === "graph-scoped") {

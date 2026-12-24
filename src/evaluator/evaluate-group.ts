@@ -7,18 +7,15 @@ import { copyBindingsArray } from "@/evaluator/binding-arrays.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
-import type {
-  BgpEvaluatorOptions,
-  BgpEvaluator,
-} from "@/evaluator/bgp-evaluator.ts";
+import type { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
 import { patternListContainsExists } from "@/evaluator/pattern-list-contains-exists.ts";
 import { evaluatePattern } from "@/evaluator/evaluate-pattern.ts";
 
 /** BgpState shares the evaluator and its configured collaborators across a query. */
 export interface BgpState {
   readonly evaluator: BgpEvaluator;
-  readonly options: BgpEvaluatorOptions;
-  readonly store: RdfSource<RdfQuad>;
+  /** dataset holds every graph, even when the evaluator's own store is one. */
+  readonly dataset: RdfSource<RdfQuad>;
   readonly estimator: JoinCostEstimator;
   readonly reorderPatterns: boolean;
   readonly expressionEvaluator: ExpressionEvaluator;
