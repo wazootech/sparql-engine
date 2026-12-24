@@ -40,6 +40,7 @@ export function solutionsQuery(
 /**
  * isTemplateTriple reports whether instantiated template terms may stand in
  * their positions: CONSTRUCT leaves any other triple out (SPARQL 1.1 §16.2).
+ * RDF 1.2 allows a triple term only as an object.
  */
 export function isTemplateTriple(
   subject: RdfTerm,
@@ -47,9 +48,7 @@ export function isTemplateTriple(
   object: RdfTerm,
 ): boolean {
   const subjectFits =
-    subject.termType === "NamedNode" ||
-    subject.termType === "BlankNode" ||
-    subject.termType === "Quad";
+    subject.termType === "NamedNode" || subject.termType === "BlankNode";
   const objectFits =
     object.termType !== "Variable" && object.termType !== "DefaultGraph";
   return subjectFits && predicate.termType === "NamedNode" && objectFits;

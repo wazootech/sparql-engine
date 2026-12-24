@@ -5,9 +5,14 @@
  * @see {@link https://doi.org/10.1145/103162.103163 Goldberg, "What Every Computer Scientist Should Know About Floating-Point Arithmetic," ACM Computing Surveys 23(1), 1991, pp. 5–48}
  */
 
-import type { ExactDecimal } from "@/term/exact-decimal.ts";
+import { formatExactDecimal, type ExactDecimal } from "@/term/exact-decimal.ts";
+import { formatNumber, XSD_DECIMAL } from "@/term/mod.ts";
 
-export { parseExactDecimal, type ExactDecimal } from "@/term/exact-decimal.ts";
+export {
+  formatExactDecimal,
+  parseExactDecimal,
+  type ExactDecimal,
+} from "@/term/exact-decimal.ts";
 
 /** MAX_QUOTIENT_DIGITS bounds the search for a quotient that terminates. */
 const MAX_QUOTIENT_DIGITS = 20;
@@ -23,22 +28,6 @@ export function sumExactDecimals(parts: ExactDecimal[]): ExactDecimal {
     significand += part.significand * 10n ** BigInt(scale - part.scale);
   }
   return { significand, scale };
-}
-
-/**
- * formatExactDecimal renders a decimal with trailing fractional zeros stripped
- * ("111"/1 -> "11.1", "30"/1 -> "3").
- */
-export function formatExactDecimal(value: ExactDecimal): string {
-  const negative = value.significand < 0n;
-  const digits = (negative ? -value.significand : value.significand)
-    .toString()
-    .padStart(value.scale + 1, "0");
-  const split = digits.length - value.scale;
-  const whole = digits.slice(0, split);
-  const fraction = digits.slice(split).replace(/0+$/, "");
-  const text = fraction === "" ? whole : `${whole}.${fraction}`;
-  return negative ? `-${text}` : text;
 }
 
 // See docs/05-testing.md for the Comunica version.
@@ -59,5 +48,12 @@ export function divideExactDecimal(value: ExactDecimal, count: number): string {
     }
     significand *= 10n;
   }
-  return String(parseFloat(formatExactDecimal(value)) / count);
+  const quotient = parseFloat(formatExactDecimal(value)) / count;
+  // A quotient beyond the range of a double drops its last digits instead.
+  return Number.isFinite(quotient)
+    ? formatNumber(quotient, XSD_DECIMAL)
+    : formatExactDecimal({
+        significand: value.significand / divisor,
+        scale: value.scale,
+      });
 }

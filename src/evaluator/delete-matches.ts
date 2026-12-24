@@ -16,6 +16,7 @@ import {
 import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { sameRdfTerm } from "@/term/mod.ts";
 import { triplesWork, templateTriples } from "@/evaluator/update-template.ts";
+import { expandDeleteTriples } from "@/evaluator/expand-delete-triples.ts";
 import { DataFactory } from "@/term/data-factory.ts";
 import type { UpdateState } from "@/evaluator/apply-operation.ts";
 import { convertTerm } from "@/evaluator/pattern-quads.ts";
@@ -29,7 +30,8 @@ const { defaultGraph } = DataFactory;
  * blank nodes are fixed for every solution, so each triple is scanned from
  * the store exactly once; the resulting candidates are indexed positionally
  * and probed in memory per solution. Unbound variables skip the triple;
- * blank nodes act as wildcards.
+ * blank nodes act as wildcards. The optional check sees each match with its
+ * solution, and may throw.
  *
  * Prior art: running one store scan per template and probing its indexed
  * candidates for every solution — instead of re-scanning per solution —
@@ -44,6 +46,7 @@ export async function deleteMatches(
   remove: (item: RdfQuad) => unknown,
   withGraph: RdfTerm | null = null,
   limits?: ExecutionLimits,
+  check?: (item: RdfQuad, binding: TermBinding) => void,
 ): Promise<void> {
   if (bindings.length === 0) {
     return;
@@ -58,7 +61,7 @@ export async function deleteMatches(
       ? convertTerm(graphName, null)
       : (withGraph ?? defaultGraph())
     : null;
-  for (const triple of templateTriples(pattern)) {
+  for (const triple of expandDeleteTriples(templateTriples(pattern))) {
     const work = triplesWork([triple]);
     const scan = deleteScanPositions(triple);
     // A variable graph scans every graph and filters per solution below.
@@ -111,6 +114,7 @@ export async function deleteMatches(
         if (variableGraph && !sameRdfTerm(item.graph, graph!)) {
           continue;
         }
+        check?.(item, binding);
         const size = limits?.quadSize(item) ?? 0;
         if (removed.add(size, () => quadDedupKey(item))) {
           remove(item);

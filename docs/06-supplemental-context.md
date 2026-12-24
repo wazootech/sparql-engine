@@ -40,7 +40,7 @@ engine is generated or vendored:
 | `bench/memory-probe.ts` (`buildPeopleDataset`)                         | 10,000-person graph, ~55k quads (foaf:name/age, pets, cities, spouses) — the peak-memory workload                                                | `bun run bench:memory`                       |
 | `test/parity/parity-fixtures.ts` (`createQuadStore`)                   | Small seeded stores for differential parity cases                                                                                                | `test/parity/*.test.ts`                      |
 | `test/w3c/fixtures/sparql11/`                                          | W3C [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) evaluation-core                                                                          | `bun run test:w3c`                           |
-| `test/w3c/fixtures/sparql12/`                                          | W3C [SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) evaluation suite + triple-terms gap suite                                                | `bun run test:sparql12`, `test:sparql12:gap` |
+| `test/w3c/fixtures/sparql12/`                                          | W3C [SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) evaluation tests + repo syntax samples                                                   | `bun run test:sparql12`, `test:sparql12:gap` |
 | `test/w3c/fixtures/rdf/`                                               | RDF 1.1 + 1.2 Turtle/TriG/N-Triples/N-Quads syntax suites                                                                                        | `bun run test:rdf11`, `test:rdf12`           |
 | `test/w3c/exists-ref.ts`                                               | Small inline Turtle graph (7 triples) cross-checked vs Oxigraph                                                                                  | `bun run test:exists-ref`                    |
 
@@ -70,10 +70,10 @@ with the W3C reference results as a secondary check. The posture is:
    Turtle+TriG+N-Quads superset for `LOAD`'s content-sniffing — each audited
    against Oxigraph and N3.js by `bun run test:ref` (all endorsed).
 
-Current standing: the SPARQL 1.2 evaluation suite (differential vs Comunica),
-the RDF 1.2 eval-triple-terms gap suite, and the SPARQL 1.1 evaluation-core all
-pass for the w3c-parity job, plus the RDF 1.1/1.2 syntax gates and the Oxigraph
-EXISTS cross-check. Counts are asserted by the runners themselves on every CI
+Current standing: the SPARQL 1.1 evaluation-core and the Oxigraph EXISTS
+cross-check pass in the `w3c-parity` job. The vendored SPARQL 1.2 evaluation
+tests, the RDF 1.2 eval-triple-terms gap suite and the RDF 1.1/1.2 syntax gates
+pass in the `ci` job. Counts are asserted by the runners themselves on every CI
 run — the runner output, not this page, is the oracle.
 
 ## Blank-node semantics (a deliberate difference)

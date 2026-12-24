@@ -1,3 +1,4 @@
+import { formatExactDecimal, parseExactDecimal } from "@/term/exact-decimal.ts";
 import { XSD_DOUBLE, XSD_FLOAT } from "@/term/numeric.ts";
 
 /** shortestFloat renders a finite, nonzero float with the fewest significant decimal digits. */
@@ -28,7 +29,8 @@ function shortestFloat(value: number): string {
  * forms (6/3 -> "2", not "2.0"). Float results round to binary32 and
  * use the shortest decimal that round-trips. Double results use the Number
  * string form and preserve negative zero. Infinity and NaN take their
- * XML Schema spellings.
+ * XML Schema spellings. Any other type has no exponent form, so its digits are
+ * written out ("0.0000001", not "1e-7").
  */
 export function formatNumber(value: number, datatype: string): string {
   const singlePrecision = datatype === XSD_FLOAT;
@@ -47,7 +49,12 @@ export function formatNumber(value: number, datatype: string): string {
   if (singlePrecision && value !== 0) {
     return shortestFloat(value);
   }
-  return String(value);
+  const text = String(value);
+  if (singlePrecision || datatype === XSD_DOUBLE || !text.includes("e")) {
+    return text;
+  }
+  const exact = parseExactDecimal(text);
+  return exact === null ? text : formatExactDecimal(exact);
 }
 
 /**
