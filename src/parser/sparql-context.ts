@@ -45,6 +45,8 @@ import type { RdfLiteral, RdfNamedNode, RdfVariable } from "./rdf-terms.ts";
 import { blankNodeTerm, namedNodeTerm, variableTerm } from "./term-values.ts";
 import { languageLiteralTerm, literalTerm } from "./literal-terms.ts";
 import { quadTerm } from "./quad-terms.ts";
+import { unescapeLocalName } from "./local-name.ts";
+import { isAbsoluteIri, resolveIri } from "./resolve-iri.ts";
 
 /**
  * Typed parse context and semantic actions for the generated SPARQL parser
@@ -304,52 +306,14 @@ export function present(token: string | undefined): boolean {
   return token !== undefined;
 }
 
-// IRI resolution (sparqljs's simplified resolution against the base)
-let resolvedBase = "";
-let resolvedBasePath = "";
-let resolvedBaseRoot = "";
-
 /** resolveIRI resolves an IRI token (angular brackets optional) against the base. */
 export function resolveIRI(token: string): string {
-  let iri = token;
-  // Strip off possible angular brackets
-  if (iri.charAt(0) === "<") {
-    iri = iri.substring(1, iri.length - 1);
-  }
-  // Return absolute IRIs unmodified
-  if (/^[a-z][a-z0-9.+-]*:/i.test(iri)) {
-    return iri;
-  }
-  const base = sparqlContext.base;
-  if (!base) {
-    throw new Error(
-      "Cannot resolve relative IRI " + iri + " because no base IRI was set.",
-    );
-  }
-  if (resolvedBase !== base) {
-    resolvedBase = base;
-    resolvedBasePath = base.replace(/[^/:]*$/, "");
-    const rootMatch = /^(?:[a-z]+:\/*)?[^/]*/.exec(base);
-    resolvedBaseRoot = rootMatch === null ? "" : rootMatch[0];
-  }
-  if (iri.length === 0) {
-    // An empty relative IRI indicates the base IRI
-    return base;
-  }
-  switch (iri.charAt(0)) {
-    // Resolve relative fragment IRIs against the base IRI
-    case "#":
-      return base + iri;
-    // Resolve relative query string IRIs by replacing the query string
-    case "?":
-      return base.replace(/(?:\?.*)?$/, iri);
-    // Resolve root relative IRIs at the root of the base IRI
-    case "/":
-      return resolvedBaseRoot + iri;
-    // Resolve all other IRIs at the base IRI's path
-    default:
-      return resolvedBasePath + iri;
-  }
+  const iri = token.startsWith("<") ? token.slice(1, -1) : token;
+  if (sparqlContext.base) return resolveIri(iri, sparqlContext.base);
+  if (isAbsoluteIri(iri)) return iri;
+  throw new Error(
+    "Cannot resolve relative IRI " + iri + " because no base IRI was set.",
+  );
 }
 
 // Blank node labels
@@ -418,34 +382,33 @@ export function declarePrefix(
   sparqlContext.declaredPrefixes.set(prefix, iri);
 }
 
-function lookupPrefix(prefix: string): string | undefined {
+// A declared namespace was resolved when it was declared. A preset one comes
+// from the parser options and may be relative.
+function lookupNamespace(prefix: string): string {
   const declared = sparqlContext.declaredPrefixes.get(prefix);
   if (declared !== undefined) {
     return declared;
   }
-  return sparqlContext.presetPrefixes.get(prefix);
-}
-
-/** prefixedNameLocal expands a `prefix:local` token. */
-export function prefixedNameLocal(token: string): NamedNodeTerm {
-  const namePos = token.indexOf(":");
-  const prefix = token.substring(0, namePos);
-  const expansion = lookupPrefix(prefix);
-  if (!expansion) {
+  const preset = sparqlContext.presetPrefixes.get(prefix);
+  if (preset === undefined) {
     throw new Error("Unknown prefix: " + prefix);
   }
-  const uriString = resolveIRI(expansion + token.substring(namePos + 1));
-  return namedNodeTerm(uriString);
+  return resolveIRI(preset);
+}
+
+/**
+ * prefixedNameLocal expands a `prefix:local` token. The result is the namespace
+ * and the local part joined together; it is never resolved as a reference.
+ */
+export function prefixedNameLocal(token: string): NamedNodeTerm {
+  const colon = token.indexOf(":");
+  const namespace = lookupNamespace(token.slice(0, colon));
+  return namedNodeTerm(namespace + unescapeLocalName(token.slice(colon + 1)));
 }
 
 /** prefixedNameNamespace expands a `prefix:` token. */
 export function prefixedNameNamespace(token: string): NamedNodeTerm {
-  const prefix = token.substring(0, token.length - 1);
-  const expansion = lookupPrefix(prefix);
-  if (expansion === undefined) {
-    throw new Error("Unknown prefix: " + prefix);
-  }
-  return namedNodeTerm(resolveIRI(expansion));
+  return namedNodeTerm(lookupNamespace(token.slice(0, -1)));
 }
 
 // --- Literals ---

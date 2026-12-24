@@ -39,6 +39,7 @@ export type SolutionGroup = {
  * the same value (undefined values group together). The key binding carries
  * each group expression's value under its variable when the expression is a
  * variable or carries an AS ?v alias; bare expressions only partition.
+ * `keeps` leaves out the groups whose key it rejects, before they are built.
  *
  * Prior art: partitioning by a hashed group key (each solution hashes its
  * group-expression values and appends to the matching bucket) is
@@ -54,6 +55,7 @@ export function groupSolutions(
     binding: TermBinding,
   ) => RdfTerm | undefined,
   limits?: ExecutionLimits,
+  keeps?: (key: TermBinding) => boolean,
 ): SolutionGroup[] {
   const groups = new Map<string, SolutionGroup>();
   for (const solution of solutions) {
@@ -71,6 +73,10 @@ export function groupSolutions(
     let size = 0;
     for (const value of values) {
       size += limits?.termSize(value ?? null) ?? 0;
+    }
+    if (keeps !== undefined && !keeps(key)) {
+      limits?.countWork(1 + size / 16);
+      continue;
     }
     limits?.countBytes(16);
     limits?.countKey(size);

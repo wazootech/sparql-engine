@@ -52,7 +52,7 @@ export async function selectBindings(
   existsContext.baseIri = effectiveBase;
   existsContext.limits = limits;
   limits?.check();
-  // The post-BGP SELECT pipeline (VALUES, grouping/aggregates, HAVING,
+  // The post-BGP SELECT pipeline (grouping/aggregates, HAVING, VALUES,
   // ORDER BY, projection, DISTINCT/REDUCED, OFFSET/LIMIT) is shared with
   // the synchronous EXISTS subquery path — one implementation, two call
   // sites.

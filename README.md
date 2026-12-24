@@ -26,7 +26,7 @@ run gets a shareable URL.
 - **SPARQL 1.1 — full.** `SELECT` / `ASK` / `CONSTRUCT` / `DESCRIBE`, UPDATE,
   property paths, aggregation, subqueries, `VALUES`, and filters over any RDF/JS
   quad store. Gated by the [W3C](https://www.w3.org/) SPARQL 1.1 evaluation
-  suite (differential vs [Comunica](https://comunica.dev/)): **345/345**.
+  suite (differential vs [Comunica](https://comunica.dev/)): **363/363**.
 - **[SPARQL 1.2](https://www.w3.org/TR/sparql12-query/) — working-draft surface
   implemented.** Direction functions (`LANGDIR`, `STRLANGDIR`, `hasLang`,
   `hasLangDir`; `hasLang` is variadic, 1–3 args, as a documented superset

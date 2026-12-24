@@ -16,20 +16,38 @@ export function joinValues(
   values: ValuePatternRow[],
   limits?: ExecutionLimits,
 ): TermBinding[] {
-  const rows = values.map((row) => valuesBinding(row, limits));
+  const rows = valuesBindings(values, limits);
   const joined: TermBinding[] = [];
   for (const left of bindings) {
-    limits?.countComparisons(left, rows.length);
-    for (const right of rows) {
-      // The row of the block is mostly the one with fewer variables.
-      if (bindingsCompatible(right, left)) {
-        const merged = { ...left, ...right };
-        limits?.countRow(merged);
-        joined.push(merged);
-      }
-    }
+    joinRows(left, rows, joined, limits);
   }
   return joined;
+}
+
+/** joinRows adds the merge of one solution with each compatible row to `joined`. */
+export function joinRows(
+  left: TermBinding,
+  rows: TermBinding[],
+  joined: TermBinding[],
+  limits?: ExecutionLimits,
+): void {
+  limits?.countComparisons(left, rows.length);
+  for (const right of rows) {
+    // The row of the block is mostly the one with fewer variables.
+    if (bindingsCompatible(right, left)) {
+      const merged = { ...left, ...right };
+      limits?.countRow(merged);
+      joined.push(merged);
+    }
+  }
+}
+
+/** valuesBindings reads the rows of a VALUES block. */
+export function valuesBindings(
+  values: ValuePatternRow[],
+  limits?: ExecutionLimits,
+): TermBinding[] {
+  return values.map((row) => valuesBinding(row, limits));
 }
 
 /** valuesBinding reads one VALUES row; UNDEF leaves its variable unbound. */

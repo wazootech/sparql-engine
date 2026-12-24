@@ -24,7 +24,7 @@ export function existsQuery(
   // Like any group inside EXISTS, a subquery starts from what it sees of the
   // outer solution, and is joined with its siblings afterwards. Its WHERE runs
   // over the graph-scoped candidate snapshot with the same synchronous exists
-  // machinery, and the select pipeline (VALUES, grouping, aggregates, HAVING,
+  // machinery, and the select pipeline (grouping, aggregates, HAVING, VALUES,
   // ORDER BY, projection, DISTINCT/REDUCED, OFFSET, LIMIT) runs exactly as it
   // does for the main path via the shared applySelectPipeline.
   const selectQuery = pattern as unknown as SelectQuery;
