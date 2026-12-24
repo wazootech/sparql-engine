@@ -9,6 +9,7 @@ import {
   bindingRecord,
   type CanonicalTerm,
   isomorphicMultiset,
+  selectRecord,
 } from "./compare.ts";
 import {
   canonicalizeComunicaSelectTerm,
@@ -17,6 +18,7 @@ import {
   getComunicaEngine,
   runComunicaRawSelectBindings,
 } from "../parity/parity-harness.ts";
+import { parseDataFile } from "./data-file.ts";
 import { documentedDivergences } from "./divergences.ts";
 import type { W3cTestCase } from "./manifest.ts";
 
@@ -220,10 +222,11 @@ export class W3cRunner {
     const store = new MemoryStore();
     const load = (file: string, graph: string | null): void => {
       const text = this.fixtureText(testCase, file);
-      const parser = new N3Parser({
-        baseIRI: canonicalUrl(testCase.category, file),
-      });
-      const quads: rdfjs.Quad[] = parser.parse(text);
+      const quads = parseDataFile(
+        file,
+        text,
+        canonicalUrl(testCase.category, file),
+      );
       for (const quad of quads) {
         if (graph === null) {
           store.addQuad(quad);
@@ -269,8 +272,8 @@ export class W3cRunner {
     testCase: W3cTestCase,
     query: string,
   ): Promise<boolean> {
+    const store = this.loadStore(testCase);
     try {
-      const store = this.loadStore(testCase);
       const stream = await this.comunicaEngine.queryBindings(query, {
         sources: [store],
       });
@@ -285,10 +288,9 @@ export class W3cRunner {
     testCase: W3cTestCase,
     request: string,
   ): Promise<boolean> {
+    const store = this.loadStore(testCase);
     try {
-      await this.comunicaEngine.queryVoid(request, {
-        sources: [this.loadStore(testCase)],
-      });
+      await this.comunicaEngine.queryVoid(request, { sources: [store] });
       return true;
     } catch {
       return false;
@@ -332,16 +334,20 @@ export class W3cRunner {
     }
 
     const solutions = this.parseResultSetTtl(testCase, testCase.resultFile);
-    const wazooRecords = this.wazooSelectRecords(wazooResult);
-    const referenceRecords = this.resultSetRecords(solutions);
-    if (isomorphicMultiset(wazooRecords, referenceRecords)) {
+    const wazooBindings = this.wazooSelectBindings(wazooResult);
+    if (
+      isomorphicMultiset(
+        wazooBindings.map(selectRecord),
+        solutions.map(selectRecord),
+      )
+    ) {
       return { status: "pass" };
     }
     return {
       status: "gap",
       detail: this.firstDiff(
-        this.wazooSelectStrings(wazooResult),
-        this.resultSetStrings(solutions),
+        wazooBindings.map(bindingRecord),
+        solutions.map(bindingRecord),
         "wazoo vs W3C reference bindings",
       ),
     };
@@ -383,7 +389,7 @@ export class W3cRunner {
    * parseResultSetTtl parses an rs:ResultSet result file into canonical
    * binding records — the W3C reference representation of a SELECT result.
    * Each record maps variable name -> canonical term, matching the shape
-   * wazooSelectRecords and runComunicaSelectRecords build from live results.
+   * wazooSelectBindings and runComunicaSelect build from live results.
    */
   private parseResultSetTtl(
     testCase: W3cTestCase,
@@ -445,28 +451,14 @@ export class W3cRunner {
     return solutions;
   }
 
-  private resultSetRecords(
-    solutions: Record<string, CanonicalTerm>[],
-  ): CanonicalTerm[][] {
-    return solutions.map((record) =>
-      Object.keys(record)
-        .sort()
-        .map((name) => record[name]),
-    );
-  }
-
-  private resultSetStrings(
-    solutions: Record<string, CanonicalTerm>[],
-  ): string[] {
-    return solutions.map(bindingRecord);
-  }
-
   private async compareQuery(testCase: W3cTestCase): Promise<TestOutcome> {
     const query = this.queryText(testCase);
 
+    // Load outside the try: unreadable data is a runner error, not a query
+    // that both engines rejected.
+    const store = this.loadStore(testCase);
     let wazooResult: SparqlResponse;
     try {
-      const store = this.loadStore(testCase);
       const wazoo = new WazooSparqlEngine({ store });
       wazooResult = await wazoo.execute({ query });
     } catch (error) {
@@ -499,7 +491,7 @@ export class W3cRunner {
 
     switch (wazooResult.kind) {
       case "select": {
-        let comunica: string[];
+        let comunica: Record<string, CanonicalTerm>[];
         try {
           comunica = await this.runComunicaSelect(query, store);
         } catch (error) {
@@ -510,17 +502,19 @@ export class W3cRunner {
             }`,
           };
         }
-        const wazoo = this.wazooSelectStrings(wazooResult);
-        const wazooRecords = this.wazooSelectRecords(wazooResult);
-        const comunicaRecords = await this.runComunicaSelectRecords(
-          query,
-          store,
-        );
-        return isomorphicMultiset(wazooRecords, comunicaRecords)
+        const wazoo = this.wazooSelectBindings(wazooResult);
+        return isomorphicMultiset(
+          wazoo.map(selectRecord),
+          comunica.map(selectRecord),
+        )
           ? { status: "pass" }
           : {
               status: "gap",
-              detail: this.firstDiff(wazoo, comunica, "SELECT bindings"),
+              detail: this.firstDiff(
+                wazoo.map(bindingRecord),
+                comunica.map(bindingRecord),
+                "SELECT bindings",
+              ),
             };
       }
       case "ask": {
@@ -594,7 +588,9 @@ export class W3cRunner {
     }
   }
 
-  private wazooSelectStrings(wazooResult: SparqlResponse): string[] {
+  private wazooSelectBindings(
+    wazooResult: SparqlResponse,
+  ): Record<string, CanonicalTerm>[] {
     if (wazooResult.kind !== "select") {
       return [];
     }
@@ -603,29 +599,14 @@ export class W3cRunner {
       for (const name of Object.keys(binding)) {
         record[name] = canonicalizeWazooSelectValue(binding[name]);
       }
-      return bindingRecord(record);
-    });
-  }
-
-  private wazooSelectRecords(wazooResult: SparqlResponse): CanonicalTerm[][] {
-    if (wazooResult.kind !== "select") {
-      return [];
-    }
-    return wazooResult.data.results.bindings.map((binding) => {
-      const record: Record<string, CanonicalTerm> = {};
-      for (const name of Object.keys(binding)) {
-        record[name] = canonicalizeWazooSelectValue(binding[name]);
-      }
-      return Object.keys(record)
-        .sort()
-        .map((name) => record[name]);
+      return record;
     });
   }
 
   private async runComunicaSelect(
     query: string,
     store: MemoryStore,
-  ): Promise<string[]> {
+  ): Promise<Record<string, CanonicalTerm>[]> {
     const raw = await runComunicaRawSelectBindings(
       this.comunicaEngine,
       query,
@@ -636,27 +617,7 @@ export class W3cRunner {
       for (const name of Object.keys(record)) {
         canonical[name] = canonicalizeComunicaSelectTerm(record[name]);
       }
-      return bindingRecord(canonical);
-    });
-  }
-
-  private async runComunicaSelectRecords(
-    query: string,
-    store: MemoryStore,
-  ): Promise<CanonicalTerm[][]> {
-    const raw = await runComunicaRawSelectBindings(
-      this.comunicaEngine,
-      query,
-      store,
-    );
-    return raw.map((record) => {
-      const canonical: Record<string, CanonicalTerm> = {};
-      for (const name of Object.keys(record)) {
-        canonical[name] = canonicalizeComunicaSelectTerm(record[name]);
-      }
-      return Object.keys(canonical)
-        .sort()
-        .map((name) => canonical[name]);
+      return canonical;
     });
   }
 

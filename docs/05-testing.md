@@ -142,10 +142,14 @@ wazoo engine, and observable results are compared. Categories per test:
 - `pass` — both engines agree.
 - `gap` — wazoo and Comunica disagree; the gap count is the tracked progress
   metric and the gate stays red until it reaches zero.
-- `error` — the runner itself failed.
+- `error` — the runner itself failed, including on a data file it can't read.
 - `documented divergence` — keyed in `divergences.ts`; validated against the W3C
   reference result instead of Comunica.
 - `conformance` — soft cross-check of the spec-expected result where parseable.
+
+SELECT rows compare by variable name and value, in any row order, with blank
+nodes equal up to consistent renaming (`selectRecord` and `isomorphicMultiset`
+in `test/w3c/compare.ts`).
 
 The SPARQL 1.2 gates are similar but larger-surface: `test:sparql12`
 (differential vs Comunica, including the four direction functions and RDF 1.2
