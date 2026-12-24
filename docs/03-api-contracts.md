@@ -478,7 +478,7 @@ providing `estimateStats` (or not) is fully transparent to query output.
 `EXISTS` and `NOT EXISTS` make one `match()` for each pattern inside them, with
 its constants. That is cheap only if the store finds a subject or an object by
 index. A store can say that it does not with an optional method
-([`ReadsNarrowlyHook`](https://github.com/wazootech/sparql-engine/blob/main/src/store/reads-narrowly-hook.ts)):
+(`ReadsNarrowlyHook` in `src/store/reads-narrowly-hook.ts`):
 
 ```ts
 readsNarrowly?(): Promise<boolean>;
@@ -532,7 +532,7 @@ Types:
 [`IriFunctionMap`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
 [`JoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts),
 [`PatternStats`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts),
-[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), [`ReadsNarrowlyHook`](https://github.com/wazootech/sparql-engine/blob/main/src/store/reads-narrowly-hook.ts), [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
 [`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
 [`TurtleFormat`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts),
 [`TurtleWriterOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts).
