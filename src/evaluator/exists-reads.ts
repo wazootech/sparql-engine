@@ -58,8 +58,6 @@ export class ExistsReads {
     if (latest !== null && scans.every((scan) => covered(scan, latest.scans))) {
       return latest.snapshot;
     }
-    // Another request may see a newer version and replace the results while
-    // these scans run. They then stay with the older ones.
     const kept = this.results;
     limits?.countWork(scans.length * kept.length);
     const held = kept.filter(({ scan }) =>
@@ -74,9 +72,12 @@ export class ExistsReads {
     );
     const read = await runExistsScans(this.dataset, planned, limits);
     const used = [...withoutCovered(held, read), ...read];
-    const current = this.results === kept;
+    // Meanwhile another request may have added results, which stay, or seen a
+    // newer version, which these results are too old for.
+    const current = this.version === version;
     if (current) {
-      this.results = newest([...withoutCovered(kept, read), ...read]);
+      const added = withoutCovered(read, this.results);
+      this.results = newest([...withoutCovered(this.results, added), ...added]);
     }
     const quads = mergedQuads(used, limits);
     const snapshot: ExistsSnapshot = {
@@ -103,13 +104,13 @@ function newest(results: ScanResult[]): ScanResult[] {
   );
 }
 
-/** withoutCovered drops the results that newer ones hold too. */
+/** withoutCovered drops the results that the others hold too. */
 function withoutCovered(
   results: ScanResult[],
-  newer: ScanResult[],
+  others: ScanResult[],
 ): ScanResult[] {
   return results.filter(
-    ({ scan }) => !newer.some((other) => scanCovers(other.scan, scan)),
+    ({ scan }) => !others.some((other) => scanCovers(other.scan, scan)),
   );
 }
 
