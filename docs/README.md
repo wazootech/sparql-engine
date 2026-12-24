@@ -34,6 +34,8 @@ Related in-repo documents:
 [CONTEXT.md](https://github.com/wazootech/sparql-engine/blob/main/CONTEXT.md)
 (glossary), and [`docs/durable-transactions.md`](durable-transactions.md)
 (durable SQLite backend — the store moved to `@wazootech/worlds-sqlite`, pointer kept).
+[Native Build](native-build.md) explains the scriptc coverage report and its
+dynamic tier.
 
 ## One-paragraph map
 
