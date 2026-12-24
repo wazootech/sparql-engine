@@ -10,10 +10,7 @@ import {
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { BgpState, GroupScope } from "@/evaluator/evaluate-group.ts";
 import { joinBgp } from "@/evaluator/join-bgp.ts";
-import {
-  existsContext,
-  scopedExistsContext,
-} from "@/evaluator/exists-context.ts";
+import { scopedExistsContext } from "@/evaluator/exists-context.ts";
 import { combinePatterns } from "@/evaluator/combine-patterns.ts";
 import { evaluateGraph } from "@/evaluator/evaluate-graph.ts";
 import { selectBindings } from "@/evaluator/select-bindings.ts";
@@ -42,7 +39,7 @@ export async function evaluatePattern(
     case "filter": {
       const context = expressionContainsExists(pattern.expression)
         ? scopedExistsContext(state, store, snapshot, baseIri, limits)
-        : existsContext(state, store, baseIri, limits);
+        : { baseIri, limits };
       return filterBindingsArray(
         bindings,
         (binding) =>
@@ -75,7 +72,7 @@ export async function evaluatePattern(
       // scope) leaves the solution unchanged.
       const context = expressionContainsExists(pattern.expression)
         ? scopedExistsContext(state, store, snapshot, baseIri, limits)
-        : existsContext(state, store, baseIri, limits);
+        : { baseIri, limits };
       return mapBindingsArray(bindings, (binding) =>
         extendSolution(
           binding,
