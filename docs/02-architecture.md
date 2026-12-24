@@ -442,9 +442,13 @@ joins the pair set against the incoming bindings.
   nor an object, whatever its predicate or graph. When `EXISTS` needs one of
   those and any other scan, `planExistsReads`
   (`src/evaluator/exists-read-plan.ts`) reads the graph they share once instead,
-  or else the dataset. `WHERE` and the solution
-  modifiers are planned together, so a query makes no more full reads than one
-  drain of the dataset would. The rest run a few at a time
+  or else the dataset. `WHERE` and the solution modifiers are planned together. A
+  store without a `version` therefore gets at most one such read per query for
+  `EXISTS`, or two when an `EXISTS` is in the projection or modifiers of a
+  subquery in `GRAPH ?g`, which waits until the named graphs are known. A store
+  with a `version` gets at most two until it changes, unless requests overlap.
+  Scans with a constant subject or object have no such bound: on D1 each one with
+  many matches can cost a full walk. All scans run a few at a time
   (`src/evaluator/run-exists-scans.ts`).
 - **EXISTS is not one point in time.** Its scans, like those of ordinary joins,
   are separate reads. If another writer commits between two of them, one shows
