@@ -32,7 +32,7 @@ export interface SparqlRequest {
 The interface makes this method optional so existing adapters still work.
 Only read queries are accepted. The plan lists scans in WHERE evaluation order,
 including nested groups and subqueries. It excludes final result construction
-and synchronous EXISTS probes. See [Explaining queries](../README.md#explaining-queries).
+and synchronous EXISTS probes. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 
 `execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to

@@ -25,9 +25,8 @@ repository in the Wazoo multi-repo workspace.
 
 ## Docs maintenance (wiki sync)
 
-We keep `docs/` in sync with the source tree using the wiki skill's sync
-reference (`repos/wiki/skills/wiki/references/sync.md` in the Wazoo wiki
-toolchain repo). This wiki uses the drift-free default: `detail_level: minimal`
+We keep `docs/` in sync with the source tree using the sync prompt
+(`repos/wiki/docs/wiki-sync/sync.md` in the Wazoo wiki toolchain repo). This wiki uses the drift-free default: `detail_level: minimal`
 — `docs/` carries no line numbers, no machine-specific measurement numbers, and
 no test counts. README.md owns the numbers; the wiki keeps structure and
 methodology prose. To opt into the detailed style, change this directive to
