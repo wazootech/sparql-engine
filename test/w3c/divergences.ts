@@ -27,6 +27,14 @@ export const documentedDivergences: Record<string, string> = {
   "bindings:graph":
     "Wazoo keeps ?g bound through VALUES-in-GRAPH (3 rows, matching graph.ttl); Comunica drops ?g (2 rows). SPARQL 1.1 Query §10.2/§13.3.",
 
+  // GRAPH <iri> {} where no such graph exists: Graph(IRI, P) is the empty
+  // multiset, whatever P is. Comunica lite returns P's solutions. The sparql10
+  // graph category is not vendored, so
+  // test/parity/missing-graph-divergence.test.ts covers this directly.
+  // (SPARQL 1.1 Query §18.6.)
+  "graph:graph-not-exist":
+    "Wazoo returns no solution for GRAPH <iri> {} when the graph does not exist; Comunica returns one. SPARQL 1.1 Query §18.6.",
+
   // LOAD ... SILENT: a failed remote retrieval must be ignored, leaving the
   // store unchanged. Wazoo honors SILENT; Comunica lite has no loader for
   // the somescheme:// IRI and throws a query-source identification error.

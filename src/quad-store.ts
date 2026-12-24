@@ -8,6 +8,6 @@ export {
   graphTermFromDescriptor,
   resolveGraphScope,
 } from "@/graph-scoped-store.ts";
-export { buildDatasetStore } from "@/graph-scoped-store.ts";
+export { buildDatasetStore } from "@/build-dataset-store.ts";
 export type { QuadIndex } from "@/quad-index.ts";
 export { buildQuadIndex, probeQuadIndex } from "@/quad-index.ts";

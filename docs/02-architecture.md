@@ -364,12 +364,20 @@ joins the pair set against the incoming bindings.
   every named graph of the dataset, whichever graph is active. A subquery or a
   `WITH` update keeps the active graph for its plain patterns, and
   `datasetStoreOf` finds the dataset under that view for `GRAPH` and `EXISTS`.
+- `GRAPH <g> { ... }` has no solutions when `<g>` is not a named graph of the
+  dataset (SPARQL 1.1 §18.6), even for a pattern that needs no quad, such as
+  `{}` or `VALUES`. RDF/JS stores hold no empty graphs, so a graph exists while
+  it holds a quad, and `CREATE GRAPH` adds nothing. `graphExists`
+  (`src/graph-exists.ts`) runs only when the pattern had solutions. It uses what
+  the pattern's own scans showed, and otherwise reads the graph up to its first
+  quad. Your store's `match(null, null, null, graph)` decides what that costs:
+  a store that pages or sorts can read far more than one row.
 - `FROM <g>` / `FROM NAMED <g>` materialize the active dataset
   ([`buildDatasetStore`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts))
   and evaluate the WHERE against it (see `SparqlEvaluator.bgpEvaluatorFor`,
   `src/evaluator/sparql-evaluator.ts`). FROM graphs merge into the default graph
-  (deduplicated); FROM NAMED graphs become the dataset's named graphs (SPARQL
-  1.1 §13.1).
+  (deduplicated); FROM NAMED graphs become the dataset's named graphs, including
+  any the store has no quads for (`QueryDataset`, SPARQL 1.1 §13.2).
 
 ## Stage 5 — Result assembly
 

@@ -7,6 +7,8 @@ import type {
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
 import { matchQuads } from "@/quad-match.ts";
+import { anyQuadViaStream } from "@/quad-store-stream.ts";
+import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 import { deferredQuadStream } from "@/store/deferred-quad-stream.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { quadDedupKey } from "@/term/quad-narrow.ts";
@@ -19,6 +21,9 @@ import { quadDedupKey } from "@/term/quad-narrow.ts";
  * order, each on the result of the last). Nothing here reaches the store.
  */
 export class PendingChangesStore implements RdfSource<RdfQuad> {
+  /** kind marks this store as a view of pending changes (see StoreKind). */
+  public readonly kind = "pending-changes" as const;
+
   /** added holds the quads whose last change was an insert. */
   private readonly added = new MemoryStore();
 
@@ -53,6 +58,24 @@ export class PendingChangesStore implements RdfSource<RdfQuad> {
     return deferredQuadStream(
       this.currentQuads(subject, predicate, object, graph),
     );
+  }
+
+  /**
+   * holdsQuad reports whether a graph has any quad after the changes. It reads
+   * the store only if no insert answers, and stops at the first quad kept.
+   */
+  public holdsQuad(graph: RdfTerm): boolean | Promise<boolean> {
+    if (this.added.scanSize(null, null, null, graph) > 0) {
+      return true;
+    }
+    const kept = (item: RdfQuad): boolean =>
+      !this.changed.has(quadDedupKey(item));
+    if (storeKindOf(this.store) === "memory") {
+      const stored = asMemoryStore(this.store);
+      this.limits?.countWork(stored.scanSize(null, null, null, graph));
+      return stored.getQuads(null, null, null, graph).some(kept);
+    }
+    return anyQuadViaStream(this.store, graph, kept, this.limits);
   }
 
   // The store answers for the quads no operation touched, `added` for the rest.

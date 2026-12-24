@@ -1,6 +1,7 @@
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { GraphScopedStore } from "@/graph-scoped-store.ts";
 import type { MemoryStore } from "@/store/memory-store.ts";
+import type { PendingChangesStore } from "@/store/pending-changes-store.ts";
 
 /**
  * StoreKind names the built-in store implementations the engine specializes
@@ -8,7 +9,7 @@ import type { MemoryStore } from "@/store/memory-store.ts";
  * plain string compare instead of a runtime `instanceof` check, which the
  * native compiler (scriptc) cannot type statically.
  */
-export type StoreKind = "memory" | "graph-scoped";
+export type StoreKind = "memory" | "graph-scoped" | "pending-changes";
 
 /**
  * storeKindOf returns the StoreKind a source declares through its `kind`
@@ -17,7 +18,11 @@ export type StoreKind = "memory" | "graph-scoped";
  */
 export function storeKindOf(source: RdfSource<RdfQuad>): StoreKind | null {
   const kind = (source as { kind?: unknown }).kind;
-  if (kind === "memory" || kind === "graph-scoped") {
+  if (
+    kind === "memory" ||
+    kind === "graph-scoped" ||
+    kind === "pending-changes"
+  ) {
     return kind;
   }
   return null;
@@ -42,4 +47,14 @@ export function asGraphScopedStore(
  */
 export function asMemoryStore(source: RdfSource<RdfQuad>): MemoryStore {
   return source as MemoryStore;
+}
+
+/**
+ * asPendingChangesStore narrows a source that storeKindOf reports as
+ * "pending-changes"; same exactness contract as asGraphScopedStore.
+ */
+export function asPendingChangesStore(
+  source: RdfSource<RdfQuad>,
+): PendingChangesStore {
+  return source as PendingChangesStore;
 }

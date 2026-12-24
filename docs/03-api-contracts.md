@@ -234,7 +234,8 @@ bound argument is non-numeric; MIN/MAX use term ordering; decimal SUM is exact
 `INSERT DATA`, `DELETE DATA`, `INSERT WHERE`, `DELETE WHERE`, `DELETE/INSERT`
 (with `WITH`/`USING`/`GRAPH`), `LOAD` (incl. `INTO GRAPH`, http(s) + local file
 sources), `CLEAR`/`DROP` (`DEFAULT`/`NAMED`/`ALL`/`GRAPH`), `CREATE`, `ADD`,
-`COPY`, `MOVE` — all with `SILENT` where the grammar allows.
+`COPY`, `MOVE` — all with `SILENT` where the grammar allows. `CREATE` succeeds
+and changes nothing, because RDF/JS stores do not record empty graphs.
 
 ## Extensibility interfaces
 

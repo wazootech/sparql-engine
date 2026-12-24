@@ -1,5 +1,6 @@
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import type { Pattern, Triple } from "@/parser/sparql-parser.ts";
+import { graphExists } from "@/graph-exists.ts";
 import { GraphScopedStore, namedGraphs } from "@/quad-store.ts";
 import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
@@ -62,6 +63,15 @@ export async function evaluateGraph(
       baseIri,
       limits,
     );
+    // Graph(IRI, P) is empty when the IRI names no graph of the dataset
+    // (§18.6). Ask only once P has solutions, since most need a quad from it.
+    if (
+      graphName.termType === "NamedNode" &&
+      inner.length > 0 &&
+      !(await graphExists(scopedStore, limits))
+    ) {
+      continue;
+    }
     for (const binding of inner) {
       if (graphName.termType === "Variable") {
         // Annotated because an unbound variable reads as undefined and

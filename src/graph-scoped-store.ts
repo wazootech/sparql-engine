@@ -1,19 +1,16 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { quadTextBytes, STORED_QUAD_BYTES } from "@/evaluator/term-size.ts";
 import type {
   RdfQuad,
   RdfQuadGraph,
   RdfSource,
-  RdfStore,
   RdfStream,
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
 import { defaultGraphInstance } from "@/term/data-factory.ts";
-import { quadDedupKey } from "@/term/quad-narrow.ts";
 import { matchQuadStream } from "@/store/quad-stream.ts";
 import { estimateStatsViaStore } from "@/store/store-statistics.ts";
 import { DataFactory, termKey } from "@/term/mod.ts";
-import { MemoryStore } from "@/store/memory-store.ts";
+import { describedGraphs } from "@/query-dataset.ts";
 import type { PatternStats } from "@/planner/pattern-statistics.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
 import { matchQuads, storeVersion } from "@/quad-match.ts";
@@ -35,6 +32,23 @@ export class GraphScopedStore implements RdfSource<RdfQuad> {
   ) {
     this.graphTermType = graph.termType;
     this.graphValue = graph.value;
+    this.knownGraphs =
+      storeKindOf(store) === "graph-scoped"
+        ? asGraphScopedStore(store).knownGraphs
+        : new Map<string, boolean>();
+  }
+
+  /**
+   * knownGraphs says, by term key, which graphs were found to hold a quad or
+   * none. Nested scopes share it, so one evaluation checks a graph once.
+   */
+  public readonly knownGraphs: Map<string, boolean>;
+
+  /** noteScan records what a finished scan shows about its graph. */
+  public noteScan(graph: RdfTerm, quads: number, wholeGraph: boolean): void {
+    if (quads > 0 || wholeGraph) {
+      this.knownGraphs.set(termKey(graph), quads > 0);
+    }
   }
 
   /** graphTermType is the scope's term type, kept as a plain string. */
@@ -91,13 +105,17 @@ export class GraphScopedStore implements RdfSource<RdfQuad> {
 }
 
 /**
- * namedGraphs returns every named graph present in the store (quads whose
- * graph term is not the default graph), for GRAPH ?g evaluation.
+ * namedGraphs returns every named graph of the dataset, for GRAPH ?g: those
+ * that FROM NAMED lists, or those that hold a quad of the store.
  */
 export async function namedGraphs(
   store: RdfSource<RdfQuad>,
   limits?: ExecutionLimits,
 ): Promise<RdfQuadGraph[]> {
+  const described = describedGraphs(store);
+  if (described !== null) {
+    return described;
+  }
   const quads = await matchQuads(store, null, null, null, null, limits);
   const graphs = new Map<string, RdfQuadGraph>();
   for (const item of quads) {
@@ -106,59 +124,6 @@ export async function namedGraphs(
     }
   }
   return [...graphs.values()];
-}
-
-/**
- * buildDatasetStore materializes the SPARQL 1.1 active dataset for a query
- * with FROM / FROM NAMED clauses: the default graph is the merge of the
- * quads of every FROM graph (deduplicated, re-graphed to the default graph,
- * empty when no FROM is given), and the named graphs are exactly the FROM
- * NAMED graphs (empty when none are given). Returning a real store means the
- * whole evaluation pipeline — BGP scans, property paths, GRAPH enumeration —
- * runs against the dataset with no special-casing; quads outside the
- * dataset simply do not exist in the view.
- */
-export async function buildDatasetStore(
-  store: RdfSource<RdfQuad>,
-  from: readonly RdfTerm[],
-  fromNamed: readonly RdfTerm[],
-  limits?: ExecutionLimits,
-): Promise<RdfStore> {
-  const dataset = new MemoryStore();
-  const countStored = (item: RdfQuad): void => {
-    if (limits?.measures === true) {
-      const size = quadTextBytes(item);
-      limits.countBytes(STORED_QUAD_BYTES + 2 * size);
-      limits.countWork(4 + size / 8);
-    }
-  };
-  const seen = new Set<string>();
-  for (const graph of from) {
-    const quads = await matchQuads(store, null, null, null, graph, limits);
-    for (const item of quads) {
-      countStored(item);
-      const key = quadDedupKey(item);
-      if (!seen.has(key)) {
-        seen.add(key);
-        dataset.addQuad(
-          DataFactory.quad(
-            item.subject,
-            item.predicate,
-            item.object,
-            DataFactory.defaultGraph(),
-          ),
-        );
-      }
-    }
-  }
-  for (const graph of fromNamed) {
-    const quads = await matchQuads(store, null, null, null, graph, limits);
-    for (const item of quads) {
-      countStored(item);
-      dataset.addQuad(item);
-    }
-  }
-  return dataset;
 }
 
 /**

@@ -5,9 +5,28 @@ import {
   namedGraphTerms,
 } from "@/evaluator/exists-scope.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import { sparqlTermToRdfTerm } from "@/term/mod.ts";
+import { describedGraphs } from "@/query-dataset.ts";
+import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { evaluateExistsGroup } from "@/evaluator/evaluate-exists-group.ts";
+
+/**
+ * existsNamedGraph probes one graph, which has no solutions unless it is a
+ * named graph of the dataset: FROM NAMED lists it, or it holds a quad.
+ */
+function existsNamedGraph(
+  state: BgpState,
+  patterns: Pattern[],
+  bindings: TermBinding[],
+  scope: ExistsScope,
+): TermBinding[] {
+  const described = describedGraphs(state.dataset);
+  const exists =
+    described === null
+      ? scope.candidates.length > 0
+      : described.some((name) => sameRdfTerm(name, scope.graph));
+  return exists ? evaluateExistsGroup(state, patterns, bindings, scope) : [];
+}
 
 /** existsGraph probes named graphs within an EXISTS expression. */
 export function existsGraph(
@@ -24,7 +43,7 @@ export function existsGraph(
   // the empty type).
   const nameTermType: string = name.termType;
   if (name.termType === "NamedNode") {
-    return evaluateExistsGroup(
+    return existsNamedGraph(
       state,
       pattern.patterns,
       bindings,
@@ -39,7 +58,7 @@ export function existsGraph(
     for (const binding of bindings) {
       const boundGraph = binding[name.value];
       if (boundGraph !== undefined) {
-        const inner = evaluateExistsGroup(
+        const inner = existsNamedGraph(
           state,
           pattern.patterns,
           [binding],
@@ -50,7 +69,8 @@ export function existsGraph(
         }
       } else {
         limits?.countWork(quads.length);
-        for (const graphTerm of namedGraphTerms(quads)) {
+        const graphs = describedGraphs(state.dataset) ?? namedGraphTerms(quads);
+        for (const graphTerm of graphs) {
           const inner = evaluateExistsGroup(
             state,
             pattern.patterns,
@@ -59,8 +79,8 @@ export function existsGraph(
           );
           for (const innerBinding of inner) {
             limits?.countRow(innerBinding);
-            innerBinding[name.value] = graphTerm;
-            result.push(innerBinding);
+            // A copy: a group that binds nothing returns the outer solution.
+            result.push({ ...innerBinding, [name.value]: graphTerm });
           }
         }
       }
