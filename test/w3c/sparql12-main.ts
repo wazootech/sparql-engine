@@ -40,7 +40,12 @@ async function runCategories(categories: string[]): Promise<Verdict[]> {
       category,
       readFixture(`${category}/manifest.ttl`),
     );
-    console.log(`${category}: ${cases.length} cases (skipped ${skipped})`);
+    console.log(`${category}: ${cases.length} cases`);
+    if (skipped > 0) {
+      const detail = `${skipped} manifest entries of an unknown kind`;
+      console.log(`[ERROR] ${category}: ${detail}`);
+      verdicts.push({ status: "error", detail });
+    }
     for (const testCase of cases) {
       const verdict = await runSparql12Case(testCase, readFixture);
       verdicts.push(verdict);

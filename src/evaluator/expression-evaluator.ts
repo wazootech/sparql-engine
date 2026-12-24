@@ -2,6 +2,7 @@ import {
   compileJavaScriptPattern,
   type PatternCompiler,
 } from "@/evaluator/pattern-compiler.ts";
+import { isNumericLexicalForm } from "@/term/numeric-lexical-form.ts";
 import {
   buildTripleTerm,
   substituteTripleTerm,
@@ -1345,9 +1346,9 @@ export class ExpressionEvaluator {
     }
     if (NUMERIC_DATATYPES.has(datatype)) {
       // Zero and NaN are false. SPARQL 1.2 makes an invalid lexical form an
-      // error; in SPARQL 1.1 it was false.
+      // error; in SPARQL 1.1 it was false. numericValue alone is too lenient.
       const numeric = numericValue(term);
-      if (numeric === null) {
+      if (numeric === null || !isNumericLexicalForm(term.value, datatype)) {
         return "error";
       }
       const value = numberFromNumeric(numeric);

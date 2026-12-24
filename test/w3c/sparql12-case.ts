@@ -4,6 +4,7 @@ import { MemoryStore } from "@/store/memory-store.ts";
 import { canonicalizeSparqlValue, DataFactory } from "@/term/mod.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
 import { isomorphicMultiset, selectRecord } from "./compare.ts";
+import { type Ordering, orderedPlaces, withPlaces } from "./result-order.ts";
 import { parseDataFile } from "./data-file.ts";
 import type { W3cTestCase } from "./manifest.ts";
 import { parseResultFile, quadRecords, type W3cResult } from "./result-file.ts";
@@ -55,6 +56,14 @@ function loadStore(testCase: W3cTestCase, read: ReadFixture): MemoryStore {
     }
   }
   return store;
+}
+
+/** queryOrder returns the ORDER BY of the outer SELECT, or an empty list. */
+function queryOrder(query: string): Ordering[] {
+  const parsed = syntaxParser.parse(query);
+  return parsed.type === "query" && parsed.queryType === "SELECT"
+    ? (parsed.order ?? [])
+    : [];
 }
 
 /** checkSyntax parses the query, and never runs it. */
@@ -116,6 +125,7 @@ function sortedNames(variables: string[]): string {
 export function compareResults(
   actual: W3cResult,
   expected: W3cResult,
+  order: Ordering[] = [],
 ): string | null {
   if (actual.kind === "ask" && expected.kind === "ask") {
     return actual.value === expected.value
@@ -138,7 +148,15 @@ export function compareResults(
     }
     const rows = actual.rows.map(selectRecord);
     const expectedRows = expected.rows.map(selectRecord);
-    if (isomorphicMultiset(rows, expectedRows)) return null;
+    if (isomorphicMultiset(rows, expectedRows)) {
+      const places = orderedPlaces(expected.rows, order);
+      return isomorphicMultiset(
+        withPlaces(rows, places),
+        withPlaces(expectedRows, places),
+      )
+        ? null
+        : "rows are not in the order of the file";
+    }
     return (
       "rows differ" +
       showOnly("in the engine", rows, expectedRows) +
@@ -182,7 +200,11 @@ export async function runSparql12Case(
   } catch (error) {
     return { status: "error", detail: message(error) };
   }
-  const difference = compareResults(actualResult(response, store), expected);
+  const difference = compareResults(
+    actualResult(response, store),
+    expected,
+    queryOrder(query),
+  );
   return difference === null
     ? { status: "pass", how: "compared" }
     : { status: "gap", detail: difference };

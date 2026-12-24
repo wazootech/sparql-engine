@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { W3cTestCase } from "./manifest.ts";
+import { loadManifest, type W3cTestCase } from "./manifest.ts";
 import { parseResultFile } from "./result-file.ts";
 import { runSparql12Case, type Verdict } from "./sparql12-case.ts";
 
@@ -156,10 +156,57 @@ test("broken XML results throw instead of reading as empty", () => {
     valid.replace(">1<", ">&nope;<"),
     valid.replace(/literal/g, "unknown"),
     `${valid}<extra/>`,
+    valid.replace(
+      "</result>",
+      `${/<binding[^]*<\/binding>/.exec(valid)?.[0]}</result>`,
+    ),
+    valid.replace("<results>", "<boolean>true</boolean><results>"),
+    "<other><head/><boolean>true</boolean></other>",
+    "<sparql><boolean>true</boolean></sparql>",
+    "<sparql><head/><boolean>yes</boolean></sparql>",
   ];
   for (const text of broken) {
     assert.throws(() => parseResultFile("r.srx", text, ""), Error, text);
   }
+});
+
+test("the manifest loader reads update syntax tests", () => {
+  const { cases, skipped } = loadManifest(
+    "test",
+    `@prefix mf: <http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#> .
+    <#m> a mf:Manifest ; mf:entries ( <#bad> <#good> <#other> ) .
+    <#bad> a mf:NegativeUpdateSyntaxTest ; mf:action <bad.ru> .
+    <#good> a mf:PositiveUpdateSyntaxTest ; mf:action <good.ru> .
+    <#other> a mf:UnknownTest ; mf:action <other.ru> .`,
+  );
+  assert.deepEqual(
+    cases.map((item) => [item.queryFile, item.syntaxOnly, item.negativeSyntax]),
+    [
+      ["bad.ru", true, true],
+      ["good.ru", true, false],
+    ],
+  );
+  assert.equal(skipped, 1);
+});
+
+test("the order of rows is compared when the query sets one", async () => {
+  const run = (direction: string) =>
+    runCase(
+      { resultFile: "r.srj" },
+      {
+        "query.rq": `SELECT ?a { VALUES ?a { 2 1 } } ORDER BY ${direction}(?a)`,
+        "r.srj": JSON.stringify({
+          head: { vars: ["a"] },
+          results: {
+            bindings: ["1", "2"].map((value) => ({
+              a: { type: "literal", value, datatype: XSD_INTEGER },
+            })),
+          },
+        }),
+      },
+    );
+  assert.equal((await run("ASC")).status, "pass");
+  assert.equal((await run("DESC")).status, "gap");
 });
 
 test("XML results decode entities and nested triple terms", () => {

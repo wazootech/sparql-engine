@@ -70,10 +70,10 @@ with the W3C reference results as a secondary check. The posture is:
    Turtle+TriG+N-Quads superset for `LOAD`'s content-sniffing — each audited
    against Oxigraph and N3.js by `bun run test:ref` (all endorsed).
 
-Current standing: the vendored SPARQL 1.2 evaluation tests,
-the RDF 1.2 eval-triple-terms gap suite, and the SPARQL 1.1 evaluation-core all
-pass for the w3c-parity job, plus the RDF 1.1/1.2 syntax gates and the Oxigraph
-EXISTS cross-check. Counts are asserted by the runners themselves on every CI
+Current standing: the SPARQL 1.1 evaluation-core and the Oxigraph EXISTS
+cross-check pass in the `w3c-parity` job. The vendored SPARQL 1.2 evaluation
+tests, the RDF 1.2 eval-triple-terms gap suite and the RDF 1.1/1.2 syntax gates
+pass in the `ci` job. Counts are asserted by the runners themselves on every CI
 run — the runner output, not this page, is the oracle.
 
 ## Blank-node semantics (a deliberate difference)

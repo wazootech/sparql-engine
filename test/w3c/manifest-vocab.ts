@@ -28,5 +28,7 @@ export const TYPE_QUERY_EVAL = MF + "QueryEvaluationTest";
 export const TYPE_UPDATE_EVAL = MF + "UpdateEvaluationTest";
 export const TYPE_NEG_SYNTAX = MF + "NegativeSyntaxTest11";
 export const TYPE_NEG_SYNTAX_LEGACY = MF + "NegativeSyntaxTest";
+export const TYPE_NEG_UPDATE_SYNTAX = MF + "NegativeUpdateSyntaxTest";
+export const TYPE_POS_UPDATE_SYNTAX = MF + "PositiveUpdateSyntaxTest";
 export const TYPE_POS_SYNTAX = MF + "PositiveSyntaxTest11";
 export const TYPE_POS_SYNTAX_LEGACY = MF + "PositiveSyntaxTest";

@@ -36,9 +36,9 @@ run gets a shareable URL.
   46 W3C SPARQL 1.2 evaluation tests vendored so far (**46/46**: 41 for triple
   terms and 5 for expressions) and the RDF 1.1/1.2 grammar gates. The rest of
   the W3C SPARQL 1.2 suite isn't vendored yet.
-- **CI-enforced.** Every gate above runs in the `w3c-parity` CI job — a
-  spec-required behavior that regresses fails the build rather than silently
-  drifting.
+- **CI-enforced.** The SPARQL 1.1 suite runs in the `w3c-parity` CI job and the
+  other gates above in the `ci` job, so a spec-required behavior that regresses
+  fails the build rather than silently drifting.
 
 See [docs/05 — Verification & Testing](docs/05-testing.md) for the suite
 inventory and [docs/06 — Supplemental Context](docs/06-supplemental-context.md)

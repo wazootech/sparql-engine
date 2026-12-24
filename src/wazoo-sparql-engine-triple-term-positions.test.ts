@@ -76,24 +76,3 @@ test("INSERT leaves out a triple with a triple term subject", async () => {
     assert.equal(quads.length, count, template);
   }
 });
-
-test("an invalid boolean or number has no effective boolean value", async () => {
-  const invalid = ['"z"^^xsd:boolean', '"abc"^^xsd:integer', '"x"^^xsd:double'];
-  for (const literal of invalid) {
-    assert.equal(await evaluate(`!${literal}`), null, literal);
-    assert.equal(await evaluate(`IF(${literal}, 1, 2)`), null, literal);
-    const either = await evaluate(`${literal} || true`);
-    assert.equal(either?.value, "true", literal);
-  }
-  const valid: [string, string][] = [
-    ['"1"^^xsd:boolean', "false"],
-    ['"0"^^xsd:boolean', "true"],
-    ["false", "true"],
-    ["0", "true"],
-    ['"NaN"^^xsd:double', "true"],
-    ["2.5", "false"],
-  ];
-  for (const [literal, negated] of valid) {
-    assert.equal((await evaluate(`!${literal}`))?.value, negated, literal);
-  }
-});

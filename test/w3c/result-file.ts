@@ -30,13 +30,19 @@ function parseJsonResult(text: string): W3cResult {
     boolean?: unknown;
     results?: { bindings?: Record<string, unknown>[] };
   };
-  if (typeof json.boolean === "boolean") {
+  if (typeof json.boolean === "boolean" && json.results === undefined) {
     return { kind: "ask", value: json.boolean };
   }
   const variables = json.head?.vars;
   const bindings = json.results?.bindings;
-  if (!Array.isArray(variables) || !Array.isArray(bindings)) {
-    throw new Error("JSON result has neither a boolean nor vars and bindings");
+  if (
+    json.boolean !== undefined ||
+    !Array.isArray(variables) ||
+    !Array.isArray(bindings)
+  ) {
+    throw new Error(
+      "JSON result has not exactly one of a boolean, or vars and bindings",
+    );
   }
   const rows = bindings.map((binding) =>
     Object.fromEntries(
@@ -70,7 +76,11 @@ function parseXmlRow(result: XmlNode): ResultRow {
     if (binding.children.length !== 1) {
       throw new Error("<binding> must hold exactly one term");
     }
-    row[nameAttribute(binding)] = canonicalizeSparqlValue(
+    const name = nameAttribute(binding);
+    if (Object.hasOwn(row, name)) {
+      throw new Error(`<result> binds ${name} twice`);
+    }
+    row[name] = canonicalizeSparqlValue(
       xmlTermToSparqlValue(binding.children[0]),
     );
   }
@@ -81,14 +91,20 @@ function parseXmlResult(text: string): W3cResult {
   const root = parseResultXml(text);
   const child = (name: string): XmlNode | undefined =>
     root.children.find((node) => node.name === name);
+  const names = root.children.map((node) => node.name).join(" ");
+  if (root.name !== "sparql" || !/^head (?:boolean|results)$/.test(names)) {
+    throw new Error(
+      `Expected <sparql> to hold a head and one result: ${names}`,
+    );
+  }
   const boolean = child("boolean")?.text.trim();
   if (boolean === "true" || boolean === "false") {
     return { kind: "ask", value: boolean === "true" };
   }
   const head = child("head");
   const results = child("results");
-  if (root.name !== "sparql" || !head || !results) {
-    throw new Error("XML result has neither a boolean nor head and results");
+  if (!head || !results) {
+    throw new Error(`<boolean> must be true or false: ${boolean}`);
   }
   return {
     kind: "select",
