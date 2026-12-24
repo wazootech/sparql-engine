@@ -26,10 +26,10 @@ const short = (term: RdfTerm | null | undefined): string => {
 };
 
 /** counted wraps a new store so that its only read method lists its calls. */
-async function counted(version?: number) {
+async function counted(version?: number, data = DATA) {
   const inner = new MemoryStore();
   const setup = new WazooSparqlEngine({ store: inner });
-  await setup.execute({ query: `${PREFIX}INSERT DATA { ${DATA} }` });
+  await setup.execute({ query: `${PREFIX}INSERT DATA { ${data} }` });
   const reads: string[] = [];
   const store = {
     version,
@@ -244,6 +244,30 @@ test("EXISTS reads - a store with a version is read whole at most once", async (
   }
   const existsReads = reads.filter((read) => read !== NAME_OF_A);
   assert.deepEqual(existsReads, ["? :p ? default", WHOLE]);
+});
+
+test("EXISTS reads - GRAPH ?g without named graphs runs no subquery", async () => {
+  const { engine, reads } = await counted(undefined, ":a :p 1 ; :q 2");
+  const subquery = "{ SELECT ?x (EXISTS { ?x :p ?y } AS ?e) { ?x :q ?t } }";
+  for (const query of [
+    `SELECT * { GRAPH ?g { ${subquery} } }`,
+    `SELECT * { { OPTIONAL { GRAPH ?g { GRAPH :g { ${subquery} } } } } }`,
+  ]) {
+    await rowCount(engine, query);
+    assert.deepEqual(reads.splice(0), [WHOLE]);
+  }
+});
+
+test("EXISTS reads - concurrent queries keep what each one read", async () => {
+  const { engine, reads } = await counted(1);
+  const query = (graph: string) =>
+    `SELECT * { { FILTER EXISTS { GRAPH ${graph} { ?x :p ?y } } }
+      { FILTER EXISTS { GRAPH ${graph} { ?x :p ?z } } } }`;
+  const graphs = [":g", ":h", ":none"];
+  await Promise.all(graphs.map((graph) => rowCount(engine, query(graph))));
+  await Promise.all(graphs.map((graph) => rowCount(engine, query(graph))));
+  const once = graphs.map((graph) => `? :p ? ${graph}`);
+  assert.deepEqual(reads.sort(), once.sort());
 });
 
 test("EXISTS reads - many scans run a few at a time", async () => {

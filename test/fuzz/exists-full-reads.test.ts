@@ -1,4 +1,11 @@
 import type { RdfStore, RdfTerm } from "@/parser/rdf-terms.ts";
+import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
+import { pipelineNeedsExistsIndex } from "@/evaluator/select-having.ts";
+import {
+  SparqlParser,
+  type Pattern,
+  type SelectQuery,
+} from "@/parser/sparql-parser.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
 import fc from "fast-check";
@@ -25,6 +32,50 @@ function withoutExists(query: string): string {
   return `${query.slice(0, start)}EXISTS {}${withoutExists(query.slice(end))}`;
 }
 
+/**
+ * preparesExists reports whether EXISTS is reached. Any EXISTS in a WHERE clause
+ * is, but one in the projection, GROUP BY, HAVING or ORDER BY of a subquery only
+ * when the subquery runs, which in GRAPH ?g takes a named graph.
+ */
+function preparesExists(query: SelectQuery, named: boolean, runs = true) {
+  const reached = (pattern: Pattern, inner: boolean): boolean => {
+    switch (pattern.type) {
+      case "filter":
+      case "bind":
+        return expressionContainsExists(pattern.expression);
+      case "query":
+        return preparesExists(pattern as unknown as SelectQuery, named, inner);
+      case "optional":
+      case "minus":
+      case "union":
+      case "group":
+        return pattern.patterns.some((item) => reached(item, inner));
+      case "graph": {
+        const each = pattern.name.termType !== "Variable" || named;
+        return !!pattern.patterns?.some((item) => reached(item, inner && each));
+      }
+      default:
+        return false;
+    }
+  };
+  const where: boolean = !!query.where?.some((item) => reached(item, runs));
+  return where || (runs && pipelineNeedsExistsIndex(query));
+}
+
+/** mostReads is what the query reads without EXISTS, and one more for it. */
+async function mostReads(memory: MemoryStore, query: string): Promise<number> {
+  const others = await fullReads(memory, withoutExists(query));
+  const named = memory
+    .getQuads(null, null, null, null)
+    .some((item) => item.graph.termType !== "DefaultGraph");
+  try {
+    const parsed = new SparqlParser().parse(PREFIXES + query) as SelectQuery;
+    return others + (preparesExists(parsed, named) ? 1 : 0);
+  } catch {
+    return others;
+  }
+}
+
 /** fullReads counts the scans that have neither a subject nor an object. */
 async function fullReads(memory: MemoryStore, query: string): Promise<number> {
   let count = 0;
@@ -44,7 +95,7 @@ async function fullReads(memory: MemoryStore, query: string): Promise<number> {
 /**
  * D1 walks everything for a scan with neither a subject nor an object. EXISTS
  * may add one of those to what the rest of the query reads, however many
- * patterns, groups and clauses it is in.
+ * patterns, groups and clauses it is in, and none if it is never reached.
  */
 test("EXISTS adds at most one full read to a query", async () => {
   const property = fc.asyncProperty(existsCase, async ({ data, queries }) => {
@@ -52,7 +103,7 @@ test("EXISTS adds at most one full read to a query", async () => {
     const engine = new WazooSparqlEngine({ store: memory });
     await engine.execute({ query: `${PREFIXES}INSERT DATA { ${data} }` });
     for (const query of queries) {
-      const most = (await fullReads(memory, withoutExists(query))) + 1;
+      const most = await mostReads(memory, query);
       const made = await fullReads(memory, query);
       assert.ok(made <= most, `${made} full reads, not ${most}: ${query}`);
     }

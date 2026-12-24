@@ -40,11 +40,14 @@ const data = fc
     fc.array(dataStatement, { maxLength: 6 }),
     fc.array(dataStatement, { maxLength: 4 }),
     fc.array(dataStatement, { maxLength: 4 }),
+    pick("named", "named", "named", "default only"),
   )
   .map(
-    ([main, g, h]) =>
+    ([main, g, h, graphs]) =>
       `${main.map((item) => `${item} . `).join("")}` +
-      `GRAPH :g { ${g.join(" . ")} } GRAPH :h { ${h.join(" . ")} }`,
+      (graphs === "named"
+        ? `GRAPH :g { ${g.join(" . ")} } GRAPH :h { ${h.join(" . ")} }`
+        : ""),
   );
 
 const { path } = fc.letrec<{ path: string }>((tie) => ({
