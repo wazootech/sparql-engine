@@ -19,6 +19,14 @@ export interface ExistsSnapshot {
 }
 
 /**
+ * ExistsSnapshotCache holds the latest snapshot of one dataset, shared by every
+ * evaluator over that dataset whichever graph it is scoped to.
+ */
+export interface ExistsSnapshotCache {
+  current: ExistsSnapshot | null;
+}
+
+/**
  * ExistsScope is what one EXISTS probe reads: the snapshot, the quads of the
  * graph it is scoped to, and the request's base and limits.
  */

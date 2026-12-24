@@ -1,4 +1,4 @@
-import type { Pattern } from "@/parser/sparql-parser.ts";
+import type { Pattern, SelectQuery } from "@/parser/sparql-parser.ts";
 import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
 import { joinValues } from "@/evaluator/join-values.ts";
 import { innerJoin } from "@/evaluator/join.ts";
@@ -16,6 +16,7 @@ import {
 } from "@/evaluator/exists-context.ts";
 import { combinePatterns } from "@/evaluator/combine-patterns.ts";
 import { evaluateGraph } from "@/evaluator/evaluate-graph.ts";
+import { selectBindings } from "@/evaluator/select-bindings.ts";
 
 /**
  * evaluatePattern applies a single graph pattern to the current solutions.
@@ -98,13 +99,13 @@ export async function evaluatePattern(
       );
     }
     case "query": {
-      const { SparqlEvaluator } =
-        await import("@/evaluator/sparql-evaluator.ts");
-      const subEvaluator = new SparqlEvaluator(store, state.options);
-      const subResults = await subEvaluator.evaluateSelectTermBindings(
-        pattern as unknown as import("@/parser/sparql-parser.ts").SelectQuery,
-        baseIri,
-        limits,
+      // The subquery runs in the active graph, and GRAPH inside it still
+      // selects from every named graph of the dataset.
+      const subResults = await selectBindings(
+        pattern as unknown as SelectQuery,
+        state.evaluator.forStore(store),
+        state.expressionEvaluator,
+        { baseIri, limits },
       );
       return innerJoin(
         bindings,

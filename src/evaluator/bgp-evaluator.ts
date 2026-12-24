@@ -8,12 +8,18 @@ import {
 } from "@/evaluator/expression-evaluator.ts";
 import {
   buildQuadIndex,
+  datasetStoreOf,
   GraphScopedStore,
   matchQuads,
+  resolveGraphScope,
   storeVersion,
 } from "@/quad-store.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { existsScope, type ExistsSnapshot } from "@/evaluator/exists-scope.ts";
+import {
+  existsScope,
+  type ExistsSnapshot,
+  type ExistsSnapshotCache,
+} from "@/evaluator/exists-scope.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import {
   BaselineJoinCostEstimator,
@@ -84,20 +90,20 @@ export interface BgpEvaluatorOptions extends ExpressionEvaluatorOptions {
  */
 export class BgpEvaluator {
   private readonly state: BgpState;
-  /**
-   * existsSnapshot is the drained, indexed snapshot of the evaluator's store
-   * that the synchronous EXISTS hooks probe. It is cached across queries and
-   * rebuilt by prepareExistsIndex when the store's mutation version changes.
-   */
-  private existsSnapshot: ExistsSnapshot | null = null;
 
+  /**
+   * The snapshots cache holds the drained, indexed snapshot of the dataset
+   * (every graph, not only the active one) that the synchronous EXISTS hooks
+   * probe. It is kept across queries and rebuilt by prepareExistsIndex when
+   * the store's mutation version changes.
+   */
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
     private readonly options: BgpEvaluatorOptions = {},
+    private readonly snapshots: ExistsSnapshotCache = { current: null },
   ) {
     this.state = {
-      store: this.store,
-      options: this.options,
+      dataset: datasetStoreOf(this.store),
       reorderPatterns: options.reorderPatterns ?? true,
       estimator: options.estimator ?? new BaselineJoinCostEstimator(),
       expressionEvaluator: new ExpressionEvaluator(options),
@@ -164,13 +170,20 @@ export class BgpEvaluator {
     limits?: ExecutionLimits,
   ): Promise<ExistsSnapshot> {
     const version = storeVersion(this.store);
-    const cached = this.existsSnapshot;
+    const cached = this.snapshots.current;
     if (cached !== null && version !== null && cached.version === version) {
       return cached;
     }
-    const quads = await matchQuads(this.store, null, null, null, null, limits);
+    const quads = await matchQuads(
+      this.state.dataset,
+      null,
+      null,
+      null,
+      null,
+      limits,
+    );
     const snapshot = { quads, index: buildQuadIndex(quads), version };
-    this.existsSnapshot = version === null ? null : snapshot;
+    this.snapshots.current = version === null ? null : snapshot;
     return snapshot;
   }
   /**
@@ -190,7 +203,7 @@ export class BgpEvaluator {
   ): boolean {
     // Capture the current snapshot once at entry, so a concurrent call's
     // rebuild (issue #72) cannot swap it while this probe is in flight.
-    const snapshot = this.existsSnapshot;
+    const snapshot = this.snapshots.current;
     if (snapshot === null) {
       throw new Error(
         "EXISTS requires a prepared pattern index: call prepareExistsIndex() first",
@@ -208,7 +221,7 @@ export class BgpEvaluator {
   }
   /**
    * pipelineExistsContext builds a scoped expression context over the
-   * default graph's candidates for the SELECT pipeline (projection / HAVING
+   * active graph's candidates for the SELECT pipeline (projection / HAVING
    * / ORDER BY expressions). The caller must have prepared the EXISTS index
    * (the pipelineNeedsExistsIndex gate) — the guard mirrors evaluateExists —
    * and every solution then shares one candidate filter per query instead of
@@ -220,7 +233,7 @@ export class BgpEvaluator {
   ): ExpressionEvaluationContext {
     const scope = existsScope(
       snapshot,
-      defaultGraphInstance,
+      resolveGraphScope(this.store),
       undefined,
       limits,
     );
@@ -232,10 +245,16 @@ export class BgpEvaluator {
 
   /**
    * forStore returns a fresh BgpEvaluator over the given store view with the
-   * same options, used by SparqlEvaluator to evaluate a query against its
-   * FROM / FROM NAMED dataset.
+   * same options: a query's FROM / FROM NAMED dataset, or the active graph of
+   * a subquery or a WITH update. A view of the same dataset shares the EXISTS
+   * snapshot, so a subquery run once per graph drains the dataset once.
    */
   public forStore(store: RdfSource<RdfQuad>): BgpEvaluator {
-    return new BgpEvaluator(store, this.options);
+    const sameDataset = datasetStoreOf(store) === this.state.dataset;
+    return new BgpEvaluator(
+      store,
+      this.options,
+      sameDataset ? this.snapshots : { current: null },
+    );
   }
 }
