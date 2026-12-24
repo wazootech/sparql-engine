@@ -1,3 +1,6 @@
+import { hasExcludedCharacter } from "./iri-characters.ts";
+import { unescapeLocalName } from "./local-name.ts";
+import { resolveIri } from "./resolve-iri.ts";
 import { createLabelMaker } from "./turtle-labels.ts";
 import type {
   RdfDirectionalLanguage,
@@ -238,137 +241,12 @@ export function makeQuad(
   return turtleContext.factory.quad(subject, predicate, object);
 }
 
-// --- RFC 3986 §5.2-5.3 relative-reference resolution ---
-// RDF 1.1 Turtle §6.3 (and RDF 1.2 Concepts) resolve relative IRIs with the
-// RFC 3986 algorithm, not WHATWG URL normalization. The two disagree on edge
-// cases such as a network-path reference with an empty path (`//host`, which
-// RFC 3986 recomposes to `scheme://host` with no trailing slash while WHATWG
-// appends "/"), so resolution is implemented from the RFC directly.
-
-/** UriComponents are the five RFC 3986 components of a URI reference. */
-interface UriComponents {
-  scheme: string | undefined;
-  authority: string | undefined;
-  path: string;
-  query: string | undefined;
-  fragment: string | undefined;
-}
-
-// Splits a URI reference into its five RFC 3986 components.
-function parseUriComponents(uri: string): UriComponents {
-  const match =
-    /^(?:([^:/?#]+):)?(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#([\s\S]*))?$/.exec(
-      uri,
-    );
-  if (match === null) {
-    throw new Error("Invalid URI reference: " + uri);
-  }
-  return {
-    scheme: match[1],
-    authority: match[2],
-    path: match[3] || "",
-    query: match[4],
-    fragment: match[5],
-  };
-}
-
-// RFC 3986 §5.2.4 remove_dot_segments.
-function removeDotSegments(path: string): string {
-  let input = path;
-  let output = "";
-  while (input.length > 0) {
-    if (input.indexOf("../") === 0) {
-      input = input.slice(3);
-    } else if (input.indexOf("./") === 0) {
-      input = input.slice(2);
-    } else if (input.indexOf("/./") === 0) {
-      input = "/" + input.slice(3);
-    } else if (input === "/.") {
-      input = "/";
-    } else if (input.indexOf("/../") === 0) {
-      input = "/" + input.slice(4);
-      output = output.replace(/\/?[^/]*$/, "");
-    } else if (input === "/..") {
-      input = "/";
-      output = output.replace(/\/?[^/]*$/, "");
-    } else if (input === "." || input === "..") {
-      input = "";
-    } else {
-      const segmentMatch = /^\/?[^/]*/.exec(input);
-      const segment = segmentMatch === null ? "" : segmentMatch[0];
-      output += segment;
-      input = input.slice(segment.length);
-    }
-  }
-  return output;
-}
-
-// RFC 3986 §5.2.3 merge (base path with a relative reference path).
-function mergePaths(base: UriComponents, referencePath: string): string {
-  if (base.authority !== undefined && base.path === "") {
-    return "/" + referencePath;
-  }
-  return base.path.slice(0, base.path.lastIndexOf("/") + 1) + referencePath;
-}
-
-// RFC 3986 §5.2.2 transform + §5.3 recomposition.
-function resolveRfc3986(baseIri: string, reference: string): string {
-  const base = parseUriComponents(baseIri);
-  const ref = parseUriComponents(reference);
-  let scheme: string | undefined;
-  let authority: string | undefined;
-  let path = "";
-  let query: string | undefined;
-
-  if (ref.scheme !== undefined) {
-    scheme = ref.scheme;
-    authority = ref.authority;
-    path = removeDotSegments(ref.path);
-    query = ref.query;
-  } else {
-    if (ref.authority !== undefined) {
-      authority = ref.authority;
-      path = removeDotSegments(ref.path);
-      query = ref.query;
-    } else {
-      if (ref.path === "") {
-        path = base.path;
-        query = ref.query !== undefined ? ref.query : base.query;
-      } else {
-        path =
-          ref.path.charAt(0) === "/"
-            ? removeDotSegments(ref.path)
-            : removeDotSegments(mergePaths(base, ref.path));
-        query = ref.query;
-      }
-      authority = base.authority;
-    }
-    scheme = base.scheme;
-  }
-  const fragment = ref.fragment;
-
-  let result = "";
-  if (scheme !== undefined) result += scheme + ":";
-  if (authority !== undefined) result += "//" + authority;
-  result += path;
-  if (query !== undefined) result += "?" + query;
-  if (fragment !== undefined) result += "#" + fragment;
-  return result;
-}
-
-/**
- * resolveIri resolves a possibly relative IRI against the current base. An IRI
- * that already has a scheme is already resolved (this also keeps opaque-scheme
- * IRIs such as urn: untouched).
- */
-export function resolveIri(iri: string): string {
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(iri)) return iri;
+// Reads an `<IRIREF>` token: decodes its escapes, then resolves the IRI against
+// the current base. Without a base the IRI stays relative.
+function iriOfToken(token: string): string {
+  const iri = unescapeIri(token.slice(1, -1));
   if (!turtleContext.base) return iri;
-  try {
-    return resolveRfc3986(turtleContext.base, iri);
-  } catch {
-    return turtleContext.base + iri;
-  }
+  return resolveIri(iri, turtleContext.base);
 }
 
 function decodeUnicodeEscape(
@@ -446,9 +324,8 @@ export function unescapeString(raw: string): string {
 /** unescapeIri decodes the `\u` / `\U` escapes of the text between `<` and `>`. */
 export function unescapeIri(iri: string): string {
   const result = decodeEscapes(iri, IRI_ESCAPE);
-  // IRIREF excludes U+0000-U+0020 and <>"{}|^`\\; an escape must not
-  // smuggle any of them into the decoded IRI.
-  if (/[\u0000-\u0020<>"{}|^`\\]/.test(result)) {
+  // An escape must not smuggle in a character that IRIREF excludes.
+  if (hasExcludedCharacter(result)) {
     throw new Error("Invalid IRI escape: disallowed character");
   }
   return result;
@@ -456,9 +333,7 @@ export function unescapeIri(iri: string): string {
 
 /** iriFromToken builds the named node of an `<IRIREF>` token. */
 export function iriFromToken(token: string): RdfTerm {
-  return turtleContext.factory.namedNode(
-    resolveIri(unescapeIri(token.slice(1, -1))),
-  );
+  return turtleContext.factory.namedNode(iriOfToken(token));
 }
 
 /** prefixedName builds the named node of a `prefix:local` token. */
@@ -469,24 +344,20 @@ export function prefixedName(token: string): RdfTerm {
   if (namespace === undefined) {
     throw new Error("Undefined prefix: " + prefix + ":");
   }
-  // PN_LOCAL_ESC sequences (\_ \~ \. \- \! \$ \& \' \( \) \* \+ \, \; \= \/ \? \# \@ \%)
-  // denote the literal character (TriG 4.5 PN_LOCAL_ESC); percent-escapes are
-  // kept as-is.
   return turtleContext.factory.namedNode(
-    namespace +
-      token.slice(colon + 1).replace(/\\([_~.\-!$&'()*+,;=/?#@%])/g, "$1"),
+    namespace + unescapeLocalName(token.slice(colon + 1)),
   );
 }
 
 /** addPrefix records a `@prefix` / `PREFIX` declaration. */
 export function addPrefix(prefixToken: string, iriToken: string): undefined {
   const prefix = prefixToken.slice(0, -1);
-  turtleContext.prefixes.set(prefix, resolveIri(iriToken.slice(1, -1)));
+  turtleContext.prefixes.set(prefix, iriOfToken(iriToken));
 }
 
 /** setBase records a `@base` / `BASE` declaration and returns the new base. */
 export function setBase(iriToken: string): string {
-  turtleContext.base = resolveIri(iriToken.slice(1, -1));
+  turtleContext.base = iriOfToken(iriToken);
   return turtleContext.base;
 }
 

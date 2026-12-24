@@ -1,6 +1,7 @@
 /**
  * sparql-validate-projection.ts checks a SELECT clause: a grouped query may
- * project only grouped variables and earlier aliases, and `AS` must introduce
+ * project only grouped variables, variables of its trailing VALUES (joined
+ * after grouping, §18.2.4.3) and earlier aliases, and `AS` must introduce
  * a variable that is not already in use (SPARQL 1.1 §11.4, §18.2.1).
  */
 
@@ -8,6 +9,7 @@ import type { SelectQuery } from "@/parser/ast.ts";
 import {
   addAllInScope,
   addUngrouped,
+  addValuesInScope,
   containsAggregate,
 } from "@/parser/sparql-scope.ts";
 
@@ -17,11 +19,8 @@ export function validateProjection(query: SelectQuery): undefined {
   const keys = groupKeys(query);
   const scope = new Set<string>();
   addAllInScope(query.where ?? [], scope);
-  for (const row of query.values ?? []) {
-    for (const key of Object.keys(row)) {
-      scope.add(key.slice(1));
-    }
-  }
+  addValuesInScope(query.values ?? [], scope);
+  addValuesInScope(query.values ?? [], keys);
   const aliases = new Set<string>();
   const mentioned = new Set<string>();
   for (const item of query.variables) {

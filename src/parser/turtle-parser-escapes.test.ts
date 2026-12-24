@@ -70,3 +70,34 @@ test("turtle-parser: an IRI still decodes only unicode escapes", () => {
     /disallowed character/,
   );
 });
+
+/** readIris returns the subject and graph IRIs of a one-quad document. */
+function readIris(text: string): string[] {
+  const [{ subject, graph }] = parseTurtleQuads(text, "http://base/");
+  return [subject.value, graph.value];
+}
+
+test("turtle-parser: directives decode the escapes of their IRI", () => {
+  for (const iri of [raw`<http://e/\u00e9/>`, raw`<http://e/\U000000E9/>`]) {
+    for (const [directive, subject] of [
+      [`@prefix p: ${iri} .`, "p:s"],
+      [`PREFIX p: ${iri}`, "p:s"],
+      [`@base ${iri} .`, "<s>"],
+      [`BASE ${iri}`, "<s>"],
+    ]) {
+      const expected = "http://e/é/s";
+      const turtle = `${directive} ${subject} <urn:p> 1 .`;
+      assert.deepEqual(readIris(turtle), [expected, ""], turtle);
+      const trig = `${directive} ${subject} { ${subject} <urn:p> 1 . }`;
+      assert.deepEqual(readIris(trig), [expected, expected], trig);
+    }
+  }
+});
+
+test("turtle-parser: a directive refuses an escaped character an IRI can't hold", () => {
+  for (const directive of ["@prefix p:", "PREFIX p:", "@base", "BASE"]) {
+    const end = directive.startsWith("@") ? " ." : "";
+    const text = directive + raw` <http://e/\u0020>` + end;
+    assert.match(String(thrown(() => parseTurtleQuads(text))), /disallowed/);
+  }
+});

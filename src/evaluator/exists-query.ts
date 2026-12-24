@@ -23,7 +23,7 @@ export function existsQuery(
   // then joined), mirroring the main path's fresh SparqlEvaluator.
   // Its WHERE runs over the graph-scoped candidate snapshot with the
   // same synchronous exists machinery, and the select pipeline
-  // (VALUES, grouping, aggregates, HAVING, ORDER BY, projection,
+  // (grouping, aggregates, HAVING, VALUES, ORDER BY, projection,
   // DISTINCT/REDUCED, OFFSET, LIMIT) runs exactly as it does for the
   // main path via the shared applySelectPipeline.
   const selectQuery = pattern as unknown as SelectQuery;
