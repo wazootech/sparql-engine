@@ -487,9 +487,14 @@ readsNarrowly?(): Promise<boolean>;
 - **`true`, or no method:** one `match()` per pattern, as above.
 - **`false`:** one `match()` of the whole dataset for all `EXISTS` of the
   request, even if they name every term.
-- **A rejection, a throw or any other value** counts as `false`. A failing answer
-  never fails the query or changes its results, and one full read is the cost
-  with a known limit.
+- **A rejection, a throw or any other value** counts as `false`, since one full
+  read is the cost with a known limit. The engine does not report the error, so
+  the store must log it.
+
+The answer does not change the results, with one exception: in a request with
+`maxRows`, everything read counts towards its byte and work limits. On a large
+dataset, the full read for `false` can exceed them where narrow reads would not,
+and the request then fails.
 
 The engine asks only when an `EXISTS` has something left to read, and first. It
 asks at most once per query, and once per operation of an update. For a store
@@ -497,9 +502,12 @@ with a `version` it keeps the answer, like the reads, until the version changes.
 An update of several operations reads the store through `PendingChangesStore`,
 which passes the answer on but has no `version`: with `false`, each operation
 with such an `EXISTS` makes its own full read.
-The request waits for the answer, so the method must settle and should cost far
-less than a read; a store can remember its own answer. An abort or a timeout is
-noticed when the answer arrives. `MemoryStore` has no such method, and `FROM`
+
+Evaluation waits for the answer, so the method must settle and should cost far
+less than a read; a store can remember its own answer. A timeout or an abort still
+ends the request at once for the caller. The evaluation behind it stops when the
+answer arrives, without reading more. The engine remembers only answers that
+arrived, so one that never does cannot block later requests. `MemoryStore` has no such method, and `FROM`
 reads its graphs into one first, so it does not ask either. The native build does
 not look for it.
 

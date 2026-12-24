@@ -32,7 +32,7 @@ export class ExistsReads {
   private results: ScanResult[] = [];
   private latest: { scans: ExistsScan[]; snapshot: ExistsSnapshot } | null =
     null;
-  private narrow: Promise<boolean> | null = null;
+  private narrow: boolean | null = null;
 
   public constructor(private readonly dataset: RdfSource<RdfQuad>) {}
 
@@ -133,10 +133,16 @@ export class ExistsReads {
     );
   }
 
-  /** ask asks the store once and then repeats its answer. */
-  private ask(): Promise<boolean> {
-    this.narrow ??= askReadsNarrowly(this.dataset);
-    return this.narrow;
+  /**
+   * ask asks the store, or repeats the answer it gave for this version. It does
+   * not wait for a question of another request, which may never be answered.
+   */
+  private async ask(): Promise<boolean> {
+    if (this.narrow !== null) return this.narrow;
+    const version = this.version;
+    const narrow = await askReadsNarrowly(this.dataset);
+    if (this.version === version) this.narrow = narrow;
+    return narrow;
   }
 }
 

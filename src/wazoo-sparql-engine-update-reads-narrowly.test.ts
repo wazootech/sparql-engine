@@ -20,6 +20,7 @@ class CountingStore {
   public calls = 0;
   public full = 0;
   public asks = 0;
+  public version?: number;
   readonly #inner: MemoryStore;
 
   public constructor(inner: MemoryStore) {
@@ -48,8 +49,8 @@ class AnsweringStore extends CountingStore {
   }
 }
 
-/** update runs the operations and gives the reads and the resulting size. */
-async function update(operations: string[], answer?: Answer) {
+/** open makes an engine on a store that gives this answer, if any. */
+async function open(answer?: Answer) {
   const inner = new MemoryStore();
   const setup = new WazooSparqlEngine({ store: inner });
   await setup.execute({ query: `${PREFIX}INSERT DATA { ${DATA} }` });
@@ -69,6 +70,12 @@ async function update(operations: string[], answer?: Answer) {
       };
     },
   });
+  return { engine, inner, store };
+}
+
+/** update runs the operations and gives the reads and the resulting size. */
+async function update(operations: string[], answer?: Answer) {
+  const { engine, inner, store } = await open(answer);
   await engine.execute({ query: PREFIX + operations.join(" ; ") });
   const { calls, full, asks } = store;
   return { calls, full, asks, size: inner.size };
@@ -89,6 +96,8 @@ const LATER =
 
 /** Updates, how many operations read for EXISTS, and what they add. */
 const updates: [string, string[], reading: number, added: number][] = [
+  ["one INSERT", [insert(":one")], 1, 1],
+  ["INSERT DATA, INSERT", ["INSERT DATA { :n :p 1 }", insert(":one")], 1, 2],
   ["DELETE DATA, INSERT", [DELETE_DATA, insert(":one")], 1, 1],
   ["two INSERTs", [insert(":one"), insert(":two")], 2, 2],
   ["WITH", [DELETE_DATA, WITH], 1, 1],
@@ -134,4 +143,13 @@ test("readsNarrowly - an update without EXISTS does not ask", async () => {
     down,
   );
   assert.deepEqual(made, { calls: 1, full: 0, asks: 0, size: 5 });
+});
+
+test("readsNarrowly - one operation uses what a version keeps", async () => {
+  const { engine, store } = await open(() => Promise.resolve(false));
+  store.version = 1;
+  const query = `${PREFIX}INSERT { :a :new 1 } WHERE { :a :p 1 FILTER EXISTS { :a :p 7 } }`;
+  await engine.execute({ query });
+  await engine.execute({ query });
+  assert.deepEqual([store.calls, store.full, store.asks], [3, 1, 1]);
 });

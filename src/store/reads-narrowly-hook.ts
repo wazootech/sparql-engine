@@ -8,12 +8,16 @@
  * them. For false, the engine makes one match() of the whole dataset for all
  * EXISTS of a request. A store without the method is taken to read narrowly.
  *
- * The answer changes what is read and never the results. The engine asks at
- * most once per query or operation of an update, and only when an EXISTS has
- * something left to read. For a store with a `version` it keeps the answer until
- * the version changes, except in an update of several operations. A rejection, a
- * throw or anything but true counts as false. The method must settle, as the
- * request waits for it, and should cost far less than a read.
+ * The answer changes what is read, not the results, except that a full read
+ * counts towards the limits of a request with `maxRows` and may exceed them. The
+ * engine asks at most once per query or operation of an update, and only when an
+ * EXISTS has something left to read. For a store with a `version` it keeps the
+ * answer until the version changes, except in an update of several operations.
+ *
+ * A rejection, a throw or anything but true counts as false. The engine does not
+ * report it, so the store must log it. Evaluation waits for the answer, while a
+ * timeout or an abort still ends the request at once. The method must settle,
+ * and should cost far less than a read.
  */
 export type ReadsNarrowlyHook = {
   readsNarrowly?(): Promise<boolean>;

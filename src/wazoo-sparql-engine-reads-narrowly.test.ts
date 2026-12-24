@@ -149,13 +149,53 @@ test("readsNarrowly - a version keeps the answer and the read", async () => {
   assert.equal(asks.length, 2);
 });
 
-test("readsNarrowly - concurrent requests share the answer", async () => {
+test("readsNarrowly - concurrent requests each ask", async () => {
   const { asks, reads, rows } = await asked(no, { version: 1 });
   const query = `SELECT * { { FILTER EXISTS { :a :p 1 } }
     ${SUBQUERY} { FILTER EXISTS { :a :q :b } } }`;
   assert.deepEqual(await Promise.all([rows(query), rows(query)]), [1, 1]);
   assert.equal(reads.filter((read) => read === WHOLE).length, 2);
-  assert.equal(asks.length, 1);
+  assert.equal(asks.length, 2);
+  await rows(inside(":b :q :c"));
+  assert.equal(asks.length, 2);
+});
+
+test("readsNarrowly - an answer that never comes blocks one request", async () => {
+  const answers = [() => new Promise<boolean>(() => {}), yes];
+  const { asks, reads, rows } = await asked(() => answers[asks.length - 1](), {
+    version: 1,
+  });
+  const stop = new AbortController();
+  const stuck = rows(inside(":a :p 1"), stop.signal);
+  assert.equal(await rows(inside(":a :p 1")), 1);
+  stop.abort();
+  await assert.rejects(stuck);
+  assert.equal(await rows(inside(":a :q :b")), 1);
+  assert.equal(asks.length, 2);
+  assert.ok(!reads.includes(WHOLE));
+});
+
+test("readsNarrowly - an answer for an older version is not kept", async () => {
+  const release: ((narrow: boolean) => void)[] = [];
+  const { asks, rows, store } = await asked(
+    () => new Promise((resolve) => void release.push(resolve)),
+    { version: 1 },
+  );
+  const start = async (query: string) => {
+    const count = rows(query);
+    await new Promise((resolve) => setTimeout(resolve));
+    return { count };
+  };
+  const older = await start(inside(":a :p 1"));
+  store.version = 2;
+  const newer = await start(inside(":a :p 1"));
+  release[0](true);
+  assert.equal(await older.count, 1);
+  const last = await start(inside(":a :q :b"));
+  assert.equal(asks.length, 3);
+  release[1](false);
+  release[2](false);
+  assert.deepEqual([await newer.count, await last.count], [1, 1]);
 });
 
 test("readsNarrowly - a read after the version changed is kept", async () => {
