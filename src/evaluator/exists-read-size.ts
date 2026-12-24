@@ -64,5 +64,11 @@ function readSize(triple: Triple, scope: ExistsScope): number {
     resolveTerm(triple.object, solution),
     limits,
   );
-  return bucket?.length ?? quads.length;
+  const size = bucket?.length ?? quads.length;
+  // Few quads match `?x :p ?x`, and one that gives no row costs little to read.
+  const repeats =
+    triple.subject.termType === "Variable" &&
+    triple.object.termType === "Variable" &&
+    triple.subject.value === triple.object.value;
+  return repeats ? size / 4 : size;
 }

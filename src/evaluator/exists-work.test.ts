@@ -26,7 +26,10 @@ class WorkedLimits extends ExecutionLimits {
 const { literal, namedNode, quad } = DataFactory;
 const iri = (name: string) => namedNode(`http://e/${name}`);
 
-/** people is a store where everyone has an age, a spouse and two friends. */
+/**
+ * people is a store where everyone has an age, a spouse and two friends, and
+ * every seventh person is a VIP.
+ */
 function people(count: number): MemoryStore {
   const store = new MemoryStore();
   for (let index = 0; index < count; index++) {
@@ -35,6 +38,9 @@ function people(count: number): MemoryStore {
     store.addQuad(quad(person, iri("spouse"), iri(`p${index ^ 1}`)));
     store.addQuad(quad(person, iri("friend"), iri(`p${index ^ 1}`)));
     store.addQuad(quad(person, iri("friend"), iri(`p${index ^ 2}`)));
+    if (index % 7 === 0) {
+      store.addQuad(quad(person, iri("vip"), literal("1")));
+    }
   }
   return store;
 }
@@ -104,6 +110,13 @@ test("EXISTS reads all matches when each sibling has one", async () => {
   const without = await workFor(all, 200);
   const nested = await workFor(`${all} MINUS { ?b :spouse ?b }`, 200);
   assert.ok(nested < 3 * without, `${without} units, then ${nested}`);
+});
+
+test("EXISTS reads `?b :p ?b` whole for a seventh as many seeds", async () => {
+  const some = "?b :vip ?c";
+  const without = await workFor(some, 700);
+  const nested = await workFor(`${some} MINUS { ?b :spouse ?b }`, 700);
+  assert.ok(nested < 5 * without, `${without} units, then ${nested}`);
 });
 
 test("EXISTS reads few matches instead of adding many seeds", async () => {

@@ -1,6 +1,6 @@
 import type { Pattern } from "@/parser/sparql-parser.ts";
 import type { ExistsScope } from "@/evaluator/exists-scope.ts";
-import { innerJoin } from "@/evaluator/join.ts";
+import { existsJoin } from "@/evaluator/exists-joins.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 import { evaluateExistsPattern } from "@/evaluator/evaluate-exists-pattern.ts";
@@ -114,11 +114,8 @@ export function joinNestedGroup(
   if (patterns.every(isJoin)) {
     return evaluateExistsGroup(state, patterns, bindings, scope);
   }
-  return innerJoin(
-    bindings,
-    evaluateNestedGroup(state, patterns, bindings, scope),
-    scope.limits,
-  ) as unknown as TermBinding[];
+  const rows = evaluateNestedGroup(state, patterns, bindings, scope);
+  return existsJoin(bindings, rows, scope);
 }
 
 /** groupPatterns returns the patterns of a group, or a pattern as a list. */

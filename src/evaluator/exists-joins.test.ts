@@ -1,5 +1,6 @@
-import { existsMinus } from "@/evaluator/exists-minus.ts";
+import { existsJoin, existsMinus } from "@/evaluator/exists-joins.ts";
 import { existsScope } from "@/evaluator/exists-scope.ts";
+import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import { minus } from "@/evaluator/minus.ts";
 import { buildQuadIndex } from "@/quad-store.ts";
@@ -48,7 +49,23 @@ test("existsMinus removes nothing when the sides share no variable", () => {
   assert.deepEqual(existsMinus(left, right, scopeFor({})), left);
 });
 
-test("existsMinus leaves the outer solution out of its keys", () => {
+test("existsJoin gives the rows of innerJoin for large sides", () => {
+  const outer = { x: iri("a") };
+  const right = rows(outer, 50).map((row) => ({ ...row, other: iri("o") }));
+  const left = rows(outer, 0);
+  const joined = existsJoin(left, right, scopeFor(outer));
+  assert.ok(joined.length > 0);
+  assert.deepEqual(joined, [...innerJoin(left, right)]);
+});
+
+test("existsJoin pairs every row when only the outer solution is shared", () => {
+  const outer = { x: iri("a") };
+  const right = rows(outer, 0).map(() => ({ ...outer, other: iri("o") }));
+  const joined = existsJoin(rows(outer, 0), right, scopeFor(outer));
+  assert.equal(joined.length, 10_000);
+});
+
+test("large joins leave the outer solution out of their keys", () => {
   let reads = 0;
   const term = iri("a");
   Object.defineProperty(term, "value", {
@@ -61,5 +78,6 @@ test("existsMinus leaves the outer solution out of its keys", () => {
   const full = (start: number) =>
     rows(outer, start).filter((row) => row.y !== undefined);
   existsMinus(full(0), full(50), scopeFor(outer));
+  existsJoin(full(0), full(50), scopeFor(outer));
   assert.equal(reads, 0);
 });

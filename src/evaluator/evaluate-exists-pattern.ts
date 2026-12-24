@@ -18,7 +18,7 @@ import {
   joinNestedGroup,
 } from "@/evaluator/evaluate-exists-group.ts";
 import { assigningScope } from "@/evaluator/exists-assigned.ts";
-import { existsMinus } from "@/evaluator/exists-minus.ts";
+import { existsMinus } from "@/evaluator/exists-joins.ts";
 import { existsTriples } from "@/evaluator/exists-triples.ts";
 import { existsGraph } from "@/evaluator/exists-graph.ts";
 import { existsQuery } from "@/evaluator/exists-query.ts";
