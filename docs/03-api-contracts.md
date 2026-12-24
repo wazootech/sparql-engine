@@ -31,8 +31,10 @@ export interface SparqlRequest {
 `SparqlEvaluator.evaluateQuery()` and updates to
 `UpdateEvaluator.executeUpdate()`, and returns a discriminated union:
 
-`baseIri` is the base for relative IRIs (`IRI()`/`URI()`, relative `PREFIX`
-IRIs, and relative `LOAD` sources). The query's own `BASE` directive wins when
+`baseIri` is the base for relative IRIs (`<...>` in the query text,
+`IRI()`/`URI()`, relative `PREFIX` IRIs, and relative `LOAD` sources). They
+resolve by RFC 3986 with no other normalization, and an IRI with a scheme is
+never changed. The query's own `BASE` directive wins when
 both are present (decision #117, Fork B — the directive is authoritative per
 SPARQL §4.2, matching Comunica).
 
