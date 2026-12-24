@@ -494,6 +494,9 @@ readsNarrowly?(): Promise<boolean>;
 The engine asks only when an `EXISTS` has something left to read, and first. It
 asks at most once per query, and once per operation of an update. For a store
 with a `version` it keeps the answer, like the reads, until the version changes.
+An update of several operations reads the store through `PendingChangesStore`,
+which passes the answer on but has no `version`: with `false`, each operation
+with such an `EXISTS` makes its own full read.
 The request waits for the answer, so the method must settle and should cost far
 less than a read; a store can remember its own answer. An abort or a timeout is
 noticed when the answer arrives. `MemoryStore` has no such method, and `FROM`

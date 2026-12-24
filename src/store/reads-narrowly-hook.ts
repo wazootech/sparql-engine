@@ -10,8 +10,9 @@
  *
  * The answer changes what is read and never the results. The engine asks at
  * most once per query or operation of an update, and only when an EXISTS has
- * something left to read. For a store with a `version` it keeps the answer until the version changes. A rejection,
- * a throw or anything but true counts as false. The method must settle, as the
+ * something left to read. For a store with a `version` it keeps the answer until
+ * the version changes, except in an update of several operations. A rejection, a
+ * throw or anything but true counts as false. The method must settle, as the
  * request waits for it, and should cost far less than a read.
  */
 export type ReadsNarrowlyHook = {

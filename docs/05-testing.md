@@ -230,7 +230,9 @@ walking everything. `src/wazoo-sparql-engine-exists-reads.test.ts` lists the
 exact reads of each query shape (issue
 [#412](https://github.com/wazootech/sparql-engine/issues/412)).
 The two fuzz tests also run stores whose `readsNarrowly()` gives `false`, and
-`src/wazoo-sparql-engine-reads-narrowly.test.ts` covers that method.
+the second one also runs the queries as updates of one or more operations.
+`src/wazoo-sparql-engine-reads-narrowly.test.ts` covers that method for queries,
+and `src/wazoo-sparql-engine-update-reads-narrowly.test.ts` for updates.
 
 ## Mutation testing (pilot)
 
