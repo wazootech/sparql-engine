@@ -181,7 +181,7 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     ],
   ],
   [
-    "the pattern with the fewest known terms is next",
+    "the pattern with the cheapest known terms is next",
     "SELECT * { ?s :name ?n ; :knows :p7 . ?x :team ?t . :p7 :team ?t }",
     720,
     [
@@ -189,8 +189,8 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
       "match ? knows p7 6",
       "match ? team ? stopped",
       "match p7 team ? 1",
-      "matchAny ? team team7 120",
       "matchAny [6] name ? 6",
+      "matchAny ? team team7 120",
     ],
   ],
   [

@@ -92,6 +92,48 @@ for (const [where, rows] of growing) {
   });
 }
 
+/** hub has 990 people, of whom `crowd` share a city, and who each know two. */
+const hub = (crowd: number) =>
+  new MemoryStore(
+    range(990, (index) => [
+      quad(
+        iri(`u${index}`),
+        iri("city"),
+        iri(index < crowd ? "hub" : `c${index}`),
+      ),
+      ...range(2, (more) =>
+        quad(
+          iri(`u${index}`),
+          iri("knows"),
+          iri(`u${(index * 7 + more * 13 + 1) % 990}`),
+        ),
+      ),
+    ]).flat(),
+  );
+
+test("an unusually common term does not multiply the rows either", async () => {
+  const pairs = "?a :city ?c . ?b :city ?c . ?a :knows ?b";
+  const triples = `${pairs} . ?d :city ?c . ?b :knows ?d`;
+  for (const [crowd, where, maxRows] of [
+    [480, pairs, 4000],
+    [300, triples, 100_000],
+  ] as const) {
+    const memory = hub(crowd);
+    const expected = (await rowsOf(memory, where, maxRows)).sort();
+    const found = await rowsOf(lookingUp(memory).store, where, maxRows);
+    assert.deepEqual(found.sort(), expected);
+  }
+});
+
+test("finding out what to look up takes no rows of the limit", async () => {
+  const memory = new MemoryStore([
+    ...range(1500, (index) => quad(iri(`s${index}`), iri("p"), iri("o"))),
+    ...range(5, (index) => quad(iri("a"), iri("k"), iri(`s${index}`))),
+  ]);
+  const where = ":a :k ?x . ?x :p ?o";
+  assert.equal((await rowsOf(lookingUp(memory).store, where, 10)).length, 5);
+});
+
 test("patterns that read the same share one full read", async () => {
   const { store, reads } = lookingUp(towns);
   await rowsOf(store, "?x :knows ?y . ?y :knows ?z");
@@ -109,6 +151,27 @@ test("a lookup leaves out quads of another graph", async () => {
   const [row, ...others] = await rowsOf(lookingUp(memory, true).store, where);
   assert.ok(row.includes("http://e/o"));
   assert.deepEqual(others, []);
+});
+
+test("a lookup leaves out quads with another predicate or object", async () => {
+  const memory = new MemoryStore([
+    ...range(1500, (index) => quad(iri(`s${index}`), iri("p"), iri("o"))),
+    ...range(20, (index) => quad(iri("a"), iri("k"), iri(`x${index}`))),
+    quad(iri("x1"), iri("p"), iri("o")),
+    quad(iri("x2"), iri("p"), iri("wrong")),
+    quad(iri("x3"), iri("wrong"), iri("o")),
+  ]);
+  const { store } = lookingUp(memory);
+  // This store gives all that it holds about the subjects.
+  store.matchAny = (subjects) =>
+    new MemoryStream(
+      subjects!.flatMap((subject) =>
+        memory.getQuads(subject, null, null, null),
+      ),
+    );
+  const rows = await rowsOf(store, ":a :k ?x . ?x :p :o");
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].includes("http://e/x1"));
 });
 
 test("short patterns of a graph take no extra read", async () => {

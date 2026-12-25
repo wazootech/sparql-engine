@@ -1,9 +1,6 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import {
-  readBoundTerm,
-  type ScanEntry,
-  type TermBinding,
-} from "@/evaluator/join-bindings.ts";
+import type { ScanEntry } from "@/evaluator/join-bindings.ts";
+import type { KnownTerms } from "@/evaluator/known-terms.ts";
 import type { PatternStart } from "@/evaluator/pattern-start.ts";
 import {
   getQueryVarName,
@@ -21,7 +18,7 @@ import {
 import { drainStream } from "@/quad-store-stream.ts";
 import { storeKindOf } from "@/store-kind.ts";
 import { matchAnyViaStore } from "@/store/match-any.ts";
-import { sameRdfTerm, termKey } from "@/term/mod.ts";
+import { sameRdfTerm } from "@/term/mod.ts";
 
 /**
  * MAX_LOOKUP_TERMS is the most terms that a join asks a store with matchAny()
@@ -59,60 +56,36 @@ export interface Lookup {
 }
 
 /**
- * lookupFor returns the terms that the solutions leave for the subject or the
- * object of a long pattern, whichever costs less, or null if either can be
- * anything or there are too many to look up.
+ * lookupFor returns the known terms for the subject or the object of a long
+ * pattern, whichever costs less, or null if either can be anything or there are
+ * too many to look up.
  */
 export function lookupFor(
   { pattern, size }: PatternStart,
-  solutions: TermBinding[],
-  limits?: ExecutionLimits,
+  known: KnownTerms,
 ): Lookup | null {
-  const most = mostTerms(size);
   let best: Lookup | null = null;
   for (const position of ["subject", "object"] as const) {
     const term = position === "subject" ? pattern.subject : pattern.object;
-    if (!isQueryVar(term)) {
+    const terms = isQueryVar(term) ? known.of(getQueryVarName(term)) : null;
+    // A store does not have to find a quad by a triple term.
+    if (terms === null || terms.some(({ termType }) => termType === "Quad")) {
       continue;
     }
-    const name = getQueryVarName(term);
-    const terms = termsOf(solutions, name, position, most, limits);
-    if (terms === null) {
-      continue;
-    }
-    const lookup = { position, terms };
-    if (best === null || lookupCost(lookup) < lookupCost(best)) {
+    // No triple has a literal as its subject.
+    const possible =
+      position === "subject"
+        ? terms.filter(({ termType }) => termType !== "Literal")
+        : terms;
+    const lookup: Lookup = { position, terms: possible };
+    if (
+      possible.length <= mostTerms(size) &&
+      (best === null || lookupCost(lookup) < lookupCost(best))
+    ) {
       best = lookup;
     }
   }
   return best;
-}
-
-/** termsOf lists the terms of a variable, or null if one is unknown or too many. */
-function termsOf(
-  solutions: TermBinding[],
-  name: string,
-  position: Lookup["position"],
-  most: number,
-  limits?: ExecutionLimits,
-): RdfTerm[] | null {
-  const terms = new Map<string, RdfTerm>();
-  for (const solution of solutions) {
-    const term = readBoundTerm(solution, name);
-    limits?.countReading(term);
-    // A store does not have to find a quad by a triple term.
-    if (term === undefined || term.termType === "Quad") {
-      return null;
-    }
-    if (position === "subject" && term.termType === "Literal") {
-      continue; // No triple has a literal as its subject.
-    }
-    terms.set(termKey(term), term);
-    if (terms.size > most) {
-      return null;
-    }
-  }
-  return [...terms.values()];
 }
 
 /**
@@ -167,12 +140,19 @@ export async function lookUpPattern(
   if (found === null) {
     return null;
   }
-  // The join checks the other terms, but not the graph.
-  const candidates =
-    graph === null
-      ? found
-      : found.filter((quad) => sameRdfTerm(quad.graph, graph));
+  // The store may add quads, and nothing after this checks the constants.
+  const candidates = found.filter(
+    (quad) =>
+      isOrAny(fixedSubject, quad.subject) &&
+      isOrAny(fixedPredicate, quad.predicate) &&
+      isOrAny(fixedObject, quad.object) &&
+      isOrAny(graph, quad.graph),
+  );
   return { ...entry, candidates };
+}
+
+function isOrAny(wanted: RdfTerm | null, term: RdfTerm): boolean {
+  return wanted === null || sameRdfTerm(wanted, term);
 }
 
 /** listOf puts a constant in a list, and leaves null, for any term, as it is. */

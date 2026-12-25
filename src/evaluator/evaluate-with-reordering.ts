@@ -55,7 +55,7 @@ export async function evaluateWithReordering(
     const long = state.longPattern;
     const starts = await startPatterns(store, triplePatterns, long, limits);
     narrowed = starts.some(({ entry }) => entry === null);
-    const read = await readWithLookups(store, starts, bindings, long, limits);
+    const read = await readWithLookups(store, starts, bindings, limits);
     if (read === null) return [];
     remaining = read;
   } else {

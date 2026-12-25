@@ -291,18 +291,15 @@ A join that needs a few facts should not read every fact that a pattern matches.
    `LONG_PATTERN` quads. If all end before that, nothing changes: the steps above
    join them.
 1. Otherwise `readWithLookups()` (`read-with-lookups.ts`) finds out which part of
-   the long patterns is needed. It joins the short patterns that share a variable,
-   cheapest first.
+   the long patterns is needed. `KnownTerms` (`known-terms.ts`) keeps the terms that
+   each variable can still have, and each pattern that was read rules some out. This
+   builds no solutions, so it can't multiply them and takes nothing from `maxRows`.
 1. For a long pattern, `lookUpPattern()` (`look-up-pattern.ts`) reads only the
-   quads whose subject or object is in the solutions so far, whichever has fewer
-   terms. An object counts as ten subjects, as it can have far more quads.
-1. It reads a long pattern in full if nothing narrows it: neither variable is known,
-   there are too many terms (`mostTerms()`), or the store declines.
-   `nextPattern()` (`next-pattern.ts`) also chooses this when the next join would
-   multiply the solutions, or cost more than it can save.
-1. The steps above then join the whole block, as if every pattern had been read in
-   full. The solutions of these first joins are dropped, so the order is still the
-   best for the block. The entries hold only the quads that were read.
+   quads with a known term as subject or object, whichever has fewer terms. An
+   object counts as ten subjects, as it can have far more quads.
+1. It reads a long pattern in full if neither variable has known terms, there are
+   too many (`mostTerms()`), or the store declines.
+1. The steps above then join the whole block, with only the quads that were read.
 
 The rows are the same, but can come in another order. `explain()`, a custom
 `JoinCostEstimator`, `reorderPatterns: false`, property paths and the `WHERE` of an
