@@ -1,0 +1,600 @@
+{
+  "friends in one city": {
+    "answers": 798,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 5793
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 5793
+    }
+  },
+  "friends of friends in one city": {
+    "answers": 642,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 24813
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 24813
+    }
+  },
+  "friends in one city, half in one city": {
+    "answers": 522,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 3492
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 3492
+    }
+  },
+  "friends of friends, half in one city": {
+    "answers": 558,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 8532
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 8532
+    }
+  },
+  "members who know each other": {
+    "answers": 9000,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 9900,
+      "rowsBuilt": 18900
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 9900,
+      "rowsBuilt": 18900
+    }
+  },
+  "everyone of one type": {
+    "answers": 1300,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1301,
+      "rowsBuilt": 1301
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1301,
+      "rowsBuilt": 1301
+    }
+  },
+  "everyone of one type, with names": {
+    "answers": 1300,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 2601,
+      "rowsBuilt": 2601
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 2601,
+      "rowsBuilt": 2601
+    }
+  },
+  "one name": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1
+    }
+  },
+  "a few of a type, with names": {
+    "answers": 500,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 20001,
+      "rowsBuilt": 1001
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 20001,
+      "rowsBuilt": 1001
+    }
+  },
+  "a few of a type, in one team": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 10201,
+      "rowsBuilt": 511
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 10201,
+      "rowsBuilt": 511
+    }
+  },
+  "a team of 999": {
+    "answers": 20,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1019,
+      "rowsBuilt": 40
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1019,
+      "rowsBuilt": 40
+    }
+  },
+  "a team of 1001": {
+    "answers": 20,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 40
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 40
+    }
+  },
+  "short and long in a graph": {
+    "answers": 50,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 2050,
+      "rowsBuilt": 150
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2050,
+      "rowsBuilt": 150
+    }
+  },
+  "short and long in any graph": {
+    "answers": 50,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 4100,
+      "rowsBuilt": 200
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 4100,
+      "rowsBuilt": 200
+    }
+  },
+  "nothing to match in a graph": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 0,
+      "quadsRead": 0,
+      "rowsBuilt": 1
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1
+    }
+  },
+  "chain of 3 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 3
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 3
+    }
+  },
+  "chain of 6 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 18001,
+      "rowsBuilt": 6
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 18001,
+      "rowsBuilt": 6
+    }
+  },
+  "chain of 4, all long": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 24000
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 24000
+    }
+  },
+  "chain, short end last": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300
+    }
+  },
+  "star with one short": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 5,
+      "quadsRead": 24100,
+      "rowsBuilt": 500
+    },
+    "stream": {
+      "storeReads": 5,
+      "quadsRead": 24100,
+      "rowsBuilt": 500
+    }
+  },
+  "star of short ones": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 6900,
+      "rowsBuilt": 800
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 6900,
+      "rowsBuilt": 800
+    }
+  },
+  "star, all long": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 18000
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 18000
+    }
+  },
+  "self-join": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 6000,
+      "rowsBuilt": 12000
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 6000,
+      "rowsBuilt": 12000
+    }
+  },
+  "cycle of 3": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    }
+  },
+  "cycle of 4, one short": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12300,
+      "rowsBuilt": 1200
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12300,
+      "rowsBuilt": 1200
+    }
+  },
+  "hub objects": {
+    "answers": 4000,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12002,
+      "rowsBuilt": 8002
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12002,
+      "rowsBuilt": 8002
+    }
+  },
+  "two starts": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 6002,
+      "rowsBuilt": 4
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6002,
+      "rowsBuilt": 4
+    }
+  },
+  "any predicate": {
+    "answers": 12,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 24907,
+      "rowsBuilt": 14
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 24907,
+      "rowsBuilt": 14
+    }
+  },
+  "one variable twice": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 6300,
+      "rowsBuilt": 300
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6300,
+      "rowsBuilt": 300
+    }
+  },
+  "OPTIONAL after one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12002
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12002
+    }
+  },
+  "OPTIONAL after some": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 18100,
+      "rowsBuilt": 12300
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 18100,
+      "rowsBuilt": 12300
+    }
+  },
+  "EXISTS": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 400
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 400
+    }
+  },
+  "EXISTS on a fixed subject": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 300
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6101,
+      "rowsBuilt": 300
+    }
+  },
+  "NOT EXISTS": {
+    "answers": 86,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 214
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6400,
+      "rowsBuilt": 214
+    }
+  },
+  "MINUS": {
+    "answers": 67,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 12400,
+      "rowsBuilt": 800
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 12400,
+      "rowsBuilt": 800
+    }
+  },
+  "UNION": {
+    "answers": 160,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 12160,
+      "rowsBuilt": 480
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 12160,
+      "rowsBuilt": 480
+    }
+  },
+  "VALUES": {
+    "answers": 3,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 9
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 9
+    }
+  },
+  "VALUES with UNDEF": {
+    "answers": 2,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 6
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 6
+    }
+  },
+  "subquery": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 500
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 500
+    }
+  },
+  "path beside a join": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 14114,
+      "quadsRead": 43005,
+      "rowsBuilt": 12300
+    },
+    "stream": {
+      "storeReads": 14114,
+      "quadsRead": 43005,
+      "rowsBuilt": 12300
+    }
+  },
+  "path from one": {
+    "answers": 60,
+    "memory": {
+      "storeReads": 61,
+      "quadsRead": 61,
+      "rowsBuilt": 121
+    },
+    "stream": {
+      "storeReads": 61,
+      "quadsRead": 61,
+      "rowsBuilt": 121
+    }
+  },
+  "LIMIT 10, all long": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    }
+  },
+  "LIMIT 10, one short": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200
+    }
+  },
+  "ORDER BY and LIMIT": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200
+    }
+  },
+  "count per group": {
+    "answers": 2002,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000
+    }
+  },
+  "ASK": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300
+    }
+  }
+}
