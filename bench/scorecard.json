@@ -220,6 +220,19 @@
       "rowsBuilt": 6
     }
   },
+  "tree of 9 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12007
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12007
+    }
+  },
   "chain of 4, all long": {
     "answers": 6000,
     "memory": {
