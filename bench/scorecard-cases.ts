@@ -41,6 +41,14 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "short and long in any graph": "GRAPH ?g { ?s :r ?o ; :p ?z }",
     "nothing to match in a graph": "GRAPH :g {}",
   },
+  queue: {
+    "four in a row of one type":
+      ":h :is ?t . ?a :type ?t . ?b :type ?t . ?c :type ?t . ?d :type ?t . ?a :next ?b . ?b :next ?c . ?c :next ?d",
+  },
+  scattered: {
+    "chain of 10":
+      "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
+  },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":

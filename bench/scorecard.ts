@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import type { RdfStore } from "@/parser/rdf-terms.ts";
+import type { MatchAnyHook } from "@/store/match-any-hook.ts";
 import type { MemoryStore } from "@/store/memory-store.ts";
 import { MemoryStream } from "@/store/quad-stream.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
@@ -18,8 +19,16 @@ const PREFIX = "PREFIX : <urn:> ";
 /** Counts is what one query did on one kind of store. */
 type Counts = Record<"storeReads" | "quadsRead" | "rowsBuilt", number>;
 
+/**
+ * STORES are the kinds of store: `lookup` streams like `stream`, and also has the
+ * optional matchAny().
+ */
+const STORES = ["memory", "stream", "lookup"] as const;
+
+type StoreKind = (typeof STORES)[number];
+
 /** Score is one case: its number of answers, and its counts by store. */
-type Score = { answers: number; memory: Counts; stream: Counts };
+type Score = { answers: number } & Record<StoreKind, Counts>;
 
 type Scorecard = Record<string, Score>;
 
@@ -37,6 +46,24 @@ function streaming(memory: MemoryStore): RdfStore {
   return { match } as RdfStore;
 }
 
+/** lookingUp is a streaming store that also finds the quads of several terms. */
+function lookingUp(memory: MemoryStore): RdfStore {
+  const matchAny: MatchAnyHook["matchAny"] = (
+    subjects,
+    predicate,
+    objects,
+    graph,
+  ) =>
+    new MemoryStream(
+      (subjects ?? [null]).flatMap((subject) =>
+        (objects ?? [null]).flatMap((object) =>
+          memory.getQuads(subject, predicate, object, graph),
+        ),
+      ),
+    );
+  return Object.assign(streaming(memory), { matchAny });
+}
+
 async function countsOf(store: RdfStore, query: string): Promise<Counts> {
   const engine = new WazooSparqlEngine({ store });
   const { work } = await engine.explain({ query, analyze: true });
@@ -52,15 +79,22 @@ async function answersOf(store: RdfStore, query: string): Promise<number> {
 
 async function score(item: ScorecardCase, memory: MemoryStore): Promise<Score> {
   const query = PREFIX + item.query;
-  const stream = streaming(memory);
+  const stores: Record<StoreKind, RdfStore> = {
+    memory,
+    stream: streaming(memory),
+    lookup: lookingUp(memory),
+  };
   const answers = await answersOf(memory, query);
-  if ((await answersOf(stream, query)) !== answers) {
-    throw new Error(`${item.name}: the two stores give different answers`);
+  for (const kind of STORES) {
+    if ((await answersOf(stores[kind], query)) !== answers) {
+      throw new Error(`${item.name}: ${kind} gives other answers than memory`);
+    }
   }
   return {
     answers,
-    memory: await countsOf(memory, query),
-    stream: await countsOf(stream, query),
+    memory: await countsOf(stores.memory, query),
+    stream: await countsOf(stores.stream, query),
+    lookup: await countsOf(stores.lookup, query),
   };
 }
 
@@ -84,7 +118,7 @@ function changesOf(name: string, before?: Score, after?: Score): string[] {
   if (before.answers !== after.answers) {
     changes.push(`ANSWERS ${name}: ${before.answers} -> ${after.answers}`);
   }
-  for (const store of ["memory", "stream"] as const) {
+  for (const store of STORES) {
     for (const key of ["storeReads", "quadsRead", "rowsBuilt"] as const) {
       const [old, now] = [before[store][key], after[store][key]];
       if (old === now) continue;
