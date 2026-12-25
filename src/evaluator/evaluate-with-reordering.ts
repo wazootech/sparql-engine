@@ -78,6 +78,7 @@ export async function evaluateWithReordering(
           null,
           limits,
         );
+        group?.joined(result.length);
       }
       return result;
     }
@@ -121,6 +122,7 @@ export async function evaluateWithReordering(
     group?.scan(chosen, await stats.statsFor(store, chosen));
     if (limits?.planOnly && remaining.length === 0) break;
     result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
+    group?.joined(result.length);
   }
   return result;
 }

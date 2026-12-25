@@ -14,6 +14,18 @@ import { term } from "@/serialize/turtle-term.ts";
 export interface QueryPlan {
   patterns: PlannedPattern[];
   warnings: PlanWarning[];
+  /** work is what running the query took; only `analyze` measures it. */
+  work?: QueryWork;
+}
+
+/** QueryWork counts what a whole request did, EXISTS and subqueries included. */
+export interface QueryWork {
+  /** How many times the engine asked the store for quads. */
+  storeReads: number;
+  /** Quads that the store gave, each time it gave them. */
+  quadsRead: number;
+  /** Rows that evaluation built, as `maxRows` counts them. */
+  rowsBuilt: number;
 }
 
 /** PlannedPattern describes one scan and its estimated output cardinality. */
@@ -25,6 +37,8 @@ export interface PlannedPattern {
   matches: number;
   /** Paths have no cardinality model. */
   estimatedRows: number | null;
+  /** Rows the group had after joining this pattern; only `analyze` counts them. */
+  rows?: number;
 }
 
 /** PlanWarning identifies a potentially expensive pattern. */
@@ -69,6 +83,7 @@ export class PlanGroup {
   private readonly bound: Set<string>;
   private card: number;
   private started: boolean;
+  private last?: PlannedPattern;
 
   constructor(
     private readonly plan: QueryPlan,
@@ -94,6 +109,11 @@ export class PlanGroup {
   path(triple: Triple, matches: number): void {
     this.record(triple, matches, null);
     this.card *= matches;
+  }
+
+  /** joined records how many rows the join of the last pattern gave. */
+  joined(rows: number): void {
+    if (this.plan.work && this.last) this.last.rows = rows;
   }
 
   private record(
@@ -124,12 +144,13 @@ export class PlanGroup {
       ![...names].some((name) => this.bound.has(name))
     )
       this.plan.warnings.push({ code: "CROSS_JOIN", pattern });
-    this.plan.patterns.push({
+    this.last = {
       pattern,
       order: this.plan.patterns.length + 1,
       matches,
       estimatedRows,
-    });
+    };
+    this.plan.patterns.push(this.last);
     this.started = true;
     for (const name of names) this.bound.add(name);
   }

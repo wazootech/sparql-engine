@@ -6,7 +6,7 @@ import type { RdfQuad } from "@/parser/rdf-terms.ts";
  */
 export interface SparqlEngineInterface {
   /** explain reports the join plan on engines that support inspection. */
-  explain?(request: SparqlRequest): Promise<QueryPlan>;
+  explain?(request: ExplainRequest): Promise<QueryPlan>;
 
   /**
    * execute fires a SPARQL request and returns a strongly typed response.
@@ -59,6 +59,15 @@ export interface SparqlRequest {
    * engine composes it with the timeout — whichever fires first wins.
    */
   signal?: AbortSignal;
+}
+
+/** ExplainRequest is a SparqlRequest with options of `explain`. */
+export interface ExplainRequest extends SparqlRequest {
+  /**
+   * analyze runs the whole query and adds what it did to the plan: `rows` on
+   * each pattern, and `work` for the request. The limits apply as in `execute`.
+   */
+  analyze?: boolean;
 }
 
 /**

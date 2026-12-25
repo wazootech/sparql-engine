@@ -89,6 +89,11 @@ export class RequestBudget {
     this.countWork(count);
   }
 
+  /** rowsBuilt returns how many rows the request has built so far. */
+  public rowsBuilt(): number {
+    return this.rows;
+  }
+
   /** countBytes records memory that the request keeps. */
   public countBytes(count: number): void {
     this.bytes += count;

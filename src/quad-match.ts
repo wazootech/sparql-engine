@@ -92,7 +92,7 @@ function memoryQuadsOf(
 ): RdfQuad[] {
   limits?.countWork(SCAN_WORK + READ_WORK * memory.scanSize(s, p, o, g));
   const quads = memory.getQuads(s, p, o, g);
-  limits?.countBytes(16 * quads.length);
+  limits?.countIndexRead(quads.length);
   return quads;
 }
 
