@@ -724,8 +724,11 @@ answer. Treat them as the operator's responsibility:
   scan O(bucket) instead of O(store), but the result materialization is
   inherent. Bind a selective subject, push FILTERs down, or use LIMIT — the
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
-  still pays the scan (streaming is tracked as
-  [#74](https://github.com/wazootech/sparql-engine/issues/74)).
+  still pays the scan
+  ([#445](https://github.com/wazootech/sparql-engine/issues/445)).
+- **Long patterns in a store of your own.** A join reads each pattern in full,
+  unless the store can look up terms. `MemoryStore` can, and others can offer
+  [`matchAny()`](docs/03-api-contracts.md#how-a-store-is-read-for-joins).
 - **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
   once per query, narrowed only by the constants written there. If one has
   neither a constant subject nor a constant object, and is not the only one,
