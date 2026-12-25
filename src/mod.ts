@@ -40,6 +40,7 @@ export type {
   PatternStats,
   StoreStatisticsHook,
 } from "@/planner/pattern-statistics.ts";
+export type { MatchAnyHook } from "@/store/match-any-hook.ts";
 export type { ReadsNarrowlyHook } from "@/store/reads-narrowly-hook.ts";
 export {
   DP_MAX_PATTERNS,

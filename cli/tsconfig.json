@@ -17,6 +17,7 @@
         "../src/store/store-statistics.native.ts"
       ],
       "@/store/reads-narrowly.ts": ["../src/store/reads-narrowly.native.ts"],
+      "@/store/match-any.ts": ["../src/store/match-any.native.ts"],
       "@/planner/pattern-statistics-hook.ts": [
         "../src/planner/pattern-statistics-hook.native.ts"
       ],
