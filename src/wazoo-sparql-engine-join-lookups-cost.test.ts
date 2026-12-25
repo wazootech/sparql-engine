@@ -140,6 +140,27 @@ test("patterns that read the same share one full read", async () => {
   assert.equal(reads.length, 2);
 });
 
+test("one short pattern narrows another before a lookup", async () => {
+  const memory = new MemoryStore([
+    ...range(500, (index) =>
+      quad(iri(`a${index}`), iri("likes"), iri(`c${index}`)),
+    ),
+    ...range(2000, (index) =>
+      quad(iri(`c${index}`), iri("name"), iri(`n${index}`)),
+    ),
+    quad(iri("me"), iri("knows"), iri("a1")),
+    quad(iri("me"), iri("knows"), iri("a2")),
+  ]);
+  const { store, reads } = lookingUp(memory);
+  const where = "?a :likes ?c . :me :knows ?a . ?c :name ?n";
+  assert.equal((await rowsOf(store, where)).length, 2);
+  assert.deepEqual(reads, [500, 2, 2000, 2]);
+  // Without a match for one pattern, there is nothing more to read.
+  reads.length = 0;
+  assert.deepEqual(await rowsOf(store, ":me :likes ?c . ?c :name ?n"), []);
+  assert.deepEqual(reads, [0, 2000]);
+});
+
 test("a lookup leaves out quads of another graph", async () => {
   const memory = new MemoryStore([
     ...range(1500, (index) => quad(iri(`s${index}`), iri("p"), iri("o"))),

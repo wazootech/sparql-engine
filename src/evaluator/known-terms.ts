@@ -17,7 +17,8 @@ export class KnownTerms {
     bindings: TermBinding[],
     private readonly limits?: ExecutionLimits,
   ) {
-    for (const name of Object.keys(bindings[0] ?? {})) {
+    const names = bindings.length === 0 ? [] : Object.keys(bindings[0]);
+    for (const name of names) {
       const found = new Map<string, RdfTerm>();
       let bound = true;
       for (const binding of bindings) {

@@ -74,7 +74,7 @@ export async function readWithLookups(
     }
     if (entry !== null) {
       isNew = block.map((_, at) => at === index);
-      block[index] = { ...start, entry };
+      block[index] = withEntry(start, entry);
     } else {
       // Patterns that read the same share the read.
       const whole = await scanEntry(store, start.pattern, limits);
@@ -85,11 +85,15 @@ export async function readWithLookups(
   return block.map(({ entry }) => entry!);
 }
 
+function withEntry(start: PatternStart, entry: ScanEntry): PatternStart {
+  return { pattern: start.pattern, key: start.key, size: start.size, entry };
+}
+
 /** withScan gives a pattern the full scan of another one that reads the same. */
 function withScan(start: PatternStart, whole: ScanEntry): PatternStart {
   const { subject, object } = start.pattern;
   const predicate = simplePredicate(start.pattern.predicate);
-  return { ...start, entry: { ...whole, subject, predicate, object } };
+  return withEntry(start, { ...whole, subject, predicate, object });
 }
 
 /**
@@ -118,7 +122,7 @@ function narrowBlock(
         entry.candidates.length * NARROWING_COST <= longest
       ) {
         const narrowed = known.narrow(entry);
-        block[index] = { ...block[index], entry: narrowed.entry };
+        block[index] = withEntry(block[index], narrowed.entry);
         narrowed.ruledOut.forEach((name) => ruledOut.add(name));
       }
     }
