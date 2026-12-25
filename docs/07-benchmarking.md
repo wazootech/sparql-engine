@@ -21,16 +21,17 @@ version, hardware, run-to-run noise) that go stale without telling a reader
 anything structural. Run `bun run bench`, `bun run bench:size`, or
 `bun run bench:memory` for your own numbers.
 
-| Tool                         | Task                          | Measures                                                                             | Gate |
-| ---------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ | ---- |
-| `bench/engine_bench.ts`      | `bun run bench`               | Query/update latency vs [Comunica](https://comunica.dev/) + Oxigraph                 | no   |
-| `bench/budget.ts`            | `bun run bench:check`         | Query latency regression gate (per-row budgets; rows recorded to the CI job summary) | CI   |
-| `bench/concurrency-probe.ts` | (manual)                      | EXISTS snapshot isolation under concurrency                                          | no   |
-| `bench/measure-libs.ts`      | `bun run bench:size`          | On-disk footprint of each engine                                                     | no   |
-| `bench/measure-closures.ts`  | `bun run bench:size:closures` | Per-entrypoint import closure (what each subpath loads)                              | no   |
-| `bench/collect-memory.ts`    | `bun run bench:memory`        | Peak memory during execution                                                         | no   |
-| `bench/latency-chart.ts`     | `bun run bench:latency`       | Renders the `--json` latency snapshot into `docs/assets/chart-latency.svg`           | no   |
-| `bench/latency-check.ts`     | `bun run bench:latency:check` | Fails when the committed snapshot's bench inventory is stale vs a fresh run          | CI   |
+| Tool                         | Task                          | Measures                                                                               | Gate |
+| ---------------------------- | ----------------------------- | -------------------------------------------------------------------------------------- | ---- |
+| `bench/engine_bench.ts`      | `bun run bench`               | Query/update latency vs [Comunica](https://comunica.dev/) + Oxigraph                   | no   |
+| `bench/budget.ts`            | `bun run bench:check`         | Query latency regression gate (per-row budgets; rows recorded to the CI job summary)   | CI   |
+| `bench/scorecard.ts`         | `bun run scorecard`           | Exact counts of store reads, quads read and rows built, against `bench/scorecard.json` | CI   |
+| `bench/concurrency-probe.ts` | (manual)                      | EXISTS snapshot isolation under concurrency                                            | no   |
+| `bench/measure-libs.ts`      | `bun run bench:size`          | On-disk footprint of each engine                                                       | no   |
+| `bench/measure-closures.ts`  | `bun run bench:size:closures` | Per-entrypoint import closure (what each subpath loads)                                | no   |
+| `bench/collect-memory.ts`    | `bun run bench:memory`        | Peak memory during execution                                                           | no   |
+| `bench/latency-chart.ts`     | `bun run bench:latency`       | Renders the `--json` latency snapshot into `docs/assets/chart-latency.svg`             | no   |
+| `bench/latency-check.ts`     | `bun run bench:latency:check` | Fails when the committed snapshot's bench inventory is stale vs a fresh run            | CI   |
 
 ## `bun run bench` — three-engine latency comparison
 
@@ -126,6 +127,23 @@ budget next needs recalibrating, aggregate the JSON blocks from recent
 main-branch runs into a real distribution instead of hand-scraping run logs (how
 the current calibration numbers were recovered). Outside CI the recording is a
 silent no-op.
+
+## `bun run scorecard` — what queries read and build
+
+`bench/scorecard.ts` runs a fixed set of queries on fixed worlds and counts what
+each one did, with `explain({ analyze: true })`: how often it asked the store, how
+many quads it got, and how many rows it built. It does so on a `MemoryStore` and
+on a store that has only `match()`. The counts are exact, so they are the same on
+every machine, and CI fails when any of them differs from `bench/scorecard.json`.
+
+- A `worse` line needs a reason in the pull request, and a person who accepts it.
+- `bun run scorecard --write` keeps the new counts. Commit the file, so the
+  difference shows in review.
+- Queries are in `bench/scorecard-cases.ts` and worlds in
+  `bench/scorecard-data.ts`. Add a case for each bad query that you find.
+
+It doesn't measure time, nor the rows a database reads to find those quads. See
+the [Decision Log](decisions.md) for why both matter.
 
 ## `bench/concurrency-probe.ts` — EXISTS concurrency stress
 
