@@ -118,6 +118,7 @@ export async function evaluateWithReordering(
       }
     }
     const [chosen] = remaining.splice(bestIndex, 1);
+    perEntryStats.splice(bestIndex, 1);
     // Look up the chosen scan by signature after the greedy list shrinks.
     group?.scan(chosen, await stats.statsFor(store, chosen));
     if (limits?.planOnly && remaining.length === 0) break;
