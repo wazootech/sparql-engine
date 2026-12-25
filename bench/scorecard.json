@@ -225,12 +225,12 @@
     "memory": {
       "storeReads": 3,
       "quadsRead": 12001,
-      "rowsBuilt": 12007
+      "rowsBuilt": 9
     },
     "stream": {
       "storeReads": 3,
       "quadsRead": 12001,
-      "rowsBuilt": 12007
+      "rowsBuilt": 9
     }
   },
   "chain of 4, all long": {
