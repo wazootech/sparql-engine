@@ -28,7 +28,7 @@ import { sameRdfTerm } from "@/term/mod.ts";
  * set), and the synchronous EXISTS hooks. The lazy BGP chain uses
  * joinTriplePatternLazy instead.
  *
- * prebuiltIndex supplies an already-built QuadIndex (the EXISTS hooks' drained
+ * sharedIndex supplies an already-built QuadIndex (the EXISTS hooks' drained
  * snapshot index) so the join probes it directly instead of rebuilding an
  * index over the candidates on every call — the EXISTS hooks join one
  * solution at a time, so a fresh build there would re-index the candidates
@@ -41,7 +41,7 @@ import { sameRdfTerm } from "@/term/mod.ts";
 export function joinTriplePattern(
   currentBindings: TermBinding[],
   entry: ScanEntry,
-  prebuiltIndex?: QuadIndex | null,
+  sharedIndex?: QuadIndex | null,
   graphScope?: RdfTerm | null,
   limits?: ExecutionLimits,
 ): TermBinding[] {
@@ -51,6 +51,8 @@ export function joinTriplePattern(
   if (entry.tripleTermObject) {
     return joinTripleTermObject(currentBindings, entry, limits);
   }
+  // The index holds the rows that the narrowed read left out.
+  const prebuiltIndex = entry.narrowed ? null : sharedIndex;
   const subject = entry.subject;
   const predicate = entry.predicate;
   const object = entry.object;

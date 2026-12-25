@@ -234,6 +234,17 @@ the second one also runs the queries as updates of one or more operations.
 `src/wazoo-sparql-engine-reads-narrowly.test.ts` covers that method for queries,
 and `src/wazoo-sparql-engine-update-reads-narrowly.test.ts` for updates.
 
+## Known subjects test
+
+`test/fuzz/optional-reads.test.ts` generates datasets with blank nodes and named
+graphs, and queries with `OPTIONAL`, `UNION`, groups, `MINUS`, `GRAPH` and
+subqueries after solutions with duplicates and unbound variables
+(`optional-arbitrary.ts`). A store read for known subjects only must give the rows
+of one read for every subject, without reading more facts, and those of Oxigraph or
+Comunica. Set `OPTIONAL_FUZZ_RUNS` and `OPTIONAL_FUZZ_SEED` for a longer run.
+`src/wazoo-sparql-engine-known-subjects.test.ts` lists the exact reads of each
+query shape.
+
 ## Mutation testing (pilot)
 
 `bun run mutation` runs [StrykerJS](https://stryker-mutator.io/) on

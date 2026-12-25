@@ -3,6 +3,7 @@ import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Pattern } from "@/parser/sparql-parser.ts";
 import type { ExpressionEvaluator } from "@/evaluator/expression-evaluator.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { KnownSubjects } from "@/evaluator/known-subjects.ts";
 import { copyBindingsArray } from "@/evaluator/binding-arrays.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
@@ -29,6 +30,8 @@ export interface GroupScope {
   readonly stats: PatternStatistics;
   readonly baseIri: string | undefined;
   readonly limits: ExecutionLimits | undefined;
+  /** known narrows what the group reads, if its rows are joined with others. */
+  readonly known: KnownSubjects | null;
 }
 
 /**
@@ -58,6 +61,7 @@ export async function evaluateGroup(
   stats: PatternStatistics,
   baseIri?: string,
   limits?: ExecutionLimits,
+  known: KnownSubjects | null = null,
 ): Promise<TermBinding[]> {
   limits?.check();
   // Resolve the EXISTS snapshot once for this group and thread it down, so
@@ -69,7 +73,7 @@ export async function evaluateGroup(
     resolveGraphScope(store),
     limits,
   );
-  const scope: GroupScope = { store, snapshot, stats, baseIri, limits };
+  const scope: GroupScope = { store, snapshot, stats, baseIri, limits, known };
   const nonFilters: Pattern[] = [];
   const filters: Pattern[] = [];
   for (const p of patterns) {

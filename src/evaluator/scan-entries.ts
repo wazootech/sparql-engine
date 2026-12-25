@@ -1,5 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { Term as SparqlTerm, Triple } from "@/parser/sparql-parser.ts";
 import type { ScanEntry } from "@/evaluator/join-bindings.ts";
 import { isReifiesPattern } from "@/evaluator/reified.ts";
@@ -9,33 +9,63 @@ import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
  * scanEntries scans every pattern of a block. Patterns with the same constants
- * have the same candidates, so they share one scan and one array.
+ * have the same candidates, so they share one scan and one array. `subjects` gives
+ * the subjects to read each pattern for, or null for any; a shared scan reads
+ * those of every pattern that shares it.
  */
 export function scanEntries(
   store: RdfSource<RdfQuad>,
   patterns: Triple[],
   limits?: ExecutionLimits,
+  subjects: (RdfTerm[] | null)[] = [],
 ): Promise<ScanEntry[]> {
+  const keys = patterns.map((pattern) =>
+    scanKey(
+      pattern.subject,
+      simplePredicate(pattern.predicate),
+      pattern.object,
+    ),
+  );
   const scans = new Map<string, Promise<ScanEntry>>();
   return Promise.all(
-    patterns.map((pattern) => {
-      const predicate = simplePredicate(pattern.predicate);
-      const key = scanKey(pattern.subject, predicate, pattern.object);
+    patterns.map((pattern, index) => {
+      const key = keys[index];
       let scan = scans.get(key);
       if (scan === undefined) {
-        scan = scanEntry(store, pattern, limits);
+        const only = sharedSubjects(
+          subjects.filter((_, other) => keys[other] === key),
+        );
+        scan = scanEntry(store, pattern, limits, only);
         scans.set(key, scan);
       }
       return scan.then((entry): ScanEntry => ({
         subject: pattern.subject,
-        predicate,
+        predicate: simplePredicate(pattern.predicate),
         object: pattern.object,
         candidates: entry.candidates,
         reifies: entry.reifies,
         tripleTermObject: entry.tripleTermObject,
+        narrowed: entry.narrowed,
       }));
     }),
   );
+}
+
+/** sharedSubjects joins lists of subjects, or returns null if one is for any. */
+function sharedSubjects(lists: (RdfTerm[] | null)[]): RdfTerm[] | null {
+  if (lists.length === 0) {
+    return null;
+  }
+  const shared = new Map<string, RdfTerm>();
+  for (const list of lists) {
+    if (list === null) {
+      return null;
+    }
+    for (const term of list) {
+      shared.set(termKey(term), term);
+    }
+  }
+  return [...shared.values()];
 }
 
 /** scanKey names the scan a pattern needs; any variable reads the same. */

@@ -1,7 +1,11 @@
-import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
 import type { QuadIndex } from "@/quad-store.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import {
+  type KnownSubjects,
+  subjectsToRead,
+} from "@/evaluator/known-subjects.ts";
 import { scanEntries } from "@/evaluator/scan-entries.ts";
 import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
@@ -38,9 +42,14 @@ export async function evaluateWithReordering(
   prebuiltIndex: QuadIndex | null,
   stats: PatternStatistics,
   limits?: ExecutionLimits,
+  known: KnownSubjects | null = null,
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
-  const remaining = await scanEntries(store, triplePatterns, limits);
+  const subjects: (RdfTerm[] | null)[] = [];
+  for (const pattern of triplePatterns) {
+    subjects.push(await subjectsToRead(state, pattern, known, limits));
+  }
+  const remaining = await scanEntries(store, triplePatterns, limits, subjects);
   // Resolve each pattern's statistics once for this BGP (cached by the
   // per-query source by pattern signature), never inside the join loop.
   const perEntryStats = await Promise.all(

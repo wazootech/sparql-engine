@@ -103,6 +103,23 @@ test("PatternStatistics - hook supplies the stats and is cached", async () => {
   assert.deepStrictEqual(calls, 1);
 });
 
+test("PatternStatistics - a narrowed scan says nothing about others", async () => {
+  const store = seedStore(10);
+  const candidates = candidatesFor(store);
+  const hooked = statsStore(store, () => ({
+    candidates: 99,
+    distinctByVar: {},
+  }));
+  const source = new PatternStatistics(hooked);
+  const narrowed = {
+    ...entry(candidates.slice(0, 2)),
+    narrowed: true,
+  };
+  assert.equal((await source.statsFor(hooked, narrowed)).candidates, 2);
+  const whole = await source.statsFor(hooked, entry(candidates));
+  assert.equal(whole.candidates, 99);
+});
+
 test("PatternStatistics - no hook falls back to the candidates scan", async () => {
   const store = seedStore(10);
   const source = new PatternStatistics(store);

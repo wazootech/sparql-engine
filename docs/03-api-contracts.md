@@ -506,6 +506,36 @@ pattern's stats in this order:
 Because stats only ever influence join **order** — never results — a store
 providing `estimateStats` (or not) is fully transparent to query output.
 
+## How a store is read for known subjects
+
+`OPTIONAL`, `UNION` and nested `{ }` groups are evaluated on their own and then
+joined with the solutions before them. When all of those bind the subject of a
+pattern, and to at most 128 subjects, the engine makes one `match()` for each
+subject instead of one for any subject:
+
+```sparql
+SELECT ?item ?name WHERE {
+  ?item schema:isPartOf <urn:list:1> .
+  OPTIONAL { ?item schema:name ?name }  # one match() per item
+}
+```
+
+The facts read then depend on the list, and not on every `schema:name` in the
+store. The rows are the same. In these cases a pattern is still read for any
+subject:
+
+- There are more than 128 subjects, or the request has made 2,000 such reads.
+  On D1 each is at least one query.
+- A solution leaves the subject unbound, or binds it to a triple term.
+- The pattern is a property path, or its object is a triple term.
+- The pattern is in `MINUS`, `GRAPH` or a subquery inside the `OPTIONAL`. An
+  `OPTIONAL` inside `GRAPH` does benefit.
+- The store's [`readsNarrowly()`](#how-a-store-is-read-for-exists) gives `false`.
+
+Each of these reads is a round trip on a remote store, so a query with many
+`OPTIONAL`s sends many. To send one per subject, read all fields with one
+pattern: `OPTIONAL { ?item ?field ?value FILTER(?field IN (...)) }`.
+
 ## How a store is read for EXISTS
 
 `EXISTS` and `NOT EXISTS` make one `match()` for each pattern inside them, with
@@ -529,7 +559,11 @@ The answer does not change the results, with one exception: in a request with
 dataset, the full read for `false` can exceed them where narrow reads would not,
 and the request then fails.
 
-The engine asks only when an `EXISTS` has something left to read, and first. It
+The same answer decides how [known subjects](#how-a-store-is-read-for-known-subjects)
+are read: with `false`, each pattern is one `match()` for any subject.
+
+The engine asks only when an `EXISTS` has something left to read, or before the
+first read for known subjects. It
 asks at most once per query, and once per operation of an update. For a store
 with a `version` it keeps the answer, like the reads, until the version changes.
 An update of several operations reads the store through `PendingChangesStore`,
