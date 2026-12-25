@@ -25,6 +25,8 @@ interface BudgetTest {
    * writeStepSummary below).
    */
   budgetMs: number;
+  /** people runs the query on this many people instead, of three triples each. */
+  people?: number;
 }
 
 const WARMUP_ITERATIONS = 5;
@@ -135,7 +137,36 @@ const tests: BudgetTest[] = [
       "FILTER EXISTS { ?o <http://example.org/p2> ?x } } }",
     budgetMs: 4.0,
   },
+  // One person's neighbor: a scan of all names takes 39 ms on a fast laptop at
+  // 120,000 triples, and a lookup 0.1 ms (issue #411).
+  ...[400, 40_000].map((people) => ({
+    name: `Selective join, ${people * 3} triples`,
+    query:
+      "SELECT ?n { <http://example.org/s7> <http://example.org/knows> ?b . " +
+      "?b <http://example.org/name> ?n }",
+    budgetMs: 5.0,
+    people,
+  })),
 ];
+
+/** peopleStore holds people with a name and an age, who each know another. */
+function peopleStore(people: number): Store {
+  const store = new Store();
+  const person = (index: number) =>
+    namedNode(`http://example.org/s${index % people}`);
+  for (let index = 0; index < people; index++) {
+    const facts = {
+      name: literal(`Name ${index}`),
+      age: literal(`${index % 90}`),
+      knows: person(index * 7),
+    };
+    for (const [name, object] of Object.entries(facts)) {
+      const predicate = namedNode(`http://example.org/${name}`);
+      store.addQuad(quad(person(index), predicate, object));
+    }
+  }
+  return store;
+}
 
 async function main() {
   const store = new Store();
@@ -167,15 +198,20 @@ async function main() {
     );
   }
 
-  const engine = new WazooSparqlEngine({ store });
+  const shared = new WazooSparqlEngine({ store });
+  const engines = tests.map(({ people }) =>
+    people === undefined
+      ? shared
+      : new WazooSparqlEngine({ store: peopleStore(people) }),
+  );
 
   // Warm up every query before any timed round: lets V8 optimize the hot
   // path and pays the one-time EXISTS snapshot drain up front, so the timed
   // rounds are stable.
   console.log("Running performance regression budget checks...");
-  for (const test of tests) {
+  for (const [testIndex, test] of tests.entries()) {
     for (let i = 0; i < WARMUP_ITERATIONS; i++) {
-      await engine.execute({ query: test.query });
+      await engines[testIndex].execute({ query: test.query });
     }
   }
 
@@ -186,7 +222,7 @@ async function main() {
     for (const [testIndex, test] of tests.entries()) {
       const start = performance.now();
       for (let i = 0; i < MEASURED_ITERATIONS_PER_ROUND; i++) {
-        await engine.execute({ query: test.query });
+        await engines[testIndex].execute({ query: test.query });
       }
       const averageMs =
         (performance.now() - start) / MEASURED_ITERATIONS_PER_ROUND;

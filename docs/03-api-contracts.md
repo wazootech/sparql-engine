@@ -506,6 +506,37 @@ pattern's stats in this order:
 Because stats only ever influence join **order** — never results — a store
 providing `estimateStats` (or not) is fully transparent to query output.
 
+## How a store is read for joins
+
+By default, a block of patterns makes one `match()` for each pattern, with its
+constants, and joins the results in memory. A store can offer to look up terms with
+an optional method (`MatchAnyHook` in `src/store/match-any-hook.ts`):
+
+```ts
+matchAny?(
+  subjects: Term[] | null,
+  predicate: Term | null,
+  objects: Term[] | null,
+  graph: Term | null,
+): Stream<Quad> | null;
+```
+
+It is `match()` with a list of subjects and of objects, where `null` stands for any.
+The engine uses it for a pattern with 1,000 quads or more, once other patterns leave
+at most 5,000 terms for its subject or object.
+
+- **What it gets:** each term once, never an empty list or a literal as a subject.
+  At most one list has several terms.
+- **What it returns:** every quad that matches, once. It may add quads that don't
+  match, since the engine checks each.
+- **`null`:** the store would rather have the whole pattern read with `match()`.
+- **`destroy()`:** to learn whether a pattern is long, the engine closes its stream
+  at 1,000 quads. A store that reads in pages should then stop reading.
+
+A database should answer in a few queries, not in one for each term. The method
+changes what is read, not the results. `MemoryStore` needs none, as the engine looks
+terms up in its indexes directly. The native build does not look for the method.
+
 ## How a store is read for EXISTS
 
 `EXISTS` and `NOT EXISTS` make one `match()` for each pattern inside them, with
@@ -577,7 +608,7 @@ Types:
 [`IriFunctionMap`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
 [`JoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts),
 [`PatternStats`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts),
-[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `MatchAnyHook`, `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
 [`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
 [`TurtleFormat`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts),
 [`TurtleWriterOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts).

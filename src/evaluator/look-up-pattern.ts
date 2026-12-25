@@ -30,6 +30,17 @@ import { termKey } from "@/term/mod.ts";
  */
 export const MAX_LOOKUP_TERMS = 5000;
 
+/**
+ * OBJECT_COST is how many subjects one object counts as. A subject has a few
+ * quads with a predicate, but an object, such as a class, can have thousands.
+ */
+const OBJECT_COST = 10;
+
+/** lookupCost ranks lookups by how much they are likely to read. */
+export function lookupCost({ position, terms }: Lookup): number {
+  return terms.length * (position === "object" ? OBJECT_COST : 1);
+}
+
 /** Lookup is the known terms of one position of a pattern. */
 export interface Lookup {
   readonly position: "subject" | "object";
@@ -38,7 +49,7 @@ export interface Lookup {
 
 /**
  * lookupFor returns the terms that the solutions leave for the subject or the
- * object of a long pattern, whichever has fewer, or null if either can be
+ * object of a long pattern, whichever costs less, or null if either can be
  * anything or there are too many to look up.
  */
 export function lookupFor(
@@ -59,8 +70,12 @@ export function lookupFor(
     }
     const name = getQueryVarName(term);
     const terms = termsOf(solutions, name, position, most, limits);
-    if (terms !== null && terms.length < (best?.terms.length ?? Infinity)) {
-      best = { position, terms };
+    if (terms === null) {
+      continue;
+    }
+    const lookup = { position, terms };
+    if (best === null || lookupCost(lookup) < lookupCost(best)) {
+      best = lookup;
     }
   }
   return best;

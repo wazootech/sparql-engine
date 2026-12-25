@@ -202,7 +202,9 @@ small BGPs, greedy fallback), not a static rewrite:
 2. `evaluateWithReordering()` (`evaluate-with-reordering.ts`) scans **every** pattern exactly once up front via
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
-   (`entry.candidates.length`), never a heuristic estimate.
+   (`entry.candidates.length`), never a heuristic estimate. The exception is a
+   block with a long pattern in a store that can look up terms: see
+   [Lookups for long patterns](#lookups-for-long-patterns).
 3. Before the loop, each pattern's statistics are resolved once from the
    per-query `PatternStatistics` source (`src/planner/pattern-statistics.ts`,
    issue #129) and cached by pattern signature: a store exposing
@@ -278,6 +280,28 @@ drops from ~160,800 to ~1,200 quad iterations — the reordering win the
 `reorder-chain` benchmark group measures. Setting `reorderPatterns: false` in
 [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
 preserves written order exactly.
+
+### Lookups for long patterns
+
+A join that needs a few facts should not read every fact that a pattern matches.
+`MemoryStore` can look up terms, and so can a store with the optional
+[`matchAny()`](03-api-contracts.md#how-a-store-is-read-for-joins). For those:
+
+1. `startPatterns()` (`pattern-start.ts`) reads each pattern of the block up to
+   `LONG_PATTERN` quads. If all end before that, nothing changes: the steps above
+   join them.
+1. Otherwise `joinWithLookups()` (`join-with-lookups.ts`) joins the short patterns
+   that share a variable, cheapest first.
+1. For a long pattern, `lookUpPattern()` (`look-up-pattern.ts`) reads only the
+   quads whose subject or object is in the solutions so far, whichever has fewer
+   terms. An object counts as ten subjects, as it can have far more quads.
+1. It reads a long pattern in full only if nothing narrows it: neither variable is
+   known, there are more than `MAX_LOOKUP_TERMS` terms, or the store declines. In
+   memory, the limit on terms depends on the size of the pattern instead.
+
+The rows are the same, but can come in another order. `explain()`, a custom
+`JoinCostEstimator`, `reorderPatterns: false`, property paths and the `WHERE` of an
+update of several operations still read every pattern in full.
 
 ## Stage 4 — Execute (storage scans & joins)
 

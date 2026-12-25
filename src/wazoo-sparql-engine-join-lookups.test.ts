@@ -1,6 +1,9 @@
 import type { RdfQuad, RdfStore, RdfTerm } from "@/parser/rdf-terms.ts";
 import { MemoryStore, MemoryStream } from "@/store/memory-store.ts";
-import { DataFactory } from "@/term/mod.ts";
+import {
+  people,
+  short,
+} from "@/wazoo-sparql-engine-join-lookups-test-helpers.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -10,29 +13,9 @@ import { test } from "node:test";
  * read is listed with the quads it gave, so a wider or repeated one fails here.
  */
 
-const { namedNode, literal, quad } = DataFactory;
-const iri = (name: string): RdfTerm => namedNode(`http://e/${name}`);
-const TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-
-/** people have a type, a name, one of 50 teams, and know one of the first 1,000. */
-function people(count: number): RdfQuad[] {
-  const quads: RdfQuad[] = [];
-  for (let index = 0; index < count; index++) {
-    const person = iri(`p${index}`);
-    quads.push(
-      quad(person, namedNode(TYPE), iri("Person")),
-      quad(person, iri("name"), literal(`N${index}`)),
-      quad(person, iri("team"), iri(`team${index % 50}`)),
-      quad(person, iri("knows"), iri(`p${(index * 7) % 1000}`)),
-    );
-  }
-  return quads;
-}
 const large = new MemoryStore(people(6000));
 const small = new MemoryStore(people(999));
 
-const short = (term: RdfTerm | null): string =>
-  term === null ? "?" : term.value.replace(/^.*[/#]/, "") || "default";
 const list = (terms: RdfTerm[] | null): string =>
   terms === null || terms.length === 1
     ? short(terms && terms[0])
@@ -104,6 +87,10 @@ function counted(memory: MemoryStore, accepts?: boolean): Counted {
     },
   };
 }
+
+/** pairs says that each of some people could know p7. */
+const pairs = (count: number): string =>
+  Array.from({ length: count }, (_, index) => `(:p${index} :p7)`).join(" ");
 
 /** A query's name, text, rows and reads. The first reads run together. */
 const cases: [name: string, query: string, rows: number, reads: string[]][] = [
@@ -181,6 +168,54 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     ],
   ],
   [
+    "an object narrows more than a class or a variable predicate",
+    "SELECT * { ?s a :Person . ?s ?p :call . ?s :on :call }",
+    1500,
+    [
+      "match ? type Person stopped",
+      "match ? ? call stopped",
+      "match ? on call stopped",
+      "match ? on call 1500",
+      "matchAny [1500] type Person 1500",
+      "matchAny [1500] ? call 1500",
+    ],
+  ],
+  [
+    "the pattern with the fewest known terms is next",
+    "SELECT * { ?s :name ?n ; :knows :p7 . ?x :team ?t . :p7 :team ?t }",
+    720,
+    [
+      "match ? name ? stopped",
+      "match ? knows p7 6",
+      "match ? team ? stopped",
+      "match p7 team ? 1",
+      "matchAny ? team team7 120",
+      "matchAny [6] name ? 6",
+    ],
+  ],
+  [
+    "a few subjects are looked up rather than one object",
+    `SELECT * { VALUES (?s ?k) { ${pairs(9)} } ?s :knows ?k ; :name ?n }`,
+    1,
+    [
+      "match ? knows ? stopped",
+      "match ? name ? stopped",
+      "matchAny [9] knows ? 9",
+      "matchAny p1 name ? 1",
+    ],
+  ],
+  [
+    "one object is looked up rather than many subjects",
+    `SELECT * { VALUES (?s ?k) { ${pairs(11)} } ?s :knows ?k ; :name ?n }`,
+    1,
+    [
+      "match ? knows ? stopped",
+      "match ? name ? stopped",
+      "matchAny ? knows p7 6",
+      "matchAny p1 name ? 1",
+    ],
+  ],
+  [
     "earlier solutions narrow a block",
     "SELECT * { VALUES ?s { :p1 :p2 } ?s :name ?n ; :team ?t }",
     2,
@@ -226,6 +261,12 @@ test("a store without matchAny is read as before", async () => {
     "match ? team team3 120",
     "match ? name ? 6000",
   ]);
+});
+
+test("a pattern of 1,000 quads is long", async () => {
+  const store = counted(new MemoryStore(people(1000)), true);
+  assert.equal(await store.run(JOIN), 20);
+  assert.equal(store.reads[2], "matchAny [20] name ? 20");
 });
 
 test("a store can decline a lookup", async () => {

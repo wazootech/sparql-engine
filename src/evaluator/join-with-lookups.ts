@@ -3,6 +3,7 @@ import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { joinTriplePattern } from "@/evaluator/join-triple-pattern.ts";
 import {
   type Lookup,
+  lookupCost,
   lookupFor,
   lookUpPattern,
 } from "@/evaluator/look-up-pattern.ts";
@@ -83,7 +84,7 @@ function nextPattern(
     return lookup === null ? [] : [{ start, lookup }];
   });
   if (lookups.length > 0) {
-    return lowest(lookups, ({ lookup }) => lookup!.terms.length);
+    return lowest(lookups, ({ lookup }) => lookupCost(lookup!));
   }
   const reachable = long.filter(joins);
   // Nothing here shares a variable with a short pattern: that is a cross join.
