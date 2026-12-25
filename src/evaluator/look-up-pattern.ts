@@ -64,7 +64,7 @@ export function lookupFor(
       : Math.floor((size * READ_WORK) / SCAN_WORK);
   let best: Lookup | null = null;
   for (const position of ["subject", "object"] as const) {
-    const term = pattern[position];
+    const term = position === "subject" ? pattern.subject : pattern.object;
     if (!isQueryVar(term)) {
       continue;
     }
@@ -125,13 +125,20 @@ export async function lookUpPattern(
     return { ...entry, candidates: [] };
   }
   const dataset = datasetStoreOf(store);
-  const fixed = [subject, predicate, object].map(patternConstant);
+  const fixedSubject = patternConstant(subject);
+  const fixedPredicate = patternConstant(predicate);
+  const fixedObject = patternConstant(object);
   if (storeKindOf(dataset) === "memory") {
     const candidates: RdfQuad[] = [];
     for (const term of terms) {
-      const [s, o] =
-        position === "subject" ? [term, fixed[2]] : [fixed[0], term];
-      const found = await matchQuads(store, s, fixed[1], o, null, limits);
+      const found = await matchQuads(
+        store,
+        position === "subject" ? term : fixedSubject,
+        fixedPredicate,
+        position === "object" ? term : fixedObject,
+        null,
+        limits,
+      );
       for (const quad of found) {
         candidates.push(quad);
       }
@@ -140,15 +147,18 @@ export async function lookUpPattern(
   }
   const stream = matchAnyViaStore(
     dataset,
-    position === "subject" ? terms : fixed[0] && [fixed[0]],
-    fixed[1],
-    position === "object" ? terms : fixed[2] && [fixed[2]],
+    position === "subject" ? terms : listOf(fixedSubject),
+    fixedPredicate,
+    position === "object" ? terms : listOf(fixedObject),
     resolveGraphScope(store),
   );
-  return (
-    stream && {
-      ...entry,
-      candidates: await drainStream(() => stream, limits),
-    }
-  );
+  if (stream === null) {
+    return null;
+  }
+  return { ...entry, candidates: await drainStream(() => stream, limits) };
+}
+
+/** listOf puts a constant in a list, and leaves null, for any term, as it is. */
+function listOf(term: RdfTerm | null): RdfTerm[] | null {
+  return term === null ? null : [term];
 }

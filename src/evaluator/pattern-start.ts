@@ -10,7 +10,7 @@ import {
   resolveGraphScope,
   simplePredicate,
 } from "@/quad-store.ts";
-import { drainStream } from "@/quad-store-stream.ts";
+import { matchQuadsViaStream } from "@/quad-store-stream.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 import { hasMatchAny } from "@/store/match-any.ts";
 
@@ -82,15 +82,26 @@ async function startPattern(
   if (isReifiesPattern(predicate, object) || object.termType === "Quad") {
     return await whole();
   }
-  const terms = [subject, predicate, object].map(patternConstant);
+  const fixedSubject = patternConstant(subject);
+  const fixedPredicate = patternConstant(predicate);
+  const fixedObject = patternConstant(object);
   const graph = resolveGraphScope(store);
   if (storeKindOf(dataset) === "memory") {
     const memory = asMemoryStore(dataset);
-    const size = memory.scanSize(terms[0], terms[1], terms[2], graph);
+    const size = memory.scanSize(
+      fixedSubject,
+      fixedPredicate,
+      fixedObject,
+      graph,
+    );
     return size < long ? await whole() : { pattern, entry: null, size };
   }
-  const candidates = await drainStream(
-    () => store.match(terms[0], terms[1], terms[2], graph),
+  const candidates = await matchQuadsViaStream(
+    store,
+    fixedSubject,
+    fixedPredicate,
+    fixedObject,
+    graph,
     limits,
     long,
   );

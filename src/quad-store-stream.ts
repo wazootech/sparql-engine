@@ -9,7 +9,7 @@ import type { QuadEventSource } from "@/store/quad-event-source.ts";
 
 /**
  * matchQuadsViaStream drains an RDF/JS store.match stream into an array, or
- * closes the stream when the quads reach a limit. The JavaScript-runtime build
+ * closes the stream at `most` quads or an execution limit. The JavaScript-runtime build
  * uses this for generic Source implementations; scriptc replaces this module
  * with quad-store-stream.native.ts (see cli/tsconfig.json).
  */
@@ -20,10 +20,12 @@ export function matchQuadsViaStream(
   object: RdfTerm | null,
   graph: RdfTerm | null,
   limits?: ExecutionLimits,
+  most?: number,
 ): Promise<RdfQuad[]> {
   return drainStream(
     () => store.match(subject, predicate, object, graph),
     limits,
+    most,
   );
 }
 

@@ -45,10 +45,13 @@ export async function joinWithLookups(
     limits?.check();
     const { start, lookup } = nextPattern(remaining, bound, result, limits);
     remaining.splice(remaining.indexOf(start), 1);
-    const entry =
-      start.entry ??
-      (lookup && (await lookUpPattern(store, start, lookup, limits))) ??
-      (await scanEntry(store, start.pattern, limits));
+    let entry = start.entry;
+    if (entry === null && lookup !== null) {
+      entry = await lookUpPattern(store, start, lookup, limits);
+    }
+    if (entry === null) {
+      entry = await scanEntry(store, start.pattern, limits);
+    }
     result = joinTriplePattern(result, entry, null, null, limits);
     variablesOf(start).forEach((name) => bound.add(name));
   }
@@ -133,7 +136,8 @@ function scanCost({ entry, size, pattern }: PatternStart): number {
 
 /** variablesOf lists the variables that joining a pattern binds. */
 function variablesOf({ entry, pattern }: PatternStart): string[] {
-  const { subject, object } = entry ?? pattern;
+  const subject = entry === null ? pattern.subject : entry.subject;
+  const object = entry === null ? pattern.object : entry.object;
   const names: string[] = [];
   const add = (term: ScanEntry["subject"]): void => {
     if (isQueryVar(term)) {

@@ -17,6 +17,7 @@ export function matchQuadsViaStream(
   _object: RdfTerm | null,
   _graph: RdfTerm | null,
   _limits?: ExecutionLimits,
+  _most?: number,
 ): Promise<RdfQuad[]> {
   throw new Error(
     "matchQuads requires a MemoryStore-backed source in native builds",

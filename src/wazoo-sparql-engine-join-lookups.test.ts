@@ -194,6 +194,17 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     ],
   ],
   [
+    "of two lookups, the one with fewer terms is first",
+    `SELECT * { VALUES (?a ?b) { (:p1 :p3) (:p2 :p3) } ?a :name ?n . ?b :team ?t }`,
+    2,
+    [
+      "match ? name ? stopped",
+      "match ? team ? stopped",
+      "matchAny p3 team ? 1",
+      "matchAny [2] name ? 2",
+    ],
+  ],
+  [
     "a few subjects are looked up rather than one object",
     `SELECT * { VALUES (?s ?k) { ${pairs(9)} } ?s :knows ?k ; :name ?n }`,
     1,
