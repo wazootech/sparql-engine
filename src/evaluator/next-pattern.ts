@@ -108,9 +108,7 @@ function scanCost({ size, pattern }: PatternStart): number {
 }
 
 /** variablesOf lists the variables that joining a pattern binds. */
-export function variablesOf({ entry, pattern }: PatternStart): string[] {
-  const subject = entry === null ? pattern.subject : entry.subject;
-  const object = entry === null ? pattern.object : entry.object;
+export function variablesOf({ pattern }: PatternStart): string[] {
   const names: string[] = [];
   const add = (term: ScanEntry["subject"]): void => {
     if (isQueryVar(term)) {
@@ -119,6 +117,8 @@ export function variablesOf({ entry, pattern }: PatternStart): string[] {
       [term.subject, term.predicate, term.object].forEach(add);
     }
   };
-  [subject, simplePredicate(pattern.predicate), object].forEach(add);
+  [pattern.subject, simplePredicate(pattern.predicate), pattern.object].forEach(
+    add,
+  );
   return names;
 }

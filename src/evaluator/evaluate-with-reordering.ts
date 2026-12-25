@@ -64,11 +64,9 @@ export async function evaluateWithReordering(
   // Resolve each pattern's statistics once for this BGP (cached by the
   // per-query source by pattern signature), never inside the join loop. The
   // store's own numbers don't fit a pattern of which only a part was read.
-  const perEntryStats = await Promise.all(
-    remaining.map((entry) =>
-      narrowed ? fallbackStats(entry) : stats.statsFor(store, entry),
-    ),
-  );
+  const perEntryStats = narrowed
+    ? remaining.map(fallbackStats)
+    : await Promise.all(remaining.map((entry) => stats.statsFor(store, entry)));
 
   let result: TermBinding[] = bindings;
   // The default estimator's costs are exactly the join-order search's
