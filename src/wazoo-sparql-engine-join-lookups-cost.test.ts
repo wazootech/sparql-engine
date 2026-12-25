@@ -140,6 +140,39 @@ test("patterns that read the same share one full read", async () => {
   assert.equal(reads.length, 2);
 });
 
+test("patterns that need the same quads share one lookup", async () => {
+  const count = 1500;
+  const memory = new MemoryStore([
+    quad(iri("h"), iri("is"), iri("T")),
+    ...range(count, (index) => [
+      quad(iri(`x${index}`), iri("type"), iri(index % 2 ? "T" : "U")),
+      quad(iri(`x${index}`), iri("next"), iri(`x${index + 2}`)),
+    ]).flat(),
+  ]);
+  const { store, reads } = lookingUp(memory);
+  const where = `:h :is ?t . ?a :type ?t . ?b :type ?t . ?c :type ?t .
+    ?a :next ?b . ?b :next ?c`;
+  assert.equal((await rowsOf(store, where)).length, count / 2 - 2);
+  // The starts, one lookup for the three types, and one for both steps.
+  assert.deepEqual(reads, [1, count, count, count / 2, count / 2]);
+});
+
+test("a lookup is not shared with a pattern that needs other terms", async () => {
+  const memory = new MemoryStore([
+    ...range(1500, (index) =>
+      quad(iri(`x${index}`), iri("name"), iri(`n${index}`)),
+    ),
+    quad(iri("a"), iri("likes"), iri("x1")),
+    quad(iri("a"), iri("likes"), iri("x2")),
+    quad(iri("a"), iri("knows"), iri("x2")),
+    quad(iri("a"), iri("knows"), iri("x3")),
+  ]);
+  const { store, reads } = lookingUp(memory);
+  const where = ":a :likes ?x . :a :knows ?y . ?x :name ?n . ?y :name ?m";
+  assert.equal((await rowsOf(store, where)).length, 4);
+  assert.deepEqual(reads, [2, 2, 1500, 2, 2]);
+});
+
 test("one short pattern narrows another before a lookup", async () => {
   const memory = new MemoryStore([
     ...range(500, (index) =>

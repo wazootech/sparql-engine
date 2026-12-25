@@ -43,6 +43,27 @@ export class KnownTerms {
     return found === undefined ? null : [...found.values()];
   }
 
+  /** covers tells whether a variable has all the terms that another can have. */
+  public covers(name: string, other: string): boolean {
+    const terms = this.terms.get(name);
+    const others = this.terms.get(other);
+    if (terms === undefined || others === undefined) {
+      return false;
+    }
+    if (terms === others) {
+      return true;
+    }
+    if (others.size > terms.size) {
+      return false;
+    }
+    for (const key of others.keys()) {
+      if (!terms.has(key)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * narrow leaves out the quads of an entry with a term that its variable can't
    * have, and lists the variables of which it ruled out a term.

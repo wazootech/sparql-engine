@@ -296,12 +296,15 @@ A join that needs a few facts should not read every fact that a pattern matches.
    builds no solutions, so it can't multiply them and takes nothing from `maxRows`.
 1. For a long pattern, `lookUpPattern()` (`look-up-pattern.ts`) reads only the
    quads with a known term as subject or object, whichever has fewer terms. An
-   object counts as ten subjects, as it can have far more quads.
+   object counts as ten subjects, as it can have far more quads. A pattern with the
+   same constants shares the lookup if it needs no other terms, as `?a` and `?b` do
+   in `?a :city ?c . ?b :city ?c`.
 1. It reads a long pattern in full if neither variable has known terms, there are
    too many (`mostTerms()`), or the store declines.
 1. The steps above then join the whole block, with only the quads that were read.
 
-The rows are the same, but can come in another order. `explain()`, a custom
+The rows are the same, but can come in another order. `explain()` without
+`analyze`, a custom
 `JoinCostEstimator`, `reorderPatterns: false`, property paths and the `WHERE` of an
 update of several operations still read every pattern in full.
 

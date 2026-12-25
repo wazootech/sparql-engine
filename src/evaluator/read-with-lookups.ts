@@ -1,12 +1,8 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { KnownTerms } from "@/evaluator/known-terms.ts";
-import {
-  type Lookup,
-  lookupCost,
-  lookupFor,
-  lookUpPattern,
-} from "@/evaluator/look-up-pattern.ts";
+import { type Lookup, lookUpPattern } from "@/evaluator/look-up-pattern.ts";
+import { nextRead } from "@/evaluator/next-read.ts";
 import type { PatternStart } from "@/evaluator/pattern-start.ts";
 import {
   getQueryVarName,
@@ -14,9 +10,8 @@ import {
   scanEntry,
 } from "@/evaluator/scan-entry.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
+import type { Triple } from "@/parser/sparql-parser.ts";
 import { simplePredicate } from "@/quad-store.ts";
-
-const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 /**
  * MOST_ROUNDS is how often one pattern is narrowed after a read. A ring of patterns
@@ -73,27 +68,56 @@ export async function readWithLookups(
       entry = await lookUpPattern(store, start, lookup, limits);
     }
     if (entry !== null) {
-      isNew = block.map((_, at) => at === index);
-      block[index] = withEntry(start, entry);
+      isNew = block.map(
+        (one, at) => at === index || canShare(one, start, lookup!, known),
+      );
     } else {
-      // Patterns that read the same share the read.
-      const whole = await scanEntry(store, start.pattern, limits);
+      entry = await scanEntry(store, start.pattern, limits);
       isNew = block.map((one) => one.entry === null && one.key === start.key);
-      block = block.map((one, at) => (isNew[at] ? withScan(one, whole) : one));
     }
+    const read = entry;
+    block = block.map((one, at) => (isNew[at] ? withScan(one, read) : one));
   }
   return block.map(({ entry }) => entry!);
+}
+
+/**
+ * canShare tells whether the lookup of one pattern has all quads that another one
+ * needs, as for ?a and ?b in `?a :city ?c . ?b :city ?c`.
+ */
+function canShare(
+  other: PatternStart,
+  start: PatternStart,
+  { position }: Lookup,
+  known: KnownTerms,
+): boolean {
+  const wanted = termAt(other, position);
+  const found = termAt(start, position);
+  return (
+    other.entry === null &&
+    other.key === start.key &&
+    isQueryVar(wanted) &&
+    isQueryVar(found) &&
+    known.covers(getQueryVarName(found), getQueryVarName(wanted))
+  );
+}
+
+function termAt(
+  { pattern }: PatternStart,
+  position: Lookup["position"],
+): Triple["subject"] | Triple["object"] {
+  return position === "subject" ? pattern.subject : pattern.object;
 }
 
 function withEntry(start: PatternStart, entry: ScanEntry): PatternStart {
   return { pattern: start.pattern, key: start.key, size: start.size, entry };
 }
 
-/** withScan gives a pattern the full scan of another one that reads the same. */
-function withScan(start: PatternStart, whole: ScanEntry): PatternStart {
+/** withScan gives a pattern the quads of another one that reads the same. */
+function withScan(start: PatternStart, read: ScanEntry): PatternStart {
   const { subject, object } = start.pattern;
   const predicate = simplePredicate(start.pattern.predicate);
-  return withEntry(start, { ...whole, subject, predicate, object });
+  return withEntry(start, { ...read, subject, predicate, object });
 }
 
 /**
@@ -135,49 +159,4 @@ function narrowBlock(
 
 function variablesOf({ subject, predicate, object }: ScanEntry): string[] {
   return [subject, predicate, object].filter(isQueryVar).map(getQueryVarName);
-}
-
-/** NextRead is the pattern to read next, with the terms to look up, if any. */
-interface NextRead {
-  index: number;
-  lookup: Lookup | null;
-}
-
-function nextRead(block: PatternStart[], known: KnownTerms): NextRead {
-  let best: NextRead = { index: -1, lookup: null };
-  let bestCost = Infinity;
-  let bestScan = Infinity;
-  for (let index = 0; index < block.length; index++) {
-    const start = block[index];
-    if (start.entry !== null) {
-      continue;
-    }
-    const lookup = lookupFor(start, known);
-    if (lookup !== null && lookupCost(lookup) < bestCost) {
-      best = { index, lookup };
-      bestCost = lookupCost(lookup);
-    } else if (bestCost === Infinity && scanCost(start) < bestScan) {
-      best = { index, lookup: null };
-      bestScan = scanCost(start);
-    }
-  }
-  return best;
-}
-
-/**
- * scanCost ranks patterns to read in full: by size if it is known, and otherwise
- * by how much their constants narrow them. An object narrows more than a
- * predicate, but a class often has a large part of all subjects.
- */
-function scanCost({ size, pattern }: PatternStart): number {
-  if (size !== null) {
-    return size;
-  }
-  const predicate = simplePredicate(pattern.predicate);
-  return (
-    (isQueryVar(pattern.subject) ? 8 : 0) +
-    (isQueryVar(pattern.object) ? 4 : 0) +
-    (predicate.value === RDF_TYPE ? 2 : 0) +
-    (isQueryVar(predicate) ? 1 : 0)
-  );
 }

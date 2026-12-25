@@ -45,8 +45,9 @@ export async function evaluateWithReordering(
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
   // A plan lists the full size of every pattern, so explain reads them all.
+  // With `analyze` it does what execute does.
   const lookUp =
-    group === undefined &&
+    (limits?.plan === undefined || limits.plan.work !== undefined) &&
     state.estimator.estimatorKind === "baseline" &&
     canLookUp(store);
   let remaining: ScanEntry[];
@@ -139,9 +140,8 @@ export async function evaluateWithReordering(
       }
     }
     const [chosen] = remaining.splice(bestIndex, 1);
-    perEntryStats.splice(bestIndex, 1);
-    // Look up the chosen scan by signature after the greedy list shrinks.
-    group?.scan(chosen, await stats.statsFor(store, chosen));
+    const [chosenStats] = perEntryStats.splice(bestIndex, 1);
+    group?.scan(chosen, chosenStats);
     if (limits?.planOnly && remaining.length === 0) break;
     result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
     group?.joined(result.length);

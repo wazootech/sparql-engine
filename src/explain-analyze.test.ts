@@ -75,6 +75,20 @@ test("analyze reads as much as execute does", async () => {
   }
 });
 
+test("analyze looks up terms of a long pattern as execute does", async () => {
+  const store = new MemoryStore();
+  for (let index = 0; index < 1200; index++) {
+    store.addQuad(quad(iri("p" + index), iri("name"), iri("n" + index)));
+  }
+  store.addQuad(quad(iri("me"), iri("knows"), iri("p5")));
+  const query = "SELECT * { <urn:me> <urn:knows> ?p . ?p <urn:name> ?n }";
+  const plan = await new WazooSparqlEngine({ store }).explain({
+    query,
+    analyze: true,
+  });
+  assert.equal(plan.work?.quadsRead, 2);
+});
+
 test("rowsBuilt is the smallest maxRows that the query runs with", async () => {
   const engine = new WazooSparqlEngine({ store: people() });
   for (const query of QUERIES) {

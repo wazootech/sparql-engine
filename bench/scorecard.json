@@ -12,8 +12,8 @@
       "rowsBuilt": 5793
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 4995,
+      "storeReads": 3,
+      "quadsRead": 5995,
       "rowsBuilt": 5793
     }
   },
@@ -30,8 +30,8 @@
       "rowsBuilt": 24813
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 4995,
+      "storeReads": 3,
+      "quadsRead": 5995,
       "rowsBuilt": 24813
     }
   },
@@ -48,8 +48,8 @@
       "rowsBuilt": 3492
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 2970,
+      "storeReads": 3,
+      "quadsRead": 3970,
       "rowsBuilt": 3492
     }
   },
@@ -66,8 +66,8 @@
       "rowsBuilt": 8532
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 2970,
+      "storeReads": 3,
+      "quadsRead": 3970,
       "rowsBuilt": 8532
     }
   },
@@ -84,8 +84,8 @@
       "rowsBuilt": 18900
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 9900,
+      "storeReads": 3,
+      "quadsRead": 10900,
       "rowsBuilt": 18900
     }
   },
@@ -102,8 +102,8 @@
       "rowsBuilt": 1301
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 1301,
+      "storeReads": 3,
+      "quadsRead": 2301,
       "rowsBuilt": 1301
     }
   },
@@ -120,8 +120,8 @@
       "rowsBuilt": 2601
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 2601,
+      "storeReads": 5,
+      "quadsRead": 4601,
       "rowsBuilt": 2601
     }
   },
@@ -147,7 +147,7 @@
     "answers": 500,
     "memory": {
       "storeReads": 3,
-      "quadsRead": 20001,
+      "quadsRead": 10501,
       "rowsBuilt": 1001
     },
     "stream": {
@@ -156,8 +156,8 @@
       "rowsBuilt": 1001
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 20001,
+      "storeReads": 5,
+      "quadsRead": 3001,
       "rowsBuilt": 1001
     }
   },
@@ -165,8 +165,8 @@
     "answers": 10,
     "memory": {
       "storeReads": 3,
-      "quadsRead": 10201,
-      "rowsBuilt": 511
+      "quadsRead": 701,
+      "rowsBuilt": 220
     },
     "stream": {
       "storeReads": 3,
@@ -174,9 +174,9 @@
       "rowsBuilt": 511
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 10201,
-      "rowsBuilt": 511
+      "storeReads": 4,
+      "quadsRead": 1701,
+      "rowsBuilt": 220
     }
   },
   "a team of 999": {
@@ -200,8 +200,8 @@
   "a team of 1001": {
     "answers": 20,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 1021,
+      "storeReads": 21,
+      "quadsRead": 40,
       "rowsBuilt": 40
     },
     "stream": {
@@ -210,8 +210,8 @@
       "rowsBuilt": 40
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 1021,
+      "storeReads": 3,
+      "quadsRead": 1040,
       "rowsBuilt": 40
     }
   },
@@ -228,8 +228,8 @@
       "rowsBuilt": 150
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 2050,
+      "storeReads": 3,
+      "quadsRead": 1100,
       "rowsBuilt": 150
     }
   },
@@ -246,8 +246,8 @@
       "rowsBuilt": 200
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 4100,
+      "storeReads": 4,
+      "quadsRead": 3150,
       "rowsBuilt": 200
     }
   },
@@ -282,17 +282,17 @@
       "rowsBuilt": 34991
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 10001,
+      "storeReads": 5,
+      "quadsRead": 12001,
       "rowsBuilt": 34991
     }
   },
   "chain of 10": {
     "answers": 0,
     "memory": {
-      "storeReads": 9,
-      "quadsRead": 13108,
-      "rowsBuilt": 87
+      "storeReads": 21,
+      "quadsRead": 9800,
+      "rowsBuilt": 15846
     },
     "stream": {
       "storeReads": 9,
@@ -300,16 +300,16 @@
       "rowsBuilt": 87
     },
     "lookup": {
-      "storeReads": 9,
-      "quadsRead": 13108,
-      "rowsBuilt": 87
+      "storeReads": 11,
+      "quadsRead": 5394,
+      "rowsBuilt": 0
     }
   },
   "chain of 3 from one": {
     "answers": 1,
     "memory": {
       "storeReads": 3,
-      "quadsRead": 12001,
+      "quadsRead": 3,
       "rowsBuilt": 3
     },
     "stream": {
@@ -318,16 +318,16 @@
       "rowsBuilt": 3
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12001,
+      "storeReads": 5,
+      "quadsRead": 2003,
       "rowsBuilt": 3
     }
   },
   "chain of 6 from one": {
     "answers": 1,
     "memory": {
-      "storeReads": 4,
-      "quadsRead": 18001,
+      "storeReads": 6,
+      "quadsRead": 6,
       "rowsBuilt": 6
     },
     "stream": {
@@ -336,16 +336,16 @@
       "rowsBuilt": 6
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 18001,
+      "storeReads": 9,
+      "quadsRead": 3006,
       "rowsBuilt": 6
     }
   },
   "tree of 9 from one": {
     "answers": 1,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12001,
+      "storeReads": 7,
+      "quadsRead": 7,
       "rowsBuilt": 9
     },
     "stream": {
@@ -354,8 +354,8 @@
       "rowsBuilt": 9
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12001,
+      "storeReads": 9,
+      "quadsRead": 2007,
       "rowsBuilt": 9
     }
   },
@@ -372,16 +372,16 @@
       "rowsBuilt": 24000
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 18000,
+      "storeReads": 6,
+      "quadsRead": 21000,
       "rowsBuilt": 24000
     }
   },
   "chain, short end last": {
     "answers": 100,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 201,
+      "quadsRead": 300,
       "rowsBuilt": 300
     },
     "stream": {
@@ -390,16 +390,16 @@
       "rowsBuilt": 300
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 5,
+      "quadsRead": 2300,
       "rowsBuilt": 300
     }
   },
   "star with one short": {
     "answers": 100,
     "memory": {
-      "storeReads": 5,
-      "quadsRead": 24100,
+      "storeReads": 401,
+      "quadsRead": 500,
       "rowsBuilt": 500
     },
     "stream": {
@@ -408,17 +408,17 @@
       "rowsBuilt": 500
     },
     "lookup": {
-      "storeReads": 5,
-      "quadsRead": 24100,
+      "storeReads": 9,
+      "quadsRead": 4500,
       "rowsBuilt": 500
     }
   },
   "star of short ones": {
     "answers": 100,
     "memory": {
-      "storeReads": 4,
-      "quadsRead": 6900,
-      "rowsBuilt": 800
+      "storeReads": 103,
+      "quadsRead": 1000,
+      "rowsBuilt": 400
     },
     "stream": {
       "storeReads": 4,
@@ -426,9 +426,9 @@
       "rowsBuilt": 800
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 6900,
-      "rowsBuilt": 800
+      "storeReads": 5,
+      "quadsRead": 2000,
+      "rowsBuilt": 400
     }
   },
   "star, all long": {
@@ -444,8 +444,8 @@
       "rowsBuilt": 18000
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 18000,
+      "storeReads": 6,
+      "quadsRead": 21000,
       "rowsBuilt": 18000
     }
   },
@@ -462,8 +462,8 @@
       "rowsBuilt": 12000
     },
     "lookup": {
-      "storeReads": 1,
-      "quadsRead": 6000,
+      "storeReads": 2,
+      "quadsRead": 7000,
       "rowsBuilt": 12000
     }
   },
@@ -480,8 +480,8 @@
       "rowsBuilt": 12000
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 4,
+      "quadsRead": 14000,
       "rowsBuilt": 12000
     }
   },
@@ -498,16 +498,16 @@
       "rowsBuilt": 1200
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12300,
+      "storeReads": 7,
+      "quadsRead": 3500,
       "rowsBuilt": 1200
     }
   },
   "hub objects": {
     "answers": 4000,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12002,
+      "storeReads": 4,
+      "quadsRead": 10002,
       "rowsBuilt": 8002
     },
     "stream": {
@@ -516,16 +516,16 @@
       "rowsBuilt": 8002
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12002,
+      "storeReads": 5,
+      "quadsRead": 10002,
       "rowsBuilt": 8002
     }
   },
   "two starts": {
     "answers": 1,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 6002,
+      "storeReads": 4,
+      "quadsRead": 4,
       "rowsBuilt": 4
     },
     "stream": {
@@ -534,16 +534,16 @@
       "rowsBuilt": 4
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 6002,
+      "storeReads": 5,
+      "quadsRead": 1004,
       "rowsBuilt": 4
     }
   },
   "any predicate": {
     "answers": 12,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 24907,
+      "storeReads": 3,
+      "quadsRead": 14,
       "rowsBuilt": 14
     },
     "stream": {
@@ -552,8 +552,8 @@
       "rowsBuilt": 14
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 24907,
+      "storeReads": 3,
+      "quadsRead": 1014,
       "rowsBuilt": 14
     }
   },
@@ -570,8 +570,8 @@
       "rowsBuilt": 300
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 6300,
+      "storeReads": 3,
+      "quadsRead": 1600,
       "rowsBuilt": 300
     }
   },
@@ -588,16 +588,16 @@
       "rowsBuilt": 12002
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12001,
+      "storeReads": 5,
+      "quadsRead": 14001,
       "rowsBuilt": 12002
     }
   },
   "OPTIONAL after some": {
     "answers": 100,
     "memory": {
-      "storeReads": 4,
-      "quadsRead": 18100,
+      "storeReads": 103,
+      "quadsRead": 12200,
       "rowsBuilt": 12300
     },
     "stream": {
@@ -606,16 +606,16 @@
       "rowsBuilt": 12300
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 18100,
+      "storeReads": 7,
+      "quadsRead": 15200,
       "rowsBuilt": 12300
     }
   },
   "EXISTS": {
     "answers": 100,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 31005,
+      "storeReads": 102,
+      "quadsRead": 25105,
       "rowsBuilt": 400
     },
     "stream": {
@@ -624,16 +624,16 @@
       "rowsBuilt": 400
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 31005,
+      "storeReads": 4,
+      "quadsRead": 26105,
       "rowsBuilt": 400
     }
   },
   "EXISTS on a fixed subject": {
     "answers": 100,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 31005,
+      "storeReads": 102,
+      "quadsRead": 25105,
       "rowsBuilt": 300
     },
     "stream": {
@@ -642,16 +642,16 @@
       "rowsBuilt": 300
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 6101,
+      "storeReads": 4,
+      "quadsRead": 1201,
       "rowsBuilt": 300
     }
   },
   "NOT EXISTS": {
     "answers": 86,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 31005,
+      "storeReads": 102,
+      "quadsRead": 25105,
       "rowsBuilt": 214
     },
     "stream": {
@@ -660,16 +660,16 @@
       "rowsBuilt": 214
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 6400,
+      "storeReads": 4,
+      "quadsRead": 1500,
       "rowsBuilt": 214
     }
   },
   "MINUS": {
     "answers": 67,
     "memory": {
-      "storeReads": 4,
-      "quadsRead": 12400,
+      "storeReads": 103,
+      "quadsRead": 6500,
       "rowsBuilt": 800
     },
     "stream": {
@@ -678,16 +678,16 @@
       "rowsBuilt": 800
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 12400,
+      "storeReads": 6,
+      "quadsRead": 2800,
       "rowsBuilt": 800
     }
   },
   "UNION": {
     "answers": 160,
     "memory": {
-      "storeReads": 4,
-      "quadsRead": 12160,
+      "storeReads": 162,
+      "quadsRead": 320,
       "rowsBuilt": 480
     },
     "stream": {
@@ -696,16 +696,16 @@
       "rowsBuilt": 480
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 12160,
+      "storeReads": 6,
+      "quadsRead": 2320,
       "rowsBuilt": 480
     }
   },
   "VALUES": {
     "answers": 3,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 6,
+      "quadsRead": 6,
       "rowsBuilt": 9
     },
     "stream": {
@@ -714,8 +714,8 @@
       "rowsBuilt": 9
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 4,
+      "quadsRead": 2006,
       "rowsBuilt": 9
     }
   },
@@ -732,16 +732,16 @@
       "rowsBuilt": 6
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 4,
+      "quadsRead": 14000,
       "rowsBuilt": 6
     }
   },
   "subquery": {
     "answers": 100,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 201,
+      "quadsRead": 300,
       "rowsBuilt": 500
     },
     "stream": {
@@ -750,8 +750,8 @@
       "rowsBuilt": 500
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 5,
+      "quadsRead": 2300,
       "rowsBuilt": 500
     }
   },
@@ -804,16 +804,16 @@
       "rowsBuilt": 12000
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 4,
+      "quadsRead": 14000,
       "rowsBuilt": 12000
     }
   },
   "LIMIT 10, one short": {
     "answers": 10,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 6100,
+      "storeReads": 101,
+      "quadsRead": 200,
       "rowsBuilt": 200
     },
     "stream": {
@@ -822,16 +822,16 @@
       "rowsBuilt": 200
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 6100,
+      "storeReads": 3,
+      "quadsRead": 1200,
       "rowsBuilt": 200
     }
   },
   "ORDER BY and LIMIT": {
     "answers": 10,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 6100,
+      "storeReads": 101,
+      "quadsRead": 200,
       "rowsBuilt": 200
     },
     "stream": {
@@ -840,8 +840,8 @@
       "rowsBuilt": 200
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 6100,
+      "storeReads": 3,
+      "quadsRead": 1200,
       "rowsBuilt": 200
     }
   },
@@ -858,16 +858,16 @@
       "rowsBuilt": 12000
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 12000,
+      "storeReads": 4,
+      "quadsRead": 14000,
       "rowsBuilt": 12000
     }
   },
   "ASK": {
     "answers": 1,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 201,
+      "quadsRead": 300,
       "rowsBuilt": 300
     },
     "stream": {
@@ -876,8 +876,8 @@
       "rowsBuilt": 300
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 12100,
+      "storeReads": 5,
+      "quadsRead": 2300,
       "rowsBuilt": 300
     }
   }

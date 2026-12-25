@@ -54,10 +54,20 @@ fact of each pattern, however few it needs.
    small ones still broke it. A query that takes 83 ms on `main` ran into a 30
    second timeout.
 1. **Collect only the terms each variable can have, and join nothing early.** In
-   review.
+   review. It builds no rows, so it can't multiply them. Its first version read
+   four patterns of one type with four lookups: 36,998 quads instead of 10,001.
+   Now patterns that need the same terms share one, which takes 12,001.
+
+One bad case, a chain of 10 patterns that ran out of time, was no fault of the
+lookups. They changed the order of the joins, and that showed the wrong statistics
+that [#451](https://github.com/wazootech/sparql-engine/pull/451) fixes.
+
+What stays worse: a store with `matchAny()` reads up to 1,000 quads of a long
+pattern twice when it can't be narrowed, and gets more, smaller requests.
 
 **Learned:** an average hides uneven data, so a limit has to hold on real counts.
-Test with one large group among many small ones.
+Test with one large group among many small ones. When a case gets slow, find out
+why before tuning a constant: here that found an older bug.
 
 ## 2026-12-24: let the store say whether narrow reads are cheap
 
