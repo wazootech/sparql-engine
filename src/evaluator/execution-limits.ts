@@ -21,6 +21,13 @@ import {
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 
 /**
+ * MAX_SUBJECT_READS is the most reads for a single subject that one request
+ * makes (see KnownSubjects). On D1 each is at least one query, and a Worker may
+ * send 10,000 for all it does.
+ */
+const MAX_SUBJECT_READS = 2000;
+
+/**
  * ExecutionLimits counts what one request does and stops it at its limits. One
  * instance is shared by everything the request evaluates, nested groups,
  * subqueries and EXISTS included, so a limit covers the whole request. It also
@@ -40,6 +47,20 @@ export class ExecutionLimits extends RequestBudget {
   public quadsRead = 0;
   /** blankNodes holds the BNODE(str) nodes of each solution of the request. */
   public readonly blankNodes = new SolutionBlankNodes();
+
+  private subjectReads = 0;
+
+  /**
+   * takeSubjectReads allows a pattern to be read once for each of so many
+   * subjects, or refuses when the request has made too many such reads.
+   */
+  public takeSubjectReads(count: number): boolean {
+    if (this.subjectReads + count > MAX_SUBJECT_READS) {
+      return false;
+    }
+    this.subjectReads += count;
+    return true;
+  }
 
   /** countRow records one solution that an operator built. */
   public countRow(row: TermBinding): void {

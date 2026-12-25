@@ -424,6 +424,14 @@ joins the pair set against the incoming bindings.
   implements that protocol with zero dependencies (flow mode on `data`, pull
   mode on `read`/`readable`, completion-only on bare `end`), keeping the package
   browser-friendly.
+- **Known subjects.** `OPTIONAL`, `UNION` and nested groups start from the empty
+  solution and are joined with the left side afterwards. `KnownSubjects`
+  (`src/evaluator/known-subjects.ts`) tells their patterns which subjects the left
+  side has, so that `scanEntry` reads only those when they are few. A right row
+  with another subject would be dropped by the join. That does not hold inside a
+  nested `OPTIONAL`, which keeps a left row when nothing matches: it only gets the
+  subjects of its own left side. See
+  [the contract](03-api-contracts.md#how-a-store-is-read-for-known-subjects).
 - **EXISTS snapshot.** Queries containing `EXISTS`/`NOT EXISTS` resolve a
   synchronous snapshot (`quads` +
   [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts))

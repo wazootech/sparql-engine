@@ -77,6 +77,9 @@ export class PatternStatistics {
     storeView: RdfSource<RdfQuad>,
     entry: ScanEntry,
   ): Promise<PatternStats> {
+    if (entry.narrowed) {
+      return fallbackStats(entry);
+    }
     const namedScope =
       storeKindOf(storeView) === "graph-scoped" &&
       (storeView as GraphScopedStore).graphTermType !== "DefaultGraph";

@@ -182,6 +182,11 @@ export class BgpEvaluator {
     return this.existsReads.readsNarrowly(collectScans, limits);
   }
 
+  /** storeReadsNarrowly tells whether the store finds a few subjects cheaply. */
+  public storeReadsNarrowly(): Promise<boolean> {
+    return this.existsReads.storeReadsNarrowly();
+  }
+
   /**
    * queryScans lists what EXISTS needs in a whole query, WHERE clause and the
    * projection, GROUP BY, HAVING and ORDER BY expressions together, so that

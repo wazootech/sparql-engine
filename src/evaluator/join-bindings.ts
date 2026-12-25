@@ -32,6 +32,11 @@ export interface ScanEntry {
    * triple-term object instead of probing the object position directly.
    */
   tripleTermObject?: boolean;
+  /**
+   * narrowed marks candidates read only for the subjects that can matter (see
+   * KnownSubjects), so they say nothing about the pattern as a whole.
+   */
+  narrowed?: boolean;
 }
 
 /**
