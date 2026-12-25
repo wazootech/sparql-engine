@@ -45,6 +45,9 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":
       ":n1 :start ?a . ?a :e ?b . ?b :f ?c . ?c :e ?d . ?d :f ?g . ?g :v ?h",
+    // More than 8 patterns, so the planner takes them one at a time.
+    "tree of 9 from one":
+      "?c :e ?d . ?g :f ?i . ?c :e ?f . ?a :e ?b . ?b :e ?c . ?x :e ?c . ?b :e ?g . ?b :f ?h . :n1 :start ?a",
     "chain of 4, all long": "?a :e ?b . ?b :f ?c . ?c :e ?d . ?d :v ?h",
     "chain, short end last": "?a :e ?b . ?b :f ?c . ?c :s1 :a1",
     "star with one short": `${TEAM} . ?x :f ?b . ?x :v ?c . ?x :likes ?d`,

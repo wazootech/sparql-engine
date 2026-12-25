@@ -21,6 +21,17 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
+## 2026-12-25: keep statistics with their pattern
+
+Kept. With more than eight patterns the planner takes one at a time, but it left
+the statistics of the patterns it took in the list. Every later choice then used
+the numbers of another pattern. Of 150 random joins of 9 or 10 patterns, the fix
+made 94 build fewer rows, often a thousand times fewer, and 10 build more: a good
+estimate can still be wrong.
+
+**Learned:** the scorecard needs blocks of more than eight patterns too, because
+they take another path through the planner.
+
 ## 2026-12-25: judge changes by counts on a fixed scorecard
 
 - **Why:** #413, #417 and #420 each solved one problem and added a cost somewhere
