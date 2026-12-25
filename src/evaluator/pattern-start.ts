@@ -7,10 +7,10 @@ import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
 import {
   datasetStoreOf,
+  matchQuads,
   resolveGraphScope,
   simplePredicate,
 } from "@/quad-store.ts";
-import { matchQuadsViaStream } from "@/quad-store-stream.ts";
 import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
 import { hasMatchAny } from "@/store/match-any.ts";
 
@@ -24,6 +24,8 @@ export const LONG_PATTERN = 1000;
 /** PatternStart is a pattern that was read up to LONG_PATTERN. */
 export interface PatternStart {
   readonly pattern: Triple;
+  /** key is the same for patterns that read the same quads. */
+  readonly key: string;
   /** entry is the whole scan of the pattern, or null if the pattern is long. */
   readonly entry: ScanEntry | null;
   /** size is how many quads a long pattern's scan reads, or null if unknown. */
@@ -46,7 +48,7 @@ export function startPatterns(
   long: number,
   limits?: ExecutionLimits,
 ): Promise<PatternStart[]> {
-  const starts = new Map<string, Promise<PatternStart>>();
+  const starts = new Map<string, Promise<StartRead>>();
   return Promise.all(
     patterns.map(async (pattern): Promise<PatternStart> => {
       const { subject, object } = pattern;
@@ -59,22 +61,24 @@ export function startPatterns(
       }
       const { entry, size } = await started;
       const own = entry && { ...entry, subject, predicate, object };
-      return { pattern, entry: own, size };
+      return { pattern, key, entry: own, size };
     }),
   );
 }
+
+/** StartRead is what the read of a start found, for all patterns that share it. */
+type StartRead = Pick<PatternStart, "entry" | "size">;
 
 async function startPattern(
   store: RdfSource<RdfQuad>,
   pattern: Triple,
   long: number,
   limits?: ExecutionLimits,
-): Promise<PatternStart> {
+): Promise<StartRead> {
   const { subject, object } = pattern;
   const predicate = simplePredicate(pattern.predicate);
   const dataset = datasetStoreOf(store);
-  const whole = async (): Promise<PatternStart> => ({
-    pattern,
+  const whole = async (): Promise<StartRead> => ({
     entry: await scanEntry(store, pattern, limits),
     size: null,
   });
@@ -94,14 +98,14 @@ async function startPattern(
       fixedObject,
       graph,
     );
-    return size < long ? await whole() : { pattern, entry: null, size };
+    return size < long ? await whole() : { entry: null, size };
   }
-  const candidates = await matchQuadsViaStream(
+  const candidates = await matchQuads(
     store,
     fixedSubject,
     fixedPredicate,
     fixedObject,
-    graph,
+    null,
     limits,
     long,
   );
@@ -109,5 +113,5 @@ async function startPattern(
     candidates.length < long
       ? { subject, predicate, object, candidates }
       : null;
-  return { pattern, entry, size: null };
+  return { entry, size: null };
 }

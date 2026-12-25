@@ -38,10 +38,10 @@ export function anyQuadViaStream(
 
 /** drainStream is never called in native builds, like matchQuadsViaStream. */
 export function drainStream(
-  _open: () => RdfStream<RdfQuad>,
+  _open: () => RdfStream<RdfQuad> | null,
   _limits?: ExecutionLimits,
   _most?: number,
-): Promise<RdfQuad[]> {
+): Promise<RdfQuad[] | null> {
   throw new Error(
     "drainStream requires a MemoryStore-backed source in native builds",
   );

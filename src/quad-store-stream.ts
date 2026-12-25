@@ -13,7 +13,7 @@ import type { QuadEventSource } from "@/store/quad-event-source.ts";
  * uses this for generic Source implementations; scriptc replaces this module
  * with quad-store-stream.native.ts (see cli/tsconfig.json).
  */
-export function matchQuadsViaStream(
+export async function matchQuadsViaStream(
   store: RdfSource<RdfQuad>,
   subject: RdfTerm | null,
   predicate: RdfTerm | null,
@@ -22,27 +22,34 @@ export function matchQuadsViaStream(
   limits?: ExecutionLimits,
   most?: number,
 ): Promise<RdfQuad[]> {
-  return drainStream(
+  const quads = await drainStream(
     () => store.match(subject, predicate, object, graph),
     limits,
     most,
   );
+  return quads!;
 }
 
 /**
  * drainStream collects the quads of a stream into an array. It closes the stream
- * at `most` quads, so a store that pages its reads reads no further page.
+ * at `most` quads, so a store that pages its reads reads no further page. It
+ * gives null if there is no stream.
  */
 export function drainStream(
-  open: () => RdfStream<RdfQuad>,
+  open: () => RdfStream<RdfQuad> | null,
   limits?: ExecutionLimits,
   most = Number.POSITIVE_INFINITY,
-): Promise<RdfQuad[]> {
-  return new Promise<RdfQuad[]>((resolve, reject) => {
+): Promise<RdfQuad[] | null> {
+  return new Promise<RdfQuad[] | null>((resolve, reject) => {
     limits?.countScan();
     let quads: RdfQuad[] = [];
     let stopped = false;
-    const stream = open() as unknown as QuadEventSource & {
+    const opened = open();
+    if (opened === null) {
+      resolve(null);
+      return;
+    }
+    const stream = opened as unknown as QuadEventSource & {
       destroy?: () => void;
     };
     stream.on("data", (quad: RdfQuad) => {

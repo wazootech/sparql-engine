@@ -5,13 +5,14 @@ import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { scanEntries } from "@/evaluator/scan-entries.ts";
 import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
-import { joinWithLookups } from "@/evaluator/join-with-lookups.ts";
+import { readWithLookups } from "@/evaluator/read-with-lookups.ts";
 import { canLookUp, startPatterns } from "@/evaluator/pattern-start.ts";
 import {
   BaselineJoinCostEstimator,
   estimateBaselineJoinCost,
   patternVariableName,
 } from "@/planner/join-cost-estimator.ts";
+import { fallbackStats } from "@/planner/fallback-stats.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import {
   boundVariables,
@@ -24,8 +25,8 @@ import type { BgpState } from "@/evaluator/evaluate-group.ts";
 /**
  * evaluateWithReordering scans every pattern once, then greedily joins the
  * pattern with the lowest estimated cost against the current bindings. If the
- * store can look up terms and a pattern is long, joinWithLookups does it. The
- * estimate needs the full current result set, so each join materializes
+ * store can look up terms and a pattern is long, readWithLookups reads only the
+ * part of it that can join. The estimate needs the full current result set, so each join materializes
  * here (the reordered path stays eager; the lazy chain applies to the
  * written-order path).
  * (Prior art: greedy selectivity-based BGP reordering and cost-based
@@ -49,20 +50,24 @@ export async function evaluateWithReordering(
     state.estimator.estimatorKind === "baseline" &&
     canLookUp(store);
   let remaining: ScanEntry[];
+  let narrowed = false;
   if (lookUp) {
     const long = state.longPattern;
     const starts = await startPatterns(store, triplePatterns, long, limits);
-    if (starts.some(({ entry }) => entry === null)) {
-      return await joinWithLookups(store, starts, bindings, limits);
-    }
-    remaining = starts.map(({ entry }) => entry!);
+    narrowed = starts.some(({ entry }) => entry === null);
+    const read = await readWithLookups(store, starts, bindings, long, limits);
+    if (read === null) return [];
+    remaining = read;
   } else {
     remaining = await scanEntries(store, triplePatterns, limits);
   }
   // Resolve each pattern's statistics once for this BGP (cached by the
-  // per-query source by pattern signature), never inside the join loop.
+  // per-query source by pattern signature), never inside the join loop. The
+  // store's own numbers don't fit a pattern of which only a part was read.
   const perEntryStats = await Promise.all(
-    remaining.map((entry) => stats.statsFor(store, entry)),
+    remaining.map((entry) =>
+      narrowed ? fallbackStats(entry) : stats.statsFor(store, entry),
+    ),
   );
 
   let result: TermBinding[] = bindings;

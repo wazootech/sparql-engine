@@ -528,7 +528,7 @@ at most 5,000 terms for its subject or object.
 - **What it gets:** each term once, never an empty list or a literal as a subject.
   At most one list has several terms.
 - **What it returns:** every quad that matches, once. It may add quads that don't
-  match, since the engine checks each.
+  match, or are in another graph, since the engine checks each.
 - **`null`:** the store would rather have the whole pattern read with `match()`.
 - **`destroy()`:** to learn whether a pattern is long, the engine closes its stream
   at 1,000 quads. A store that reads in pages should then stop reading.

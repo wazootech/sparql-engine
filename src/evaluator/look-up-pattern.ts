@@ -21,7 +21,7 @@ import {
 import { drainStream } from "@/quad-store-stream.ts";
 import { storeKindOf } from "@/store-kind.ts";
 import { matchAnyViaStore } from "@/store/match-any.ts";
-import { termKey } from "@/term/mod.ts";
+import { sameRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
  * MAX_LOOKUP_TERMS is the most terms that a join asks a store with matchAny()
@@ -29,6 +29,17 @@ import { termKey } from "@/term/mod.ts";
  * the whole pattern can be cheaper.
  */
 export const MAX_LOOKUP_TERMS = 5000;
+
+/**
+ * mostTerms is how many terms to look up at most, rather than read the whole
+ * pattern. In memory, where its size is known, looking up a term counts as much
+ * work as reading SCAN_WORK / READ_WORK quads.
+ */
+export function mostTerms(size: number | null): number {
+  return size === null
+    ? MAX_LOOKUP_TERMS
+    : Math.floor((size * READ_WORK) / SCAN_WORK);
+}
 
 /**
  * OBJECT_COST is how many subjects one object counts as. A subject has a few
@@ -57,11 +68,7 @@ export function lookupFor(
   solutions: TermBinding[],
   limits?: ExecutionLimits,
 ): Lookup | null {
-  // In memory, looking up a term counts as much work as reading this many quads.
-  const most =
-    size === null
-      ? MAX_LOOKUP_TERMS
-      : Math.floor((size * READ_WORK) / SCAN_WORK);
+  const most = mostTerms(size);
   let best: Lookup | null = null;
   for (const position of ["subject", "object"] as const) {
     const term = position === "subject" ? pattern.subject : pattern.object;
@@ -145,17 +152,27 @@ export async function lookUpPattern(
     }
     return { ...entry, candidates };
   }
-  const stream = matchAnyViaStore(
-    dataset,
-    position === "subject" ? terms : listOf(fixedSubject),
-    fixedPredicate,
-    position === "object" ? terms : listOf(fixedObject),
-    resolveGraphScope(store),
+  const graph = resolveGraphScope(store);
+  const found = await drainStream(
+    () =>
+      matchAnyViaStore(
+        dataset,
+        position === "subject" ? terms : listOf(fixedSubject),
+        fixedPredicate,
+        position === "object" ? terms : listOf(fixedObject),
+        graph,
+      ),
+    limits,
   );
-  if (stream === null) {
+  if (found === null) {
     return null;
   }
-  return { ...entry, candidates: await drainStream(() => stream, limits) };
+  // The join checks the other terms, but not the graph.
+  const candidates =
+    graph === null
+      ? found
+      : found.filter((quad) => sameRdfTerm(quad.graph, graph));
+  return { ...entry, candidates };
 }
 
 /** listOf puts a constant in a list, and leaves null, for any term, as it is. */

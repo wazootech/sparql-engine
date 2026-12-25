@@ -84,16 +84,16 @@ async function rows(
     .sort();
 }
 
-/** lookingUp is a store that returns every quad with one of the values. */
+/** lookingUp is a store that returns every quad with one of the values, in any graph. */
 function lookingUp(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
   const has = (terms: RdfTerm[] | null, term: RdfTerm): boolean =>
     terms === null || terms.some(({ value }) => value === term.value);
   return {
     match: (...terms) => memory.match(...terms),
-    matchAny: (some, predicate, others, graph): RdfStream<RdfQuad> =>
+    matchAny: (some, predicate, others): RdfStream<RdfQuad> =>
       new MemoryStream(
         memory
-          .getQuads(null, predicate, null, graph)
+          .getQuads(null, predicate, null, null)
           .filter((it) => has(some, it.subject) && has(others, it.object)),
       ),
   };

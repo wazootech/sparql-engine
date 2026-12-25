@@ -290,18 +290,27 @@ A join that needs a few facts should not read every fact that a pattern matches.
 1. `startPatterns()` (`pattern-start.ts`) reads each pattern of the block up to
    `LONG_PATTERN` quads. If all end before that, nothing changes: the steps above
    join them.
-1. Otherwise `joinWithLookups()` (`join-with-lookups.ts`) joins the short patterns
-   that share a variable, cheapest first.
+1. Otherwise `readWithLookups()` (`read-with-lookups.ts`) finds out which part of
+   the long patterns is needed. It joins the short patterns that share a variable,
+   cheapest first.
 1. For a long pattern, `lookUpPattern()` (`look-up-pattern.ts`) reads only the
    quads whose subject or object is in the solutions so far, whichever has fewer
    terms. An object counts as ten subjects, as it can have far more quads.
-1. It reads a long pattern in full only if nothing narrows it: neither variable is
-   known, there are more than `MAX_LOOKUP_TERMS` terms, or the store declines. In
-   memory, the limit on terms depends on the size of the pattern instead.
+1. It reads a long pattern in full if nothing narrows it: neither variable is known,
+   there are too many terms (`mostTerms()`), or the store declines.
+   `nextPattern()` (`next-pattern.ts`) also chooses this when the next join would
+   multiply the solutions, or cost more than it can save.
+1. The steps above then join the whole block, as if every pattern had been read in
+   full. The solutions of these first joins are dropped, so the order is still the
+   best for the block. The entries hold only the quads that were read.
 
 The rows are the same, but can come in another order. `explain()`, a custom
 `JoinCostEstimator`, `reorderPatterns: false`, property paths and the `WHERE` of an
 update of several operations still read every pattern in full.
+
+The reads are not one point in time, not even of a `MemoryStore`. An update that runs
+at the same time can show in one pattern and not in another. See the note on `EXISTS`
+in [Stage 4](#stage-4--execute-storage-scans--joins).
 
 ## Stage 4 — Execute (storage scans & joins)
 
