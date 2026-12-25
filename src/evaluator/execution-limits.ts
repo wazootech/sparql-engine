@@ -34,6 +34,10 @@ export class ExecutionLimits extends RequestBudget {
   plan?: QueryPlan;
   /** planOnly skips final joins when one basic block is the entire WHERE. */
   planOnly?: boolean;
+  /** storeReads is how many times the request asked a store for quads. */
+  public storeReads = 0;
+  /** quadsRead is how many quads the stores gave. */
+  public quadsRead = 0;
   /** blankNodes holds the BNODE(str) nodes of each solution of the request. */
   public readonly blankNodes = new SolutionBlankNodes();
 
@@ -121,8 +125,16 @@ export class ExecutionLimits extends RequestBudget {
 
   /** countScan records asking a store for quads, and looks at the clock. */
   public countScan(): void {
+    this.storeReads++;
     this.countWork(SCAN_WORK);
     this.check();
+  }
+
+  /** countIndexRead records quads that a MemoryStore gave at once. */
+  public countIndexRead(quads: number): void {
+    this.storeReads++;
+    this.quadsRead += quads;
+    this.countBytes(16 * quads);
   }
 
   /** countChange records a quad that an update adds or deletes. */
@@ -137,6 +149,7 @@ export class ExecutionLimits extends RequestBudget {
    * store can take long to give each one, so this looks at the clock too.
    */
   public countScannedQuad(quad: RdfQuad): void {
+    this.quadsRead++;
     if (this.measures) {
       this.countBytes(SCANNED_QUAD_BYTES + quadTextBytes(quad));
     }

@@ -194,6 +194,27 @@ An empty `warnings` list does not mean a query is cheap. For example,
 every tag. The planner checks each group separately, so it won't flag
 that multiplication across the `OPTIONAL` boundary.
 
+To see what a query did, and not only what the planner expected, add
+`analyze: true`. This runs the whole query and returns its counts instead of
+its rows.
+
+```ts
+const { patterns, work } = await engine.explain({
+  query: "SELECT * WHERE { ?s <urn:name> ?name . ?s <urn:tag> ?tag }",
+  analyze: true,
+});
+```
+
+- Each pattern gets `rows`, the rows its group had after joining it. Compare it
+  with `estimatedRows`: a large difference means the planner guessed wrong. An
+  `OPTIONAL` or subquery is a group of its own.
+- `work.storeReads` and `work.quadsRead` say how often the engine asked the
+  store, and how many quads it got. A database may read more rows than this.
+- `work.rowsBuilt` is what `maxRows` counts, so it is also the smallest
+  `maxRows` the query runs with, unless its texts or rows are very large.
+
+`work` covers the whole request, with `EXISTS`, which `patterns` leaves out.
+
 Explaining a query reads the store to count matches. Adaptive joins, OPTIONAL
 and subqueries can also evaluate intermediate bindings and custom functions.
 Use `timeoutMs`, `maxRows` and `signal` to limit work. The plan covers WHERE

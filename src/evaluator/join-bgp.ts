@@ -107,12 +107,16 @@ export async function joinBgp(
       );
       group?.path(triple, entry.pairs.length);
       if (limits?.planOnly) return [];
-      return joinPathPattern(input, entry, limits) as unknown as TermBinding[];
+      const joined = joinPathPattern(input, entry, limits);
+      group?.joined(joined.length);
+      return joined;
     }
     const entry = await scanEntry(store, triple, limits);
     group?.scan(entry);
     if (limits?.planOnly) return [];
-    return joinTriplePattern(input, entry, prebuiltIndex, null, limits);
+    const joined = joinTriplePattern(input, entry, prebuiltIndex, null, limits);
+    group?.joined(joined.length);
+    return joined;
   }
   let result: TermBinding[] = bindings;
   for (const triple of expanded) {
@@ -140,6 +144,7 @@ export async function joinBgp(
       if (limits?.planOnly) continue;
       result = joinTriplePattern(result, entry, prebuiltIndex, null, limits);
     }
+    group?.joined(result.length);
   }
   return result;
 }

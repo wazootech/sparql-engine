@@ -15,7 +15,7 @@ exports of `src/mod.ts`) is at the end of this page.
 ```typescript
 // src/sparql-engine-interface.ts
 export interface SparqlEngineInterface {
-  explain?(request: SparqlRequest): Promise<QueryPlan>;
+  explain?(request: ExplainRequest): Promise<QueryPlan>;
   execute(request: SparqlRequest): Promise<SparqlResponse>;
 }
 
@@ -26,13 +26,19 @@ export interface SparqlRequest {
   maxRows?: number; // most rows evaluation may produce (no limit by default)
   signal?: AbortSignal; // aborts the request; execute() rejects with the signal's reason
 }
+
+export interface ExplainRequest extends SparqlRequest {
+  analyze?: boolean; // run the query and add what it did to the plan
+}
 ```
 
 `WazooSparqlEngine.explain(request)` returns a JSON-compatible `QueryPlan`.
 The interface makes this method optional so existing adapters still work.
 Only read queries are accepted. The plan lists scans in WHERE evaluation order,
 including nested groups and subqueries. It excludes final result construction
-and synchronous EXISTS probes. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
+and synchronous EXISTS probes. With `analyze: true` it runs the whole query, and
+adds `rows` to each pattern and `work` to the plan: `storeReads`, `quadsRead`
+and `rowsBuilt` of the request, `EXISTS` included. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 
 `execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to
@@ -562,7 +568,7 @@ handling or differential testing:
 ## Public export inventory (from the exports of `src/mod.ts`)
 
 Types:
-`QueryPlan`, `PlannedPattern`, `PlanWarning` (`src/planner/query-plan.ts`),
+`QueryPlan`, `PlannedPattern`, `PlanWarning`, `QueryWork` (`src/planner/query-plan.ts`),
 [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlRequest`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
