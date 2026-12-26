@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DataFactory, MemoryStore, WazooSparqlEngine } from "@/mod.ts";
+import type { Triple } from "@/parser/sparql-parser.ts";
 
 const { namedNode, literal, quad } = DataFactory;
 const iri = (name: string) => namedNode("urn:" + name);
@@ -117,9 +118,58 @@ test("a path between fixed ends is a cross join if it connects them twice", asyn
     ["CROSS_JOIN"],
   );
   assert.deepEqual(
-    await warningsFor(`${names} . <urn:x> <urn:to>+ <urn:end>`),
-    [],
+    await warningsFor(`<urn:cfg> <urn:via>/<urn:to> <urn:end> . ${names}`),
+    ["CROSS_JOIN"],
   );
+  // The scan finds all that the first end reaches, but only the other end counts.
+  for (const path of ["knows>+", "knows>*", "knows>?"]) {
+    const fixed = `<urn:p1> <urn:${path} <urn:p2>`;
+    assert.deepEqual(await warningsFor(`${names} . ${fixed}`), [], path);
+    assert.deepEqual(await warningsFor(`${fixed} . ${names}`), [], path);
+  }
+});
+
+test("only the pairs of a path that can join count in later estimates", async () => {
+  const [engine] = engines();
+  const steps = async (path: string) =>
+    (
+      await engine!.explain({
+        query: `SELECT * { ${path} . ?s <urn:name> ?n }`,
+        analyze: true,
+      })
+    ).patterns;
+  for (const [path, matches, rows] of [
+    ["<urn:p1> <urn:knows>+ <urn:p2>", PEOPLE, PEOPLE],
+    ["<urn:p1> <urn:knows>* <urn:p2>", PEOPLE, PEOPLE],
+    ["<urn:p1> <urn:knows>? <urn:p2>", 2, PEOPLE],
+    ["<urn:p1> <urn:knows>+ <urn:cfg>", PEOPLE, 0],
+    ["<urn:cfg> <urn:via>/<urn:to> <urn:end>", 2, 2 * PEOPLE],
+    ["?s <urn:knows>+ ?s", PEOPLE * PEOPLE, PEOPLE],
+  ] as const) {
+    const [first, last] = await steps(path);
+    assert.equal(first?.matches, matches, path);
+    assert.equal(last?.rows, rows, path);
+    assert.equal(last?.estimatedRows, rows, path);
+  }
+});
+
+test("a store's statistics may leave out blank nodes", async () => {
+  const memory = people();
+  const store = Object.assign(memory, {
+    estimateStats: ({ subject, object }: Triple) => {
+      const distinctByVar: Record<string, number> = {};
+      for (const term of [subject, object]) {
+        if (term.termType === "Variable") distinctByVar[term.value] = PEOPLE;
+      }
+      return { candidates: PEOPLE, distinctByVar };
+    },
+  });
+  const estimator = { estimateJoinCost: () => 1 };
+  const engine = new WazooSparqlEngine({ store, estimator });
+  const plan = await engine.explain({
+    query: "SELECT * { ?s <urn:knows> [ <urn:name> ?n ] }",
+  });
+  assert.equal(plan.patterns.at(-1)?.estimatedRows, PEOPLE);
 });
 
 test("a scan without a fixed term warns, also with a blank node", async () => {

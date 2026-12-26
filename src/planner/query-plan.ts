@@ -1,10 +1,8 @@
 import type { Triple } from "@/parser/ast.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
 import type { PathEntry } from "@/evaluator/path-types.ts";
-import {
-  fallbackStats,
-  type PatternStats,
-} from "@/planner/pattern-statistics.ts";
+import { fallbackStats, withBlankNodes } from "@/planner/fallback-stats.ts";
+import type { PatternStats } from "@/planner/pattern-statistics.ts";
 import { boundVariables, joinCostOver } from "@/planner/join-order-search.ts";
 import { pathStats } from "@/planner/path-stats.ts";
 import { addVariables, readsWholeGraph } from "@/planner/pattern-shape.ts";
@@ -75,7 +73,7 @@ export class PlanGroup {
   }
 
   scan(entry: ScanEntry, stats: PatternStats = fallbackStats(entry)): void {
-    this.card = this.rowsAfter(entry, stats);
+    this.card = this.rowsAfter(entry, withBlankNodes(entry, stats));
     this.record(
       entry,
       entry.candidates.length,
@@ -94,8 +92,9 @@ export class PlanGroup {
   }
 
   path(triple: Triple, entry: PathEntry): void {
-    this.card = this.rowsAfter(triple, pathStats(entry));
-    this.record(triple, entry.pairs.length, null);
+    const stats = pathStats(entry);
+    this.card = this.rowsAfter(triple, stats);
+    this.record(triple, entry.pairs.length, null, stats.candidates);
   }
 
   /** joined records how many rows the join of the last pattern gave. */
@@ -121,15 +120,15 @@ export class PlanGroup {
     triple: Triple,
     matches: number,
     estimatedRows: number | null,
+    pathPairs = 0,
   ): void {
     const { subject, predicate, object } = triple;
     const pattern = [subject, predicate, object].map(patternText).join(" ");
     const names = variablesOf(triple);
     if (readsWholeGraph(triple)) this.warn("UNBOUND_PATTERN", pattern);
     // A pattern without variables is there or not, so it can't multiply rows.
-    // Only a path can connect two fixed ends more than once.
-    const multiplies =
-      names.size > 0 || ("pathType" in predicate && matches > 1);
+    // Only a path can connect its two fixed ends more than once.
+    const multiplies = names.size > 0 || pathPairs > 1;
     const sharedSubject =
       subject.termType === "NamedNode" && this.subjects.has(subject.value);
     if (

@@ -192,7 +192,8 @@ Check `warnings` for two common causes of slow queries.
   reads the whole active graph.
 - `CROSS_JOIN` means the pattern shares no variables with earlier bindings
   in its join group and does not reuse an earlier subject IRI. A pattern without
-  variables can't multiply rows, so it doesn't count.
+  variables doesn't count, unless it is a path that connects its two ends more
+  than once.
 
 An empty `warnings` list does not mean a query is cheap. For example,
 `?s <urn:name> ?n OPTIONAL { ?x <urn:tag> ?t }` can pair every name with

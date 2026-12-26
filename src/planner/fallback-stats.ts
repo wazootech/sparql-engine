@@ -2,6 +2,7 @@ import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import { DISTINCT_SAMPLE_CAP } from "@/planner/pattern-stats-types.ts";
 import type { PatternStats } from "@/planner/pattern-stats-types.ts";
 import type { ScanEntry } from "@/evaluator/join.ts";
+import { getQueryVarName } from "@/evaluator/scan-entry.ts";
 import { termKey } from "@/term/mod.ts";
 
 /**
@@ -70,4 +71,23 @@ export function fallbackStats(entry: ScanEntry): PatternStats {
     );
   }
   return { candidates: n, distinctByVar };
+}
+
+/**
+ * withBlankNodes adds the counts of a pattern's blank nodes, which join as
+ * variables do, if a store's own statistics leave them out.
+ */
+export function withBlankNodes(
+  entry: ScanEntry,
+  stats: PatternStats,
+): PatternStats {
+  const missing = [entry.subject, entry.predicate, entry.object]
+    .filter((term) => term.termType === "BlankNode")
+    .map(getQueryVarName)
+    .filter((name) => stats.distinctByVar[name] === undefined);
+  if (missing.length === 0) return stats;
+  const counted = fallbackStats(entry).distinctByVar;
+  const distinctByVar = { ...stats.distinctByVar };
+  for (const name of missing) distinctByVar[name] = counted[name];
+  return { candidates: stats.candidates, distinctByVar };
 }
