@@ -39,7 +39,7 @@ export function scanEntries(
 }
 
 /** scanKey names the scan a pattern needs; any variable reads the same. */
-function scanKey(
+export function scanKey(
   subject: SparqlTerm,
   predicate: SparqlTerm,
   object: SparqlTerm,

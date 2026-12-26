@@ -202,7 +202,9 @@ and plans again after each join, not a static rewrite:
 2. `evaluateWithReordering()` (`evaluate-with-reordering.ts`) scans **every** pattern exactly once up front via
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
-   (`entry.candidates.length`), never a heuristic estimate.
+   (`entry.candidates.length`), never a heuristic estimate. The exception is a
+   block with a long pattern in a store that can look up terms: see
+   [Lookups for long patterns](#lookups-for-long-patterns).
 3. `joinInBestOrder()` (`join-in-best-order.ts`) splits the patterns into groups
    that share no variable (`src/planner/pattern-groups.ts`), as their rows multiply
    in any order. Each group is joined apart (`group-join.ts`). The group with the
@@ -263,6 +265,52 @@ drops from ~160,800 to ~1,200 quad iterations — the reordering win the
 `reorder-chain` benchmark group measures. Setting `reorderPatterns: false` in
 [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
 preserves written order exactly.
+
+### Lookups for long patterns
+
+A join that needs a few facts should not read every fact that a pattern matches.
+`MemoryStore` can look up terms, and so can a store with the optional
+[`matchAny()`](03-api-contracts.md#how-a-store-is-read-for-joins). For those:
+
+1. `startPatterns()` (`pattern-start.ts`) reads each pattern of the block up to
+   `LONG_PATTERN` quads, all at the same time. If all end before that, the steps
+   above join them. A longer read pauses there.
+1. `KnownTerms` (`known-terms.ts`) keeps the terms that each variable can still
+   have. Each pattern that was read rules some out. This builds no solutions, so it
+   can't multiply them.
+1. `readWithLookups()` (`read-with-lookups.ts`) then reads the rest. For each long
+   pattern it either looks up the quads with a known term as subject or object, or
+   lets the paused read go on by a page. It ends when every pattern is read, or one
+   has nothing left.
+1. The steps above join the whole block, with only the quads that were read.
+
+Which read comes next depends on the store:
+
+- **A `MemoryStore`** knows the size of each read, so `nextMemoryRead()`
+  (`next-read.ts`) takes the cheapest one, one after the other.
+- **Other stores** take a while to answer, so `readsTogether()`
+  (`reads-together.ts`) starts all reads that no other can make much shorter. The
+  quads that a pattern gave so far show how many a lookup would read again. If that
+  is half or more, the pattern is read on. `RunningReads` (`running-reads.ts`) keeps
+  the open reads, and the join plans again after each page of any of them. So no
+  read waits for one that it doesn't need. A pattern that could get terms from a
+  lookup waits for two pages at most, and then reads on whatever is running. A lookup
+  has no more terms than quads were read of the pattern, as a database can take a
+  request for each page of terms.
+
+`PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
+It never asks for a term twice at the same position, and never starts a paused read
+again. So a join never reads more than three times the quads of its patterns: once
+by subject, once by object, and once in full. A stream without `pause()` is closed
+instead, which can add its first 1,000 quads for each pattern.
+
+The rows are the same, but can come in another order. `explain()` without
+`analyze`, a custom `JoinCostEstimator`, `reorderPatterns: false`, property paths and
+the `WHERE` of an update of several operations still read every pattern in full.
+
+The reads are not one point in time, not even of a `MemoryStore`. An update that runs
+at the same time can show in one pattern and not in another. See the note on `EXISTS`
+in [Stage 4](#stage-4--execute-storage-scans--joins).
 
 ## Stage 4 — Execute (storage scans & joins)
 

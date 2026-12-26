@@ -101,11 +101,44 @@ fact of each pattern, however few it needs.
    Dropped: the estimate used the average group, so one large city among many
    small ones still broke it. A query that takes 83 ms on `main` ran into a 30
    second timeout.
-1. **Collect only the terms each variable can have, and join nothing early.** In
-   review.
+1. **Collect only the terms each variable can have, and join nothing early.** Kept.
+   It builds no rows, so it can't multiply them.
+1. **Choose lookups by a fixed cost, one read at a time.** Dropped. An object counted
+   as ten subjects. Ten patterns that needed the same large group read it seven
+   times: 144,924 quads instead of 20,916. Twelve lookups that `main` starts together
+   took 37 rounds of requests instead of 3.
+1. **Pause the reads, and let what they gave decide.** In review. A read stops after
+   1,000 quads and can go on. The quads so far show whether a lookup would read less.
+   No term is asked for twice, so a join reads at most three times the quads of its
+   patterns, whatever the data. Reads that don't need each other start together.
+1. **Read in rounds, and plan again when all reads of a round ended.** Dropped. One
+   lookup of many pages held up every other pattern. A chain of 8 patterns with
+   20,000 quads each took 66 rounds instead of 20. Now the join plans again after
+   each page, so no read waits for one that it doesn't need: 23 rounds.
+
+The scorecard now counts rounds too, for a store that answers all open requests at
+once. Four of its 59 cases stay worse than on `main`:
+
+- "A team of 1001" reads 1,040 quads instead of 1,021.
+- "Ten steps of one thing", "dense chain of 8" and "chain of 6 from one" take two
+  rounds more. The first took 10 instead of 2 before patterns that wait for long
+  began to read on.
+
+On D1, looking up a fact reads about twice as many rows as scanning it, so a group
+with half of all facts can cost more than a full read there. With 40% it already
+costs a quarter less.
+
+Lookups change the order of the joins, so they exposed weak spots in the planner.
+[#455](https://github.com/wazootech/sparql-engine/pull/455) fixed those.
+
+What stays worse: more, smaller requests, and up to 1,000 extra quads for each
+pattern whose stream can't pause. Twelve long patterns that lookups can't help take
+1.4 to 1.9 times as long, though they read the same quads.
 
 **Learned:** an average hides uneven data, so a limit has to hold on real counts.
-Test with one large group among many small ones.
+Test with one large group among many small ones. When a case gets slow, find out
+why before tuning a constant. Find a limit that can be proved, and count waiting as
+well as reading.
 
 ## 2026-12-24: let the store say whether narrow reads are cheap
 

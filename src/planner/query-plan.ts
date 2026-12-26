@@ -39,8 +39,11 @@ export interface PlannedPattern {
   graph?: string;
   /** One-based position across all visited groups. */
   order: number;
-  /** Candidate quads or property-path endpoint pairs before joining. */
-  matches: number;
+  /**
+   * Candidate quads or property-path endpoint pairs before joining, or null if
+   * `analyze` did not have to read the pattern.
+   */
+  matches: number | null;
   /** Paths have no cardinality model. */
   estimatedRows: number | null;
   /** Rows the group had after joining this pattern; only `analyze` counts them. */
@@ -86,7 +89,7 @@ export class PlanGroup {
     this.card = estimatedRows;
     this.record(
       entry,
-      entry.candidates.length,
+      entry.unread === true ? null : entry.candidates.length,
       Number.isFinite(estimatedRows) ? estimatedRows : null,
     );
   }
@@ -118,7 +121,7 @@ export class PlanGroup {
 
   private record(
     triple: Triple,
-    matches: number,
+    matches: number | null,
     estimatedRows: number | null,
     pathPairs = 0,
   ): void {

@@ -19,6 +19,8 @@ export interface BgpState {
   readonly dataset: RdfSource<RdfQuad>;
   readonly estimator: JoinCostEstimator;
   readonly reorderPatterns: boolean;
+  /** longPattern is how many quads make a pattern long (see LONG_PATTERN). */
+  readonly longPattern: number;
   readonly expressionEvaluator: ExpressionEvaluator;
 }
 

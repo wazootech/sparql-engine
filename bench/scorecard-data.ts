@@ -1,7 +1,8 @@
+import { dense, steps } from "./scorecard-chains.ts";
 import { DataFactory } from "@/term/public.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { each, type Fact } from "./scorecard-facts.ts";
-import { project, scattered } from "./scorecard-large-joins.ts";
+import { leads, project, scattered, wide } from "./scorecard-large-joins.ts";
 
 const { namedNode, literal, quad } = DataFactory;
 
@@ -59,6 +60,17 @@ function graphs(): Fact[] {
   ]);
 }
 
+/** queue has 5,000 people of one type, each before the next. */
+function queue(): Fact[] {
+  return [
+    ["h", "is", "T"],
+    ...each(5000, (index): Fact[] => [
+      [`x${index}`, "type", "T"],
+      [`x${index}`, "next", `x${index + 1}`],
+    ]),
+  ];
+}
+
 /** datasets builds each world of the scorecard. None of them is random. */
 export const datasets = {
   cities: () => friends(999, 4, (index) => `c${index % 5}`),
@@ -73,6 +85,7 @@ export const datasets = {
   page1001: () => typed(1001, 1),
   network,
   graphs,
+  queue,
   scattered: () =>
     scattered([
       [47_514, 1, 1],
@@ -91,10 +104,10 @@ export const datasets = {
       [709_807_334, 3, 1],
       [1_923_681_732, 1, 8],
     ]),
-  wide: () =>
-    each(3000, (index) =>
-      each(12, (name) => [[`x${index}`, `p${name}`, `v${name}_${index}`]]),
-    ),
+  wide,
+  leads,
+  steps,
+  dense,
   project20: () => project(20, 3, 1, 3000),
   project20only: () => project(20, 3, 1, 0),
   project300: () => project(300, 2, 0.3, 3000),

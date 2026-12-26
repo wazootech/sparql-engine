@@ -39,7 +39,9 @@ including nested groups and subqueries. It excludes final result construction
 and synchronous EXISTS probes. Scans and warnings inside `GRAPH` have the graph's
 name in `graph`. With `analyze: true` it runs the whole query, and
 adds `rows` to each pattern and `work` to the plan: `storeReads`, `quadsRead`
-and `rowsBuilt` of the request, `EXISTS` included. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
+and `rowsBuilt` of the request, `EXISTS` included. Then `matches` counts only what
+was read of a pattern, which can be what was looked up, and is `null` for a pattern
+that was not read. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 
 `execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to
@@ -510,6 +512,43 @@ pattern's stats in this order:
 Because stats only ever influence join **order** — never results — a store
 providing `estimateStats` (or not) is fully transparent to query output.
 
+## How a store is read for joins
+
+By default, a block of patterns makes one `match()` for each pattern, with its
+constants, and joins the results in memory. A store can offer to look up terms with
+an optional method (`MatchAnyHook` in `src/store/match-any-hook.ts`):
+
+```ts
+matchAny?(
+  subjects: Term[] | null,
+  predicate: Term | null,
+  objects: Term[] | null,
+  graph: Term | null,
+): Stream<Quad> | null;
+```
+
+It is `match()` with a list of subjects and of objects, where `null` stands for any.
+The engine uses it for a pattern with 1,000 quads or more, once other patterns leave
+at most 5,000 terms for its subject or object.
+
+- **What it gets:** each term once, never an empty list or a literal as a subject.
+  At most one list has several terms.
+- **What it returns:** every quad that matches, once. It may add quads that don't
+  match, or are in another graph, since the engine checks each.
+- **`null`:** the store would rather have the whole pattern read with `match()`.
+- **`pause()` and `resume()`:** to learn whether a pattern is long, the engine pauses
+  its stream at 1,000 quads, and may resume it later. A store that reads in pages
+  should ask for no further page while it is paused. The engine closes a stream
+  without these methods, and reads the pattern again if it needs all of it.
+- **`destroy()`:** the engine closes every stream that it doesn't read to its end. A
+  store should then stop reading.
+- **At the same time:** the engine opens several streams together, and does not
+  wait for one before it asks for the next.
+
+A database should answer in a few queries, not in one for each term. The method
+changes what is read, not the results. `MemoryStore` needs none, as the engine looks
+terms up in its indexes directly. The native build does not look for the method.
+
 ## How a store is read for EXISTS
 
 `EXISTS` and `NOT EXISTS` make one `match()` for each pattern inside them, with
@@ -581,7 +620,7 @@ Types:
 [`IriFunctionMap`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
 [`JoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts),
 [`PatternStats`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts),
-[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `MatchAnyHook`, `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
 [`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
 [`TurtleFormat`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts),
 [`TurtleWriterOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts).

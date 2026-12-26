@@ -7,14 +7,18 @@ import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import { joinInBestOrder } from "@/evaluator/join-in-best-order.ts";
 import { nextPattern } from "@/evaluator/next-pattern.ts";
+import { canLookUp } from "@/evaluator/pattern-start.ts";
+import { readWithLookups } from "@/evaluator/read-with-lookups.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import { PlanGroup } from "@/planner/query-plan.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 
 /**
  * evaluateWithReordering scans every pattern once, then joins them in the order
- * that joinInBestOrder plans, or that a custom estimator picks step by step. Both
- * need the full current result set, so each join materializes
+ * that joinInBestOrder plans, or that a custom estimator picks step by step. If the
+ * store can look up terms and a pattern is long, readWithLookups reads only the
+ * part of it that can join. Both need the full current result set, so each join
+ * materializes
  * here (the reordered path stays eager; the lazy chain applies to the
  * written-order path).
  * (Prior art: greedy selectivity-based BGP reordering and cost-based
@@ -32,10 +36,19 @@ export async function evaluateWithReordering(
   limits?: ExecutionLimits,
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
-  const remaining = await scanEntries(store, triplePatterns, limits);
   if (state.estimator.estimatorKind === "baseline") {
-    return joinInBestOrder(remaining, bindings, prebuiltIndex, group, limits);
+    // A plan lists the full size of every pattern, so explain reads them all.
+    // With `analyze` it does what execute does.
+    const lookUp =
+      (limits?.plan === undefined || limits.plan.work !== undefined) &&
+      canLookUp(store);
+    const long = state.longPattern;
+    const entries = lookUp
+      ? await readWithLookups(store, triplePatterns, bindings, long, limits)
+      : await scanEntries(store, triplePatterns, limits);
+    return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
   }
+  const remaining = await scanEntries(store, triplePatterns, limits);
   // A custom estimator is asked for the cost of each next join.
   const perEntryStats = await Promise.all(
     remaining.map((entry) => stats.statsFor(store, entry)),

@@ -214,6 +214,9 @@ const { patterns, work } = await engine.explain({
 - Each pattern gets `rows`, the rows its group had after joining it. Compare it
   with `estimatedRows`: a large difference means the planner guessed wrong. An
   `OPTIONAL` or subquery is a group of its own.
+- `matches` counts only the quads that were read. For a long pattern, those can be
+  the ones that the engine looked up. It is `null` if the engine didn't have to read
+  the pattern, because another one had nothing left.
 - `work.storeReads` and `work.quadsRead` say how often the engine asked the
   store, and how many quads it got. A database may read more rows than this.
 - `work.rowsBuilt` is what `maxRows` counts, so it is also the smallest
@@ -751,8 +754,11 @@ answer. Treat them as the operator's responsibility:
   scan O(bucket) instead of O(store), but the result materialization is
   inherent. Bind a selective subject, push FILTERs down, or use LIMIT — the
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
-  still pays the scan (streaming is tracked as
-  [#74](https://github.com/wazootech/sparql-engine/issues/74)).
+  still pays the scan
+  ([#445](https://github.com/wazootech/sparql-engine/issues/445)).
+- **Long patterns in a store of your own.** A join reads each pattern in full,
+  unless the store can look up terms. `MemoryStore` can, and others can offer
+  [`matchAny()`](docs/03-api-contracts.md#how-a-store-is-read-for-joins).
 - **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
   once per query, narrowed only by the constants written there. If one has
   neither a constant subject nor a constant object, and is not the only one,

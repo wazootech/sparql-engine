@@ -1,3 +1,4 @@
+import { peopleStore, tests } from "./budget-tests.ts";
 import { DataFactory } from "@/term/public.ts";
 import { MemoryStore as Store } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
@@ -5,27 +6,6 @@ import { appendFileSync } from "node:fs";
 import process from "node:process";
 
 const { namedNode, literal, quad } = DataFactory;
-
-interface BudgetTest {
-  name: string;
-  query: string;
-  /**
-   * Per-test ceiling in ms/iter on the GitHub Actions runner — the
-   * environment this gate actually runs in. Calibrate only from the MEDIAN
-   * of recent main-branch CI runs, at ~2.5-3x the median with headroom over
-   * the slowest observed run: the original chain ceiling came from one
-   * lucky-fast run, and a noise-slowed runner later red-gated at-parity
-   * code with it (PR #203 — the median gate below is the other half of the
-   * fix). Never calibrate locally; dev machines run ~3x faster than CI.
-   * A genuine ~3x regression still trips every row, and catastrophic ones
-   * (EXISTS per-probe re-indexing once hit ~480x) at any budget. Current
-   * ceilings derive from 14 Aug-2026 main runs (row medians 0.9-1.4 ms,
-   * observed maxima up to 2.8); fresher distributions accumulate in the
-   * job-summary JSON blocks this script appends on CI (see
-   * writeStepSummary below).
-   */
-  budgetMs: number;
-}
 
 const WARMUP_ITERATIONS = 5;
 
@@ -107,36 +87,6 @@ function writeStepSummary(rows: BudgetRow[]): void {
   );
 }
 
-const tests: BudgetTest[] = [
-  {
-    name: "BGP 2-pattern join",
-    query:
-      "SELECT ?s ?name WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?name . ?s <http://example.org/p> ?o }",
-    budgetMs: 3.5,
-  },
-  {
-    name: "Reorder chain join",
-    query:
-      "SELECT ?s WHERE { ?s <http://example.org/p1> ?o1 . ?o1 <http://example.org/p2> ?o2 }",
-    budgetMs: 2.5,
-  },
-  {
-    name: "EXISTS filter",
-    query:
-      "SELECT ?s WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?n " +
-      "FILTER EXISTS { ?s <http://example.org/p> ?o } }",
-    budgetMs: 3.0,
-  },
-  {
-    name: "Nested EXISTS filter",
-    query:
-      "SELECT ?s WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?n " +
-      "FILTER EXISTS { ?s <http://example.org/p1> ?o . " +
-      "FILTER EXISTS { ?o <http://example.org/p2> ?x } } }",
-    budgetMs: 4.0,
-  },
-];
-
 async function main() {
   const store = new Store();
   for (let i = 0; i < 100; i++) {
@@ -167,15 +117,20 @@ async function main() {
     );
   }
 
-  const engine = new WazooSparqlEngine({ store });
+  const shared = new WazooSparqlEngine({ store });
+  const engines = tests.map(({ people }) =>
+    people === undefined
+      ? shared
+      : new WazooSparqlEngine({ store: peopleStore(people) }),
+  );
 
   // Warm up every query before any timed round: lets V8 optimize the hot
   // path and pays the one-time EXISTS snapshot drain up front, so the timed
   // rounds are stable.
   console.log("Running performance regression budget checks...");
-  for (const test of tests) {
+  for (const [testIndex, test] of tests.entries()) {
     for (let i = 0; i < WARMUP_ITERATIONS; i++) {
-      await engine.execute({ query: test.query });
+      await engines[testIndex].execute({ query: test.query });
     }
   }
 
@@ -186,7 +141,7 @@ async function main() {
     for (const [testIndex, test] of tests.entries()) {
       const start = performance.now();
       for (let i = 0; i < MEASURED_ITERATIONS_PER_ROUND; i++) {
-        await engine.execute({ query: test.query });
+        await engines[testIndex].execute({ query: test.query });
       }
       const averageMs =
         (performance.now() - start) / MEASURED_ITERATIONS_PER_ROUND;

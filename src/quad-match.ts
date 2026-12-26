@@ -130,7 +130,7 @@ function memoryQuads(
 }
 
 /** resolveMatchGraph picks the graph argument for store.match / getQuads. */
-function resolveMatchGraph(
+export function resolveMatchGraph(
   store: RdfSource<RdfQuad>,
   g: RdfTerm | null,
 ): RdfTerm | null {

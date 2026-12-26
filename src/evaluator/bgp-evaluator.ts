@@ -18,6 +18,7 @@ import type { ExistsScan } from "@/evaluator/exists-scan.ts";
 import { ExistsReads } from "@/evaluator/exists-reads.ts";
 import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
+import { LONG_PATTERN } from "@/evaluator/pattern-start.ts";
 import {
   BaselineJoinCostEstimator,
   type JoinCostEstimator,
@@ -61,6 +62,9 @@ export interface BgpEvaluatorOptions extends ExpressionEvaluatorOptions {
    * (SPARQL 1.1 §18.2.2).
    */
   estimator?: JoinCostEstimator;
+
+  /** longPattern replaces LONG_PATTERN, so that tests can use little data. */
+  longPattern?: number;
 }
 
 /**
@@ -99,6 +103,7 @@ export class BgpEvaluator {
     this.state = {
       dataset: datasetStoreOf(this.store),
       reorderPatterns: options.reorderPatterns ?? true,
+      longPattern: options.longPattern ?? LONG_PATTERN,
       estimator: options.estimator ?? new BaselineJoinCostEstimator(),
       expressionEvaluator: new ExpressionEvaluator(options),
       evaluator: this,
