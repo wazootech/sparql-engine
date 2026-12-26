@@ -4,6 +4,7 @@ import { graphExists } from "@/graph-exists.ts";
 import { GraphScopedStore, namedGraphs } from "@/quad-store.ts";
 import { innerJoin } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
+import { planInGraph } from "@/evaluator/plan-in-graph.ts";
 import { prepareExists } from "@/evaluator/prepare-exists.ts";
 import { requireQuadGraph } from "@/term/quad-narrow.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
@@ -60,14 +61,16 @@ export async function evaluateGraph(
       store,
       requireQuadGraph(graphTerm),
     );
-    const inner = await evaluateGroup(
-      state,
-      innerPatterns,
-      [{}],
-      scopedStore,
-      stats,
-      baseIri,
-      limits,
+    const inner = await planInGraph(limits, graphTerm, () =>
+      evaluateGroup(
+        state,
+        innerPatterns,
+        [{}],
+        scopedStore,
+        stats,
+        baseIri,
+        limits,
+      ),
     );
     // Graph(IRI, P) is empty when the IRI names no graph of the dataset
     // (§18.6). Ask only once P has solutions, since most need a quad from it.
