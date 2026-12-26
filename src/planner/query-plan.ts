@@ -1,4 +1,4 @@
-import type { Triple, Term, TriplePredicate } from "@/parser/ast.ts";
+import type { Triple, Term } from "@/parser/ast.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
 import {
   fallbackStats,
@@ -8,7 +8,7 @@ import {
   boundVariables,
   estimatedJoinCost,
 } from "@/planner/join-order-search.ts";
-import { term } from "@/serialize/turtle-term.ts";
+import { patternText } from "@/planner/pattern-text.ts";
 
 /** QueryPlan describes scans in execution order without returning bindings. */
 export interface QueryPlan {
@@ -45,26 +45,6 @@ export interface PlannedPattern {
 export interface PlanWarning {
   code: "UNBOUND_PATTERN" | "CROSS_JOIN";
   pattern: string;
-}
-
-function display(value: TriplePredicate): string {
-  if ("pathType" in value) {
-    const operator = value.pathType;
-    const children = value.items.map((item) =>
-      "pathType" in item ? "(" + display(item) + ")" : display(item),
-    );
-    if (operator === "|" || operator === "/") return children.join(operator);
-    if (operator === "!" || operator === "^") return operator + children[0];
-    return children[0] + operator;
-  }
-  if (value.termType === "Variable") return "?" + value.value;
-  if (value.termType === "Quad")
-    return (
-      "<<( " +
-      [value.subject, value.predicate, value.object].map(display).join(" ") +
-      " )>>"
-    );
-  return term(value, new Map());
 }
 
 /** addVariables adds the variables of a term, with blank nodes and a triple term's. */
@@ -133,7 +113,7 @@ export class PlanGroup {
     estimatedRows: number | null,
   ): void {
     const { subject, predicate, object } = triple;
-    const pattern = [subject, predicate, object].map(display).join(" ");
+    const pattern = [subject, predicate, object].map(patternText).join(" ");
     const names = new Set<string>();
     addVariables(subject, names);
     addVariables(object, names);
