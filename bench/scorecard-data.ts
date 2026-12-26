@@ -96,11 +96,16 @@ function scattered(): Fact[] {
 }
 
 /**
- * project gives one project `size` tasks, and 3,000 others one task each. Things
+ * project gives one project `size` tasks, and each of the `others` one task. Things
  * a<kind>_<n> are linked to files of the large project: to each of them, or to the
  * given share.
  */
-function project(size: number, kinds: number, share: number): Fact[] {
+function project(
+  size: number,
+  kinds: number,
+  share: number,
+  others: number,
+): Fact[] {
   const task = (project: string, own: string, next: string): Fact[] => [
     [project, "task", `y${own}`],
     [`y${own}`, "file", `z${own}`],
@@ -113,8 +118,8 @@ function project(size: number, kinds: number, share: number): Fact[] {
     ...each(size, (index) =>
       task("large", `${index}`, `${(index + 1) % size}`),
     ),
-    ...each(3000, (index) =>
-      task(`p${index}`, `_${index}`, `_${(index + 1) % 3000}`),
+    ...each(others, (index) =>
+      task(`p${index}`, `_${index}`, `_${(index + 1) % others}`),
     ),
     ...each(kinds, (kind) => [
       ...each(size - 1, (thing) => [
@@ -126,7 +131,7 @@ function project(size: number, kinds: number, share: number): Fact[] {
           return [[`a${kind}_${thing}`, `on${kind}`, `z${file}`]];
         }),
       ]),
-      ...each(3000, (index): Fact[] => [
+      ...each(others, (index): Fact[] => [
         [`b${kind}_${index}`, `on${kind}`, `z_${index}`],
       ]),
     ]),
@@ -148,8 +153,9 @@ export const datasets = {
   network,
   graphs,
   scattered,
-  project20: () => project(20, 3, 1),
-  project300: () => project(300, 2, 0.3),
+  project20: () => project(20, 3, 1, 3000),
+  project20only: () => project(20, 3, 1, 0),
+  project300: () => project(300, 2, 0.3, 3000),
 };
 
 /** DatasetName names a world of the scorecard. */

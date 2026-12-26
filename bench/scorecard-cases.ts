@@ -50,6 +50,9 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   project20: {
     "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
   },
+  project20only: {
+    "only one project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
   project300: { "large project, 9 patterns": PROJECT },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",

@@ -220,6 +220,19 @@
       "rowsBuilt": 61
     }
   },
+  "only one project, 11 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 11,
+      "quadsRead": 1278,
+      "rowsBuilt": 418780
+    },
+    "stream": {
+      "storeReads": 11,
+      "quadsRead": 1278,
+      "rowsBuilt": 418780
+    }
+  },
   "large project, 9 patterns": {
     "answers": 0,
     "memory": {
