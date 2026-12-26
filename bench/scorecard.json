@@ -524,6 +524,27 @@
       "rounds": 3
     }
   },
+  "ten steps of one thing": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 10,
+      "quadsRead": 10,
+      "rowsBuilt": 10,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 10,
+      "quadsRead": 9901,
+      "rowsBuilt": 10,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 19,
+      "quadsRead": 9010,
+      "rowsBuilt": 10,
+      "rounds": 10
+    }
+  },
   "chain of 3 from one": {
     "answers": 1,
     "memory": {

@@ -121,3 +121,17 @@ export const LEADS = Array.from(
   (_, index) =>
     `:s${index} :in ?c${index} . ?p${index} :city ?c${index} . ?p${index} :lead ?p${index + 1}`,
 ).join(" . ");
+
+/** steps has ten kinds of steps of 1,100 things, just more than a request returns. */
+export function steps(): Fact[] {
+  return each(1100, (thing) =>
+    each(10, (step): Fact[] => [
+      [`t${step}_${thing}`, `step${step}`, `t${step + 1}_${thing}`],
+    ]),
+  );
+}
+
+/** STEPS follows all ten steps of one thing. */
+export const STEPS = each(10, (step) => [
+  `${step === 0 ? ":t0_1" : `?t${step}`} :step${step} ?t${step + 1}`,
+]).join(" . ");
