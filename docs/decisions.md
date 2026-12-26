@@ -40,8 +40,9 @@ clustered links:
 | Value counts, all orders                                  |    1.03 |     2 |
 | Value counts, and plan again after each join              |    1.02 |     2 |
 
-- **Kept:** the last one. On 104 other joins the finished engine built 1.01 times the
-  best, and twice at worst. `main` built 15 times at worst.
+- **Kept:** the last one, with groups joined apart (below). On 149 other joins the
+  finished engine built 0.99 to 1.00 times the rows of the best single order,
+  typically, and `main` 1.25.
 - **Only patterns that share a variable (#453):** replaced. It hid one symptom. The
   cause was the estimate, and one join got worse, from 21,257 rows to 126,262. That
   one now builds 11.
@@ -51,26 +52,29 @@ clustered links:
 - **Take any cheap step without a plan:** dropped. It indexed up to 22% fewer quads,
   but some joins built 8 to 43 times the best. A step that adds no rows is safe.
 - **Look only 3 joins ahead:** up to 12 times the best. Eight was as good as all.
+- **One order for patterns that share nothing:** dropped. Review found a join of 14
+  patterns with 103 times the rows of `main`. Finishing one group before the next was
+  worse still, as the rows of groups multiply in any order. Now each group is joined
+  apart, and they are combined at the end.
+- **Counting each value for each set of patterns:** dropped. Review found that a
+  star of 12 patterns took 3 times as long as on `main`. Values that occur equally
+  often everywhere are now counted as one, and it takes less than half as long.
 - **What it costs:** a second index on long patterns when few rows need them. Two
-  joins of a large project take 2.0 and 2.4 times as long, up to 20 ms more. Over
-  the scorecard, queries take 38% less time than on `main`.
+  joins of a large project take 1.6 and 2.0 times as long, up to 20 ms more. A join
+  with `EXISTS` can need 1.7 times the `maxRows`. Over the scorecard, queries take 24
+  to 37% less time than on `main`.
+- **What stays unsolved:** variables that depend on each other. Of 1,816 joins built
+  to break it, 41 built more rows than on `main`, once 7 times as many (258 to
+  1,806), and 1,132 built fewer. One passed a limit of 150,000 rows that `main` kept,
+  and 136 did the reverse.
 
 **Left:** dropping facts that can't join before joining would build 12% fewer rows
-than even the best order, typically. #446 does that while it reads.
+than even the best order, typically. #446 does part of that while it reads.
 
 **Learned:** measure the distance to the best possible result, not to the last
-version. `join-in-best-order.test.ts` does so in CI.
-
-## 2026-12-25: keep statistics with their pattern
-
-Kept. With more than eight patterns the planner takes one at a time, but it left
-the statistics of the patterns it took in the list. Every later choice then used
-the numbers of another pattern. Of 150 random joins of 9 or 10 patterns, the fix
-made 94 build fewer rows, often a thousand times fewer, and 10 build more: a good
-estimate can still be wrong.
-
-**Learned:** the scorecard needs blocks of more than eight patterns too, because
-they take another path through the planner.
+version. `join-in-best-order.test.ts` does so in CI. Then let someone else try to
+break it: random joins like the ones used while building showed neither the slow star
+nor the 103 times.
 
 ## 2026-12-25: judge changes by counts on a fixed scorecard
 

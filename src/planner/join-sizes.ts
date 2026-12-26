@@ -1,12 +1,17 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
+import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import {
   type JoinRelation,
-  patternRelation,
   rowsRelation,
   type ValueCounts,
 } from "@/planner/join-relation.ts";
-import type { QuadIndex } from "@/quad-index.ts";
+import { ValueProfiles } from "@/planner/value-profiles.ts";
+
+/** SharedVariable has the profiles of a variable, and the patterns they cover. */
+interface SharedVariable {
+  profiles: ValueProfiles;
+  patterns: number[];
+}
 
 /**
  * JoinSizes estimates how many rows a join gives, from how often each value
@@ -17,30 +22,30 @@ import type { QuadIndex } from "@/quad-index.ts";
  * city among many small ones from cities of equal size.
  */
 export class JoinSizes {
-  private rows: JoinRelation = rowsRelation([]);
-  private readonly patterns: JoinRelation[];
+  private rows: JoinRelation;
+  private readonly left: Set<number>;
   private readonly rowCounts = new Map<string, ValueCounts>();
-  private readonly patternCounts = new Map<string, ValueCounts>();
-  /** shares holds, by variable, the share of pairs that agree on it. */
-  private readonly shares = new Map<string, Map<string, number>>();
+  private readonly shared = new Map<string, SharedVariable>();
 
   constructor(
-    entries: ScanEntry[],
-    indexes: QuadIndex[],
+    private readonly patterns: JoinRelation[],
     rows: TermBinding[],
     private readonly limits?: ExecutionLimits,
   ) {
-    this.patterns = entries.map((entry, index) =>
-      patternRelation(entry, indexes[index]!),
-    );
-    this.startFrom(rows);
+    this.left = new Set(patterns.keys());
+    this.rows = rowsRelation(rows);
   }
 
-  /** startFrom replaces the rows that the remaining patterns join with. */
-  startFrom(rows: TermBinding[]): void {
+  /** joined replaces the rows by those after joining a pattern. */
+  joined(pattern: number, rows: TermBinding[]): void {
+    this.left.delete(pattern);
+    // Neither the old rows nor the new ones are in what is known about these.
+    for (const name of this.rows.variables) this.shared.delete(name);
+    for (const name of this.patterns[pattern]!.variables) {
+      this.shared.delete(name);
+    }
     this.rows = rowsRelation(rows);
     this.rowCounts.clear();
-    for (const name of this.rows.variables) this.shares.delete(name);
   }
 
   /** rowCount is the number of rows so far. */
@@ -48,9 +53,22 @@ export class JoinSizes {
     return this.rows.size;
   }
 
-  /** connects tells whether a pattern shares a variable with the rows so far. */
-  connects(pattern: number): boolean {
-    const { variables } = this.patterns[pattern]!;
+  /** hasOneEach tells whether no row can join with two quads of a pattern. */
+  hasOneEach(pattern: number): boolean {
+    const { size, variables } = this.patterns[pattern]!;
+    if (size <= 1) return true;
+    return [...variables].some((name) => {
+      if (!this.rows.variables.has(name) || this.countsOfRows(name).partial) {
+        return false;
+      }
+      return this.countsOf(pattern, name).distinct === size;
+    });
+  }
+
+  /** isCloseTo tells whether a pattern has one quad, or a variable of the rows. */
+  isCloseTo(pattern: number): boolean {
+    const { size, variables } = this.patterns[pattern]!;
+    if (size <= 1) return true;
     return [...variables].some((name) => this.rows.variables.has(name));
   }
 
@@ -66,58 +84,47 @@ export class JoinSizes {
       const users = joined.filter((index) =>
         this.patterns[index]!.variables.has(name),
       );
-      grown *= this.share(name, [...users, next]) / this.share(name, users);
-    }
-    return grown;
-  }
-
-  private share(name: string, joined: number[]): number {
-    const sides = joined.length + (this.rows.variables.has(name) ? 1 : 0);
-    if (sides < 2 || joined.length === 0) return 1;
-    const known = this.shares.get(name) ?? new Map<string, number>();
-    this.shares.set(name, known);
-    const key = joined.sort((left, right) => left - right).join();
-    let share = known.get(key);
-    if (share === undefined) {
-      share = this.countShare(name, joined);
-      known.set(key, share);
-    }
-    return share;
-  }
-
-  private countShare(name: string, joined: number[]): number {
-    const sides = joined.map((index) => this.countsOf(index, name));
-    let pairs = 1;
-    for (const index of joined) pairs *= this.patterns[index]!.size;
-    if (this.rows.variables.has(name)) {
-      sides.push(this.countsOfRows(name));
-      pairs *= this.rows.size;
-    }
-    // Every value of the join is in each side that always has one.
-    const smallest = sides
-      .filter(({ partial }) => !partial)
-      .reduce((best, side) => (side.distinct < best.distinct ? side : best));
-    this.limits?.countWork(smallest.distinct * sides.length);
-    let agreeing = 0;
-    for (const key of smallest.keys()) {
-      let product = 1;
-      for (const side of sides) {
-        product *= side.count(key);
-        if (product === 0) break;
+      if (users.length > 0) {
+        const { profiles, patterns } = this.sharedBy(name);
+        const sides = users.map((index) => patterns.indexOf(index));
+        grown *= profiles.growth(sides, patterns.indexOf(next)) / pattern.size;
+      } else if (this.rows.variables.has(name)) {
+        grown *= this.pairs(name, next) / this.rows.size / pattern.size;
       }
-      agreeing += product;
     }
-    return agreeing / pairs;
+    return Number.isNaN(grown) ? Number.POSITIVE_INFINITY : grown;
   }
 
-  private countsOf(index: number, name: string): ValueCounts {
-    const key = `${index} ${name}`;
-    let counts = this.patternCounts.get(key);
-    if (counts === undefined) {
-      counts = this.patterns[index]!.countsOf(name, this.limits);
-      this.patternCounts.set(key, counts);
+  /** pairs counts the pairs of a row and a quad that agree on a variable. */
+  private pairs(name: string, pattern: number): number {
+    const rows = this.countsOfRows(name);
+    const quads = this.countsOf(pattern, name);
+    const fewer = rows.partial || quads.distinct < rows.distinct ? quads : rows;
+    this.limits?.countWork(fewer.distinct);
+    let pairs = 0;
+    for (const key of fewer.keys()) pairs += rows.count(key) * quads.count(key);
+    return pairs;
+  }
+
+  private sharedBy(name: string): SharedVariable {
+    let shared = this.shared.get(name);
+    if (shared === undefined) {
+      const patterns = [...this.left].filter((index) =>
+        this.patterns[index]!.variables.has(name),
+      );
+      const sides = patterns.map((index) => this.countsOf(index, name));
+      const rows = this.rows.variables.has(name)
+        ? this.countsOfRows(name)
+        : undefined;
+      const profiles = new ValueProfiles(sides, rows, this.limits);
+      shared = { profiles, patterns };
+      this.shared.set(name, shared);
     }
-    return counts;
+    return shared;
+  }
+
+  private countsOf(pattern: number, name: string): ValueCounts {
+    return this.patterns[pattern]!.countsOf(name, this.limits);
   }
 
   private countsOfRows(name: string): ValueCounts {

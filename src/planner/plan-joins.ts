@@ -25,22 +25,32 @@ interface PartialPlan {
 }
 
 /**
- * planJoins returns the patterns to join next, in the order that is expected to
- * build the fewest rows. It extends the best partial plans by one pattern at a
- * time, and keeps one order for each set of patterns. With `all` it plans every
- * join instead of the next few.
+ * nextJoins returns the patterns to join before planning again, in order: those
+ * that can add no rows, or else the first of the best plan.
  */
-export function planJoins(
+export function nextJoins(
   patterns: number[],
   sizes: JoinSizes,
-  all = false,
   limits?: ExecutionLimits,
 ): number[] {
-  const cheap = all ? null : withoutGrowth(patterns, sizes);
-  if (cheap !== null) return [cheap];
-  const length = all ? patterns.length : Math.min(patterns.length, JOINS_AHEAD);
+  const safe = withoutGrowth(patterns, sizes);
+  if (safe.length > 0) return safe;
+  return searchOrder(patterns, sizes, JOINS_AHEAD, limits).slice(0, 1);
+}
+
+/**
+ * searchOrder returns the first `length` patterns of the order that is expected to
+ * build the fewest rows. It extends the best partial plans by one pattern at a
+ * time, and keeps one order for each set of patterns.
+ */
+export function searchOrder(
+  patterns: number[],
+  sizes: JoinSizes,
+  length: number,
+  limits?: ExecutionLimits,
+): number[] {
   let plans: PartialPlan[] = [{ order: [], size: sizes.rowCount, built: 0 }];
-  for (let step = 1; step <= length; step++) {
+  for (let step = 1; step <= Math.min(length, patterns.length); step++) {
     limits?.check();
     const longer = new Map<string, PartialPlan>();
     // All orders of every pattern end with the same rows.
@@ -49,10 +59,7 @@ export function planJoins(
       for (const pattern of patterns) {
         if (order.includes(pattern)) continue;
         const extended = [...order, pattern];
-        const set = extended
-          .slice()
-          .sort((left, right) => left - right)
-          .join();
+        const set = [...extended].sort((left, right) => left - right).join();
         const known = longer.get(set);
         const next =
           known?.size ?? (same ? 0 : sizes.grow(size, order, pattern));
@@ -69,20 +76,24 @@ export function planJoins(
 }
 
 /**
- * withoutGrowth returns the connected pattern that leaves the fewest rows, if it
- * adds none, or null. Such a join is a good next step whatever follows, and its
- * size is known from the real rows.
+ * withoutGrowth returns patterns that add no rows, the one that leaves the fewest
+ * first. Such a join is a good next step whatever follows. If no row can join with
+ * two quads of that one, all others like it follow, as they can't add rows either.
  */
-function withoutGrowth(patterns: number[], sizes: JoinSizes): number | null {
-  let best: number | null = null;
-  let fewest = Number.POSITIVE_INFINITY;
-  for (const pattern of patterns) {
-    if (!sizes.connects(pattern)) continue;
-    const size = sizes.grow(sizes.rowCount, [], pattern);
-    if (size < fewest) {
-      fewest = size;
-      best = pattern;
-    }
+function withoutGrowth(patterns: number[], sizes: JoinSizes): number[] {
+  const close = patterns
+    .filter((pattern) => sizes.isCloseTo(pattern))
+    .map((pattern) => ({
+      pattern,
+      size: sizes.grow(sizes.rowCount, [], pattern),
+    }))
+    .sort((left, right) => left.size - right.size);
+  const first = close[0];
+  if (first === undefined || first.size > sizes.rowCount) return [];
+  if (first.size === 0 || !sizes.hasOneEach(first.pattern)) {
+    return [first.pattern];
   }
-  return fewest <= sizes.rowCount ? best : null;
+  return close
+    .map(({ pattern }) => pattern)
+    .filter((pattern) => sizes.hasOneEach(pattern));
 }

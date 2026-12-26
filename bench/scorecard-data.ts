@@ -91,6 +91,10 @@ export const datasets = {
       [709_807_334, 3, 1],
       [1_923_681_732, 1, 8],
     ]),
+  wide: () =>
+    each(3000, (index) =>
+      each(12, (name) => [[`x${index}`, `p${name}`, `v${name}_${index}`]]),
+    ),
   project20: () => project(20, 3, 1, 3000),
   project20only: () => project(20, 3, 1, 0),
   project300: () => project(300, 2, 0.3, 3000),

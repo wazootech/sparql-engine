@@ -259,6 +259,32 @@
       "rowsBuilt": 901
     }
   },
+  "star of 12, one value each": {
+    "answers": 3000,
+    "memory": {
+      "storeReads": 12,
+      "quadsRead": 36000,
+      "rowsBuilt": 36000
+    },
+    "stream": {
+      "storeReads": 12,
+      "quadsRead": 36000,
+      "rowsBuilt": 36000
+    }
+  },
+  "star of 12 and nothing": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 13,
+      "quadsRead": 36000,
+      "rowsBuilt": 0
+    },
+    "stream": {
+      "storeReads": 13,
+      "quadsRead": 36000,
+      "rowsBuilt": 0
+    }
+  },
   "chain of 3 from one": {
     "answers": 1,
     "memory": {

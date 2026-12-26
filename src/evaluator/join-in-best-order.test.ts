@@ -78,7 +78,8 @@ test("joins build few more rows than in the best of all orders", async () => {
     const patterns = randomPatterns(random);
     const fewest = await fewestRows(store, patterns);
     const rows = await rowsBuilt(new WazooSparqlEngine({ store }), patterns);
-    assert.ok(rows >= fewest, `seed ${seed}: ${rows} beats every order`);
+    // Groups that share no variable are joined apart, which no order can do, so
+    // it can also build fewer.
     assert.ok(rows <= 2 * fewest + 20, `seed ${seed}: ${rows}, not ${fewest}`);
     built += rows;
     best += fewest;
@@ -114,6 +115,45 @@ test("the rest is planned again from the real rows", async () => {
   // 1, 1 and 2 rows before the 200 answers. Taking ?z before ?w builds 302.
   const rows = await rowsBuilt(new WazooSparqlEngine({ store }), patterns);
   assert.equal(rows, 204);
+});
+
+/** links gives each of 20 things of one letter a link to one of another. */
+function links(store: MemoryStore, from: string, name: string, to: string) {
+  for (let index = 0; index < 20; index++) {
+    store.addQuad(
+      quad(
+        namedNode(`urn:${from}${index}`),
+        namedNode(`urn:${name}`),
+        namedNode(`urn:${to}${index}`),
+      ),
+    );
+  }
+}
+
+test("groups that share no variable don't multiply until the end", async () => {
+  const store = new MemoryStore();
+  links(store, "a", "p", "b");
+  links(store, "b", "q", "c");
+  const engine = new WazooSparqlEngine({ store });
+  const patterns = ["?a <urn:p> ?b", "?b <urn:q> ?c"];
+  const others = ["?x <urn:p> ?y", "?y <urn:q> ?z"];
+  // 20 and 20 rows in each group, then the 400 answers.
+  assert.equal(await rowsBuilt(engine, [...patterns, ...others]), 480);
+  // A pattern on its own joins with the others at the end.
+  assert.equal(await rowsBuilt(engine, [...patterns, others[0]!]), 440);
+});
+
+test("a group without rows ends the join", async () => {
+  const store = new MemoryStore();
+  links(store, "a", "p", "b");
+  links(store, "b", "q", "c");
+  links(store, "d", "r", "e");
+  const engine = new WazooSparqlEngine({ store });
+  const patterns = ["?a <urn:p> ?b", "?b <urn:q> ?c"];
+  const none = ["<urn:d1> <urn:r> ?x", "?x <urn:p> ?y"];
+  assert.equal(await rowsBuilt(engine, [...patterns, ...none]), 1);
+  const missing = ["?x <urn:missing> ?y"];
+  assert.equal(await rowsBuilt(engine, [...patterns, ...missing]), 0);
 });
 
 test("explain without analyze shows an order and joins nothing", async () => {

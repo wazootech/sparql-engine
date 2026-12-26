@@ -203,19 +203,22 @@ and plans again after each join, not a static rewrite:
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
    (`entry.candidates.length`), never a heuristic estimate.
-3. `joinInBestOrder()` (`join-in-best-order.ts`) joins them in the order that is
-   expected to build the fewest rows. `JoinSizes` (`src/planner/join-sizes.ts`)
-   estimates the rows of a join from how often each value occurs in each pattern.
-   For one shared variable that is exact, also when a few values have most of the
-   quads. Several variables count as independent. The counts come from the same
-   index that the join probes (`src/quad-index.ts`), so planning builds few of its
-   own.
-4. `planJoins()` (`src/planner/plan-joins.ts`) first looks for a connected pattern
-   that adds no rows, and takes it. Otherwise it searches orders for the next eight
-   joins, and keeps the 16 best sets of patterns at each length.
-5. After each join it plans the rest again from the real rows, as no estimate can
-   see how variables depend on each other. `explain` without `analyze` joins
-   nothing, so it shows the order that the estimates alone give.
+3. `joinInBestOrder()` (`join-in-best-order.ts`) splits the patterns into groups
+   that share no variable (`src/planner/pattern-groups.ts`), as their rows multiply
+   in any order. Each group is joined apart (`group-join.ts`), starting with the
+   smallest next join. A group without rows ends the join. The groups are combined
+   at the end.
+4. `JoinSizes` (`src/planner/join-sizes.ts`) estimates the rows of a join from how
+   often each value occurs in each pattern. For one shared variable that is exact,
+   also when a few values have most of the quads. Several variables count as
+   independent. The counts come from the index that the join probes
+   (`src/quad-index.ts`).
+5. `nextJoins()` (`src/planner/plan-joins.ts`) first takes connected patterns that
+   add no rows. Otherwise it searches orders for the next eight joins, and keeps the
+   16 best sets of patterns at each length. After each join the rest is planned again
+   from the real rows, as no estimate can see how variables depend on each other.
+   `explain` without `analyze` joins nothing, so it shows the order that the
+   estimates alone give.
 6. An injected custom `JoinCostEstimator` (`WazooSparqlEngineOptions.estimator`)
    is asked for the cost of each next join instead (`nextPattern`,
    `src/evaluator/next-pattern.ts`). It gets each pattern's `PatternStatistics`

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
+import { patternRelation } from "@/planner/join-relation.ts";
 import { JoinSizes } from "@/planner/join-sizes.ts";
-import { planJoins } from "@/planner/plan-joins.ts";
+import { nextJoins, searchOrder } from "@/planner/plan-joins.ts";
 import { buildQuadIndex } from "@/quad-index.ts";
 import { DataFactory } from "@/term/public.ts";
 
@@ -24,8 +25,10 @@ function entry(from: string, to: string, pairs: string[]): ScanEntry {
 }
 
 function sizesOf(entries: ScanEntry[], rows: TermBinding[] = [{}]) {
-  const indexes = entries.map(({ candidates }) => buildQuadIndex(candidates));
-  return new JoinSizes(entries, indexes, rows);
+  const patterns = entries.map((item) =>
+    patternRelation(item, buildQuadIndex(item.candidates)),
+  );
+  return new JoinSizes(patterns, rows);
 }
 
 const lives = entry("a", "city", ["u1 big", "u2 big", "u3 big", "u4 small"]);
@@ -43,9 +46,9 @@ test("JoinSizes multiplies patterns that share nothing", () => {
 });
 
 test("JoinSizes counts the rows so far, and new rows after them", () => {
-  const sizes = sizesOf([lives], [{ city: iri("big") }]);
+  const sizes = sizesOf([lives, lives2], [{ city: iri("big") }]);
   assert.equal(sizes.grow(sizes.rowCount, [], 0), 3);
-  sizes.startFrom([{ city: iri("small") }, { city: iri("none") }]);
+  sizes.joined(1, [{ city: iri("small") }, { city: iri("none") }]);
   assert.equal(sizes.grow(sizes.rowCount, [], 0), 1);
 });
 
@@ -59,7 +62,7 @@ test("JoinSizes counts only quads that agree on a repeated variable", () => {
   assert.equal(sizes.grow(sizes.rowCount, [], 0), 1);
 });
 
-test("planJoins looks further than the smallest pattern", () => {
+test("searchOrder looks further than the smallest pattern", () => {
   // The third pattern is smallest, but shares nothing with the others.
   const pairs = (count: number, name: string) =>
     Array.from({ length: count }, (_, index) => `${name}${index} ${name}`);
@@ -69,5 +72,43 @@ test("planJoins looks further than the smallest pattern", () => {
     entry("c", "d", pairs(5, "z")),
   ];
   // No one shares a city, so joining the first two leaves nothing.
-  assert.deepEqual(planJoins([0, 1, 2], sizesOf(entries)), [0, 1, 2]);
+  assert.deepEqual(searchOrder([0, 1, 2], sizesOf(entries), 3), [0, 1, 2]);
+});
+
+test("JoinSizes forgets the old rows' variables", () => {
+  const entries = [lives, lives2, entry("x", "y", ["a b"])];
+  const sizes = sizesOf(entries, [{ city: iri("none") }, { x: iri("a") }]);
+  sizes.grow(4, [0], 1);
+  sizes.joined(2, [{ x: iri("a") }]);
+  assert.equal(sizes.grow(4, [0], 1), 9);
+});
+
+test("JoinSizes stays finite for a hundred patterns", () => {
+  const pairs = Array.from(
+    { length: 1000 },
+    (_, index) => `x${index % 10} ${index}`,
+  );
+  const entries = Array.from({ length: 100 }, (_, index) =>
+    entry("x", `o${index}`, pairs),
+  );
+  const sizes = sizesOf(entries);
+  const joined = entries.map((_, index) => index).slice(0, 99);
+  assert.ok(Math.abs(sizes.grow(1, joined, 99) - 100) < 1e-6);
+});
+
+test("nextJoins sees a bad join that is several steps away", () => {
+  // With 0 the first four joins are smaller, and the fifth is large.
+  const sizes = {
+    rowCount: 1,
+    isCloseTo: () => false,
+    hasOneEach: () => false,
+    grow: (_size: number, joined: readonly number[], next: number) => {
+      if (next !== 0 && !joined.includes(0)) return 3;
+      return joined.length < 4 ? 2 : 900;
+    },
+  };
+  assert.deepEqual(
+    nextJoins([0, 1, 2, 3, 4, 5], sizes as unknown as JoinSizes),
+    [1],
+  );
 });

@@ -13,6 +13,12 @@ const PROJECT =
   ":me :works ?p . ?p :task ?y . ?y :file ?z . ?y :state ?s . ?z :wants ?s . ?a0 :tag :t0 . ?a0 :on0 ?z . ?a1 :tag :t1 . ?a1 :on1 ?z";
 const TEAM = "?x :s1 :a1 . ?x :e ?a";
 
+/** star asks for `size` properties of the same thing. */
+const star = (size: number) =>
+  Array.from({ length: size }, (_, index) => `?x :p${index} ?v${index}`).join(
+    " . ",
+  );
+
 /** patterns holds the bodies of SELECT * queries, by world. */
 const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   cities: {
@@ -58,6 +64,10 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "only one project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
   },
   project300: { "large project, 9 patterns": PROJECT },
+  wide: {
+    "star of 12, one value each": star(12),
+    "star of 12 and nothing": `${star(12)} . ?x :none ?z`,
+  },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":
