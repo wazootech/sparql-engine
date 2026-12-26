@@ -91,7 +91,22 @@ test("analyze looks up terms of a long pattern as execute does", async () => {
   const { patterns } = await new WazooSparqlEngine({ store }).explain({
     query,
   });
-  assert.equal(Math.max(...patterns.map((it) => it.matches)), 1200);
+  assert.equal(Math.max(...patterns.map((it) => it.matches ?? 0)), 1200);
+});
+
+test("analyze says which patterns it did not read", async () => {
+  const store = new MemoryStore();
+  for (let index = 0; index < 1200; index++) {
+    store.addQuad(quad(iri("p" + index), iri("name"), iri("n" + index)));
+  }
+  const query = "SELECT * { <urn:me> <urn:knows> ?p . ?p <urn:name> ?n }";
+  const engine = new WazooSparqlEngine({ store });
+  const { patterns } = await engine.explain({ query, analyze: true });
+  const matches = patterns.map((it) => [it.pattern, it.matches]);
+  assert.deepEqual(matches.sort(), [
+    ["<urn:me> <urn:knows> ?p", 0],
+    ["?p <urn:name> ?n", null],
+  ]);
 });
 
 test("analyze lists every pattern of a join without solutions", async () => {

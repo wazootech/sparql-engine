@@ -372,7 +372,7 @@
     },
     "lookup": {
       "storeReads": 8,
-      "quadsRead": 4978,
+      "quadsRead": 3978,
       "rowsBuilt": 0,
       "rounds": 2
     }
@@ -435,7 +435,7 @@
     },
     "lookup": {
       "storeReads": 13,
-      "quadsRead": 65618,
+      "quadsRead": 66618,
       "rowsBuilt": 901,
       "rounds": 30
     }
@@ -560,10 +560,10 @@
       "rounds": 10
     },
     "lookup": {
-      "storeReads": 19,
-      "quadsRead": 50050,
-      "rowsBuilt": 0,
-      "rounds": 26
+      "storeReads": 13,
+      "quadsRead": 78550,
+      "rowsBuilt": 10000,
+      "rounds": 12
     }
   },
   "chain of 3 from one": {
@@ -603,9 +603,9 @@
     },
     "lookup": {
       "storeReads": 9,
-      "quadsRead": 6006,
+      "quadsRead": 9006,
       "rowsBuilt": 6,
-      "rounds": 6
+      "rounds": 8
     }
   },
   "tree of 9 from one": {
@@ -624,9 +624,9 @@
     },
     "lookup": {
       "storeReads": 9,
-      "quadsRead": 3007,
+      "quadsRead": 4007,
       "rowsBuilt": 9,
-      "rounds": 5
+      "rounds": 6
     }
   },
   "chain of 4, all long": {

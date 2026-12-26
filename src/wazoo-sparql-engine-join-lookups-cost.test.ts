@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import type { Lookup } from "@/evaluator/match-terms.ts";
 import { PatternSource } from "@/evaluator/pattern-source.ts";
 import type {
   RdfQuad,
@@ -258,7 +259,11 @@ test("no stream is opened once a limit is reached", async () => {
     predicate: iri("p"),
     object: DataFactory.variable("o"),
   };
-  const source = new PatternSource(store, pattern, limits);
-  await assert.rejects(source.lookUp("subject", [iri("a")]), /limit/);
+  const source = new PatternSource(store, pattern, 1000, limits);
+  const lookup: Lookup = { position: "subject", terms: [iri("a")] };
+  await assert.rejects(
+    source.lookups.lookUp(lookup, () => {}),
+    /limit/,
+  );
   assert.equal(opened, false);
 });

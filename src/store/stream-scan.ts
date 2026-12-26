@@ -1,17 +1,11 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { PatternConstants } from "@/evaluator/match-terms.ts";
+import {
+  type Lookup,
+  openLookup,
+  type PatternConstants,
+} from "@/evaluator/match-terms.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
-import type { QuadEventSource } from "@/store/quad-event-source.ts";
-
-/**
- * PausableSource is a stream that may have pause(), resume() and destroy(), as
- * those of Node do. RDF/JS requires none of them.
- */
-type PausableSource = QuadEventSource & {
-  pause?: () => unknown;
-  resume?: () => unknown;
-  destroy?: () => unknown;
-};
+import type { PausableSource } from "@/store/quad-event-source.ts";
 
 /** Waiting is the caller that waits for quads. */
 interface Waiting {
@@ -29,6 +23,10 @@ export class StreamScan {
   public quads: RdfQuad[] = [];
   /** done tells whether the stream has no more. */
   public done = false;
+  /** declined tells that the store does not want to do this lookup. */
+  public declined = false;
+  /** onPage is called after each page of quads. */
+  public onPage: (() => void) | null = null;
 
   private most = 0;
   private stream: PausableSource | null = null;
@@ -42,6 +40,8 @@ export class StreamScan {
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
     private readonly constants: PatternConstants,
+    private readonly lookup: Lookup | null,
+    private readonly page: number,
     private readonly limits?: ExecutionLimits,
   ) {}
 
@@ -66,14 +66,14 @@ export class StreamScan {
       this.waiting = { resolve, reject };
       if (this.stream !== null) {
         this.stream.resume?.();
-        return;
+      } else {
+        if (this.quads.length > 0) {
+          // It could not pause before, so it can't now.
+          this.quads = [];
+          this.most = Number.POSITIVE_INFINITY;
+        }
+        this.start();
       }
-      if (this.quads.length > 0) {
-        // It could not pause before, so it can't now.
-        this.quads = [];
-        this.most = Number.POSITIVE_INFINITY;
-      }
-      this.start();
     });
     return this.reading;
   }
@@ -91,12 +91,16 @@ export class StreamScan {
   private start(): void {
     this.limits?.countScan();
     const { subject, predicate, object, graph } = this.constants;
-    const stream = this.store.match(
-      subject,
-      predicate,
-      object,
-      graph,
-    ) as unknown as PausableSource;
+    const opened =
+      this.lookup === null
+        ? this.store.match(subject, predicate, object, graph)
+        : openLookup(this.store, this.constants, this.lookup);
+    if (opened === null) {
+      this.declined = this.done = true;
+      this.settle()?.resolve();
+      return;
+    }
+    const stream = opened as unknown as PausableSource;
     this.stream = stream;
     this.limits?.signal?.addEventListener("abort", this.onAbort);
     stream.on("data", (quad: RdfQuad) => {
@@ -113,6 +117,8 @@ export class StreamScan {
       this.quads.push(quad);
       if (this.quads.length >= this.most) {
         this.stop(stream);
+      } else if (this.quads.length % this.page === 0) {
+        this.onPage?.();
       }
     });
     stream.on("end", () => {

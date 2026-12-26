@@ -224,8 +224,8 @@ looking terms up gives the rows of reading every pattern in full.
 `src/wazoo-sparql-engine-join-lookups.test.ts` lists the exact reads, and its `-cost`
 sibling checks that lookups never multiply the rows of a join. The `-rounds` sibling
 checks which reads run together, that no term is read twice, and that every paused
-read is closed. Set
-`JOIN_LOOKUP_RUNS` for more cases.
+read is closed. `src/evaluator/read-with-lookups.test.ts` checks how reads wait for
+each other. Set `JOIN_LOOKUP_RUNS` for more cases.
 
 `test/fuzz/exists-snapshot.test.ts` generates datasets and queries with `EXISTS`
 in every clause (`exists-arbitrary.ts`). It checks that a store with only

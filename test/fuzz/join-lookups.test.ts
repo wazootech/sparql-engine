@@ -100,6 +100,18 @@ function lookingUp(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
   };
 }
 
+/** decliningLong is the same store, which declines to look up two terms or more. */
+function decliningLong(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
+  const store = lookingUp(memory);
+  return {
+    ...store,
+    matchAny: (some, predicate, others, graph) =>
+      Math.max(some?.length ?? 0, others?.length ?? 0) > 1
+        ? null
+        : (store.matchAny?.(some, predicate, others, graph) ?? null),
+  };
+}
+
 /** withoutPause is the same store, with streams that can only be closed. */
 function withoutPause(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
   const store = lookingUp(memory);
@@ -131,6 +143,7 @@ test("joins give the same rows with and without lookups", async () => {
         memory,
         lookingUp(memory),
         withoutPause(memory),
+        decliningLong(memory),
         declining,
       ]) {
         assert.deepEqual(await rows(store, query, long), expected);

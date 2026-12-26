@@ -46,7 +46,7 @@ const cannotPause = () =>
 
 test("a scan reads on where it paused", async () => {
   const { store, streams } = watched();
-  const scan = new StreamScan(store, constants);
+  const scan = new StreamScan(store, constants, null, 1000);
   await scan.readTo(4);
   assert.equal(scan.quads.length, 4);
   await scan.readTo(3);
@@ -65,7 +65,7 @@ test("a scan reads on where it paused", async () => {
 
 test("callers that ask at the same time share one read", async () => {
   const { store, streams } = watched();
-  const scan = new StreamScan(store, constants);
+  const scan = new StreamScan(store, constants, null, 1000);
   await Promise.all([scan.readTo(3), scan.readTo(6)]);
   assert.equal(scan.quads.length, 6);
   assert.equal(streams.length, 1);
@@ -73,7 +73,7 @@ test("callers that ask at the same time share one read", async () => {
 
 test("a stream that cannot pause is closed, and then read in full", async () => {
   const { store, streams } = watched(cannotPause as () => Watched);
-  const scan = new StreamScan(store, constants);
+  const scan = new StreamScan(store, constants, null, 1000);
   await scan.readTo(4);
   assert.equal(streams[0].closed, true);
   await scan.readTo(5);
@@ -83,13 +83,13 @@ test("a stream that cannot pause is closed, and then read in full", async () => 
 
 test("close, a limit, an abort and an error end a paused scan", async () => {
   const closing = watched();
-  const closed = new StreamScan(closing.store, constants);
+  const closed = new StreamScan(closing.store, constants, null, 1000);
   await closed.readTo(4);
   closed.close();
   assert.equal(closing.streams[0].closed, true);
 
   const limiting = watched();
-  const limited = new StreamScan(limiting.store, constants, {
+  const limited = new StreamScan(limiting.store, constants, null, 1000, {
     countScan: () => {},
     countScannedQuad: () => {
       if (limited.quads.length === 6) throw new Error("limit");
@@ -106,13 +106,13 @@ test("close, a limit, an abort and an error end a paused scan", async () => {
     signal: controller.signal,
     defaultTimeoutMs: 1000,
   });
-  const aborted = new StreamScan(aborting.store, constants, limits);
+  const aborted = new StreamScan(aborting.store, constants, null, 1000, limits);
   await aborted.readTo(4);
   controller.abort();
   assert.equal(aborting.streams[0].closed, true);
 
   const failing = watched();
-  const failed = new StreamScan(failing.store, constants);
+  const failed = new StreamScan(failing.store, constants, null, 1000);
   await failed.readTo(4);
   failing.streams[0].emit("error", new Error("lost"));
   await assert.rejects(failed.readTo(8), /lost/);

@@ -1,10 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type {
-  RdfQuad,
-  RdfSource,
-  RdfStream,
-  RdfTerm,
-} from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 
 /**
  * Native builds never call this: matchQuads resolves through MemoryStore only.
@@ -32,15 +27,5 @@ export function anyQuadViaStream(
 ): Promise<boolean> {
   throw new Error(
     "anyQuadViaStream requires a MemoryStore-backed source in native builds",
-  );
-}
-
-/** drainStream is never called in native builds, like matchQuadsViaStream. */
-export function drainStream(
-  _open: () => RdfStream<RdfQuad> | null,
-  _limits?: ExecutionLimits,
-): Promise<RdfQuad[] | null> {
-  throw new Error(
-    "drainStream requires a MemoryStore-backed source in native builds",
   );
 }

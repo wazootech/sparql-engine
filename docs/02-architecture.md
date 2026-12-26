@@ -278,10 +278,10 @@ A join that needs a few facts should not read every fact that a pattern matches.
 1. `KnownTerms` (`known-terms.ts`) keeps the terms that each variable can still
    have. Each pattern that was read rules some out. This builds no solutions, so it
    can't multiply them.
-1. `readWithLookups()` (`read-with-lookups.ts`) then reads the rest in rounds. For
-   each long pattern it either looks up the quads with a known term as subject or
-   object, or lets the paused read go on. It ends when every pattern is read, or
-   one has nothing left.
+1. `readWithLookups()` (`read-with-lookups.ts`) then reads the rest. For each long
+   pattern it either looks up the quads with a known term as subject or object, or
+   lets the paused read go on by a page. It ends when every pattern is read, or one
+   has nothing left.
 1. The steps above join the whole block, with only the quads that were read.
 
 Which read comes next depends on the store:
@@ -291,15 +291,16 @@ Which read comes next depends on the store:
 - **Other stores** take a while to answer, so `readsTogether()`
   (`reads-together.ts`) starts all reads that no other can make much shorter. The
   quads that a pattern gave so far show how many a lookup would read again. If that
-  is half or more, the pattern is read on, twice as far each time. After two rounds,
-  the patterns that still wait read on too, one page a round. So a long chain of
-  lookups takes only a few rounds more than reading everything at once.
+  is half or more, the pattern is read on. `RunningReads` (`running-reads.ts`) keeps
+  the open reads, and the join plans again after each page of any of them. So no
+  read waits for one that it doesn't need. A pattern that could get terms from a
+  lookup waits for two pages at most, and then reads on whatever is running.
 
 `PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
 It never asks for a term twice at the same position, and never starts a paused read
 again. So a join never reads more than three times the quads of its patterns: once
 by subject, once by object, and once in full. A stream without `pause()` is closed
-instead, which can add its first 1,000 quads.
+instead, which can add its first 1,000 quads for each pattern.
 
 The rows are the same, but can come in another order. `explain()` without
 `analyze`, a custom `JoinCostEstimator`, `reorderPatterns: false`, property paths and

@@ -111,14 +111,18 @@ fact of each pattern, however few it needs.
    1,000 quads and can go on. The quads so far show whether a lookup would read less.
    No term is asked for twice, so a join reads at most three times the quads of its
    patterns, whatever the data. Reads that don't need each other start together.
+1. **Read in rounds, and plan again when all reads of a round ended.** Dropped. One
+   lookup of many pages held up every other pattern. A chain of 8 patterns with
+   20,000 quads each took 66 rounds instead of 20. Now the join plans again after
+   each page, so no read waits for one that it doesn't need: 23 rounds.
 
 The scorecard now counts rounds too, for a store that answers all open requests at
-once. Two of its 58 cases stay worse than on `main`:
+once. Four of its 59 cases stay worse than on `main`:
 
 - "A team of 1001" reads 1,040 quads instead of 1,021.
-- "Ten steps of one thing" takes 4 rounds instead of 2. It took 10 before patterns
-  that wait for long began to read on, which costs 0.8% more quads in all cases
-  together. Reading on from the first round would cost 7%.
+- "Ten steps of one thing", "dense chain of 8" and "chain of 6 from one" take two
+  rounds more. The first took 10 instead of 2 before patterns that wait for long
+  began to read on.
 
 On D1, looking up a fact reads about twice as many rows as scanning it, so a group
 with half of all facts can cost more than a full read there. With 40% it already

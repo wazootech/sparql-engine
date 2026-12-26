@@ -1,7 +1,10 @@
-import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
+import type {
+  RdfQuad,
+  RdfSource,
+  RdfStream,
+  RdfTerm,
+} from "@/parser/rdf-terms.ts";
 import { datasetStoreOf } from "@/quad-store.ts";
-import { drainStream } from "@/quad-store-stream.ts";
 import { matchAnyViaStore } from "@/store/match-any.ts";
 import { sameRdfTerm } from "@/term/mod.ts";
 
@@ -16,38 +19,40 @@ export interface PatternConstants {
   readonly graph: RdfTerm;
 }
 
+/** Lookup is the known terms of one position of a pattern. */
+export interface Lookup {
+  readonly position: Position;
+  readonly terms: RdfTerm[];
+}
+
 /**
- * matchTerms asks a store with matchAny() for the quads of a pattern that have one
- * of the terms at a position. It gives null if the store declines.
+ * openLookup asks a store with matchAny() for the quads of a pattern that have one
+ * of the terms of a lookup. It gives null if the store declines.
  */
-export async function matchTerms(
+export function openLookup(
   store: RdfSource<RdfQuad>,
   { subject, predicate, object, graph }: PatternConstants,
-  position: Position,
-  terms: RdfTerm[],
-  limits?: ExecutionLimits,
-): Promise<RdfQuad[] | null> {
-  const quads = await drainStream(
-    () =>
-      matchAnyViaStore(
-        datasetStoreOf(store),
-        position === "subject" ? terms : listOf(subject),
-        predicate,
-        position === "object" ? terms : listOf(object),
-        graph,
-      ),
-    limits,
+  { position, terms }: Lookup,
+): RdfStream<RdfQuad> | null {
+  return matchAnyViaStore(
+    datasetStoreOf(store),
+    position === "subject" ? terms : listOf(subject),
+    predicate,
+    position === "object" ? terms : listOf(object),
+    graph,
   );
-  if (quads === null) {
-    return null;
-  }
-  // The store may add quads, and nothing after this checks the constants.
-  return quads.filter(
-    (quad) =>
-      isOrAny(subject, quad.subject) &&
-      isOrAny(predicate, quad.predicate) &&
-      isOrAny(object, quad.object) &&
-      sameRdfTerm(graph, quad.graph),
+}
+
+/** hasConstants tells whether a quad has the constants of a pattern. */
+export function hasConstants(
+  { subject, predicate, object, graph }: PatternConstants,
+  quad: RdfQuad,
+): boolean {
+  return (
+    isOrAny(subject, quad.subject) &&
+    isOrAny(predicate, quad.predicate) &&
+    isOrAny(object, quad.object) &&
+    sameRdfTerm(graph, quad.graph)
   );
 }
 

@@ -1,6 +1,7 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { KnownTerms } from "@/evaluator/known-terms.ts";
+import { narrowBlock } from "@/evaluator/narrow-block.ts";
 import { type NextRead, nextMemoryRead } from "@/evaluator/next-read.ts";
 import {
   entryOf,
@@ -9,22 +10,9 @@ import {
   startPatterns,
 } from "@/evaluator/pattern-start.ts";
 import { readsTogether } from "@/evaluator/reads-together.ts";
-import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
+import { type FinishedRead, RunningReads } from "@/evaluator/running-reads.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
-
-/**
- * MOST_ROUNDS is how often one pattern is narrowed after a read. A ring of patterns
- * could otherwise rule out one term at a time.
- */
-const MOST_ROUNDS = 2;
-
-/**
- * NARROWING_COST is how many quads reading in memory costs as little as narrowing
- * one. A pattern that is not that much shorter than those left to read can't save
- * more than it costs.
- */
-const NARROWING_COST = 5;
 
 /**
  * readWithLookups reads the patterns of a block, and of the long ones only the
@@ -51,96 +39,73 @@ export async function readWithLookups(
   long: number,
   limits?: ExecutionLimits,
 ): Promise<ScanEntry[]> {
-  let block = openPatterns(store, patterns, limits);
+  let block = openPatterns(store, patterns, long, limits);
   try {
     block = await startPatterns(store, block, long, limits);
     const known = new KnownTerms(bindings, limits);
+    const running = new RunningReads();
     let isNew = block.map(({ entry }) => entry !== null);
-    let round = 0;
     while (block.some(({ entry }) => entry === null)) {
       narrowBlock(block, isNew, known);
       if (bindings.length === 0 || block.some(isEmpty)) {
         break;
       }
-      const reads =
-        block[0].source.size === null
-          ? readsTogether(block, known, ++round)
-          : [nextMemoryRead(block, known)];
+      for (const next of nextReads(block, known, running)) {
+        const { source } = block[next.index];
+        running.start(next, (onPage) => readOne(source, next, onPage));
+      }
       const before = block;
-      const found = await Promise.all(
-        reads.map((read) => readOne(before[read.index], read)),
-      );
-      block = before.map(({ pattern, source, entry }, index) => {
-        const at = reads.findIndex((read) => read.index === index);
-        const candidates = found[at] ?? source.whole;
-        return entry !== null || candidates === null
-          ? before[index]
-          : { pattern, source, entry: entryOf(pattern, { candidates }) };
-      });
+      block = withFinished(before, await running.next());
       isNew = block.map((start, index) => start !== before[index]);
     }
   } finally {
     for (const { source } of block) source.close();
   }
   return block.map(
-    ({ pattern, entry }) => entry ?? entryOf(pattern, { candidates: [] }),
+    ({ pattern, entry }) =>
+      entry ?? { ...entryOf(pattern, { candidates: [] }), unread: true },
   );
 }
 
-/** readOne looks up terms, or lets the scan of the pattern go on. */
+/** nextReads picks the reads that can start now. */
+function nextReads(
+  block: PatternStart[],
+  known: KnownTerms,
+  running: RunningReads,
+): NextRead[] {
+  return block[0].source.size === null
+    ? readsTogether(block, known, running)
+    : [nextMemoryRead(block, known)];
+}
+
+/** readOne looks up terms, or lets the scan of the pattern go on by a page. */
 async function readOne(
-  { source }: PatternStart,
-  { lookup, most }: NextRead,
+  source: PatternStart["source"],
+  { lookup }: NextRead,
+  onPage: () => void,
 ): Promise<RdfQuad[] | null> {
   if (lookup !== null) {
-    return await source.lookUp(lookup.position, lookup.terms);
+    return await source.lookups.lookUp(lookup, onPage);
   }
-  await source.readTo(most);
+  await source.readPage();
   return source.whole;
+}
+
+/** withFinished gives the patterns of a block the quads that were read for them. */
+function withFinished(
+  block: PatternStart[],
+  finished: FinishedRead[],
+): PatternStart[] {
+  return block.map((start, index): PatternStart => {
+    const { pattern, source, entry } = start;
+    const read = finished.find((one) => one.index === index);
+    const candidates = read?.candidates ?? source.whole;
+    return entry !== null || candidates === null
+      ? start
+      : { pattern, source, entry: entryOf(pattern, { candidates }) };
+  });
 }
 
 function isEmpty({ entry }: PatternStart): boolean {
   return entry !== null && entry.candidates.length === 0;
-}
-
-/**
- * narrowBlock narrows the patterns that are new, and then those that share a
- * variable of which that ruled out a term.
- */
-function narrowBlock(
-  block: PatternStart[],
-  isNew: boolean[],
-  known: KnownTerms,
-): void {
-  const longest = block.reduce(
-    (most, { entry, source }) =>
-      entry === null ? Math.max(most, source.size ?? Infinity) : most,
-    0,
-  );
-  let isDue = isNew;
-  for (let round = 0; round < MOST_ROUNDS; round++) {
-    const ruledOut = new Set<string>();
-    for (let index = 0; index < block.length; index++) {
-      const { entry } = block[index];
-      if (
-        entry !== null &&
-        (isDue[index] ||
-          variablesOf(entry).some((name) => ruledOut.has(name))) &&
-        entry.candidates.length * NARROWING_COST <= longest
-      ) {
-        const narrowed = known.narrow(entry);
-        const { pattern, source } = block[index];
-        block[index] = { pattern, source, entry: narrowed.entry };
-        narrowed.ruledOut.forEach((name) => ruledOut.add(name));
-      }
-    }
-    isDue = block.map(
-      ({ entry }) =>
-        entry !== null && variablesOf(entry).some((name) => ruledOut.has(name)),
-    );
-  }
-}
-
-function variablesOf({ subject, predicate, object }: ScanEntry): string[] {
-  return [subject, predicate, object].filter(isQueryVar).map(getQueryVarName);
 }

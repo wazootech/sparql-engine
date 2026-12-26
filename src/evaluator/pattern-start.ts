@@ -36,6 +36,7 @@ export function canLookUp(store: RdfSource<RdfQuad>): boolean {
 export function openPatterns(
   store: RdfSource<RdfQuad>,
   patterns: Triple[],
+  page: number,
   limits?: ExecutionLimits,
 ): PatternStart[] {
   const sources = new Map<string, PatternSource>();
@@ -43,7 +44,7 @@ export function openPatterns(
     const predicate = simplePredicate(pattern.predicate);
     const key = scanKey(pattern.subject, predicate, pattern.object);
     const source =
-      sources.get(key) ?? new PatternSource(store, pattern, limits);
+      sources.get(key) ?? new PatternSource(store, pattern, page, limits);
     sources.set(key, source);
     return { pattern, source, entry: null };
   });
@@ -87,7 +88,7 @@ async function startPattern(
     return await scanEntry(store, pattern, limits);
   }
   if (source.size === null || source.size < long) {
-    await source.readTo(long);
+    await source.readPage();
   }
   const candidates = source.whole;
   return candidates === null || candidates.length >= long

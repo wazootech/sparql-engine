@@ -1,5 +1,6 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
+import type { Position } from "@/evaluator/match-terms.ts";
 import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import { termKey } from "@/term/mod.ts";
@@ -12,6 +13,7 @@ import { termKey } from "@/term/mod.ts";
  */
 export class KnownTerms {
   private readonly terms = new Map<string, Map<string, RdfTerm>>();
+  private readonly lists = new Map<string, Lists>();
 
   public constructor(
     bindings: TermBinding[],
@@ -37,19 +39,36 @@ export class KnownTerms {
     }
   }
 
-  /** of returns the terms that a variable can have, or null if any. */
-  public of(name: string): RdfTerm[] | null {
-    const found = this.terms.get(name);
-    return found === undefined ? null : [...found.values()];
+  /** keysOf returns the terms that a variable can have by key, or null if any. */
+  public keysOf(name: string): Map<string, RdfTerm> | null {
+    return this.terms.get(name) ?? null;
   }
 
-  /** countKnown counts those of the terms that a variable can have. */
-  public countKnown(name: string, terms: RdfTerm[]): number {
-    const found = this.terms.get(name);
-    this.limits?.check();
-    return found === undefined
-      ? terms.length
-      : terms.filter((term) => found.has(termKey(term))).length;
+  /**
+   * of returns the terms to look up for a variable, or null if it can have any, or
+   * a triple term, which a store does not have to find. No triple has a literal as
+   * its subject, so those are left out there.
+   */
+  public of(name: string, position: Position): RdfTerm[] | null {
+    const keys = this.keysOf(name);
+    if (keys === null) {
+      return null;
+    }
+    let lists = this.lists.get(name);
+    if (lists === undefined || lists.keys !== keys) {
+      const all = [...keys.values()];
+      lists = {
+        keys,
+        hasTripleTerm: all.some(({ termType }) => termType === "Quad"),
+        subject: all.filter(({ termType }) => termType !== "Literal"),
+        object: all,
+      };
+      this.lists.set(name, lists);
+    }
+    if (lists.hasTripleTerm) {
+      return null;
+    }
+    return position === "subject" ? lists.subject : lists.object;
   }
 
   /**
@@ -96,7 +115,7 @@ export class KnownTerms {
     return { entry: { ...entry, candidates }, ruledOut };
   }
 
-  private position(term: ScanEntry["subject"]): Position | null {
+  private position(term: ScanEntry["subject"]): VariableTerms | null {
     if (!isQueryVar(term)) {
       return null;
     }
@@ -105,13 +124,21 @@ export class KnownTerms {
   }
 }
 
-/** Position is a variable of a pattern, with its terms before and after. */
-interface Position {
+/** Lists are the terms of a variable, made from its keys once. */
+interface Lists {
+  readonly keys: Map<string, RdfTerm>;
+  readonly hasTripleTerm: boolean;
+  readonly subject: RdfTerm[];
+  readonly object: RdfTerm[];
+}
+
+/** VariableTerms is a variable of a pattern, with its terms before and after. */
+interface VariableTerms {
   readonly name: string;
   readonly known: Map<string, RdfTerm> | undefined;
   readonly found: Map<string, RdfTerm>;
 }
 
-function allows(position: Position | null, key: string | null): boolean {
+function allows(position: VariableTerms | null, key: string | null): boolean {
   return position?.known === undefined || position.known.has(key!);
 }

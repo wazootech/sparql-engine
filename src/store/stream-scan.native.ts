@@ -1,5 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { PatternConstants } from "@/evaluator/match-terms.ts";
+import type { Lookup, PatternConstants } from "@/evaluator/match-terms.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 
 /**
@@ -9,10 +9,14 @@ import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 export class StreamScan {
   public quads: RdfQuad[] = [];
   public done = true;
+  public declined = false;
+  public onPage: (() => void) | null = null;
 
   public constructor(
     _store: RdfSource<RdfQuad>,
     _constants: PatternConstants,
+    _lookup: Lookup | null,
+    _page: number,
     _limits?: ExecutionLimits,
   ) {
     // PatternSource makes one for every pattern, and never reads it.
