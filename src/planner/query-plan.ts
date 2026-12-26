@@ -111,6 +111,12 @@ export class PlanGroup {
     });
   }
 
+  private warn(code: PlanWarning["code"], pattern: string): void {
+    const warning: PlanWarning = { code, pattern };
+    if (this.plan.graph !== undefined) warning.graph = this.plan.graph;
+    this.plan.warnings.push(warning);
+  }
+
   private record(
     triple: Triple,
     matches: number,
@@ -118,11 +124,8 @@ export class PlanGroup {
   ): void {
     const { subject, predicate, object } = triple;
     const pattern = [subject, predicate, object].map(patternText).join(" ");
-    const { graph } = this.plan;
-    const step = graph === undefined ? { pattern } : { pattern, graph };
     const names = variablesOf(triple);
-    if (readsWholeGraph(triple))
-      this.plan.warnings.push({ code: "UNBOUND_PATTERN", ...step });
+    if (readsWholeGraph(triple)) this.warn("UNBOUND_PATTERN", pattern);
     // A pattern without variables is there or not, so it can't multiply rows.
     // Only a path can connect two fixed ends more than once.
     const multiplies =
@@ -135,13 +138,14 @@ export class PlanGroup {
       !sharedSubject &&
       ![...names].some((name) => this.bound.has(name))
     )
-      this.plan.warnings.push({ code: "CROSS_JOIN", ...step });
+      this.warn("CROSS_JOIN", pattern);
     this.last = {
-      ...step,
+      pattern,
       order: this.plan.patterns.length + 1,
       matches,
       estimatedRows,
     };
+    if (this.plan.graph !== undefined) this.last.graph = this.plan.graph;
     this.plan.patterns.push(this.last);
     if (!multiplies) return;
     if (subject.termType === "NamedNode") this.subjects.add(subject.value);
