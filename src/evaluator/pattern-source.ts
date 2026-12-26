@@ -143,13 +143,12 @@ export class PatternSource {
     const { store, constants, limits } = this;
     if (this.size === null) {
       const quads = await matchTerms(store, constants, position, terms, limits);
-      if (quads === null) {
-        this.declines = true;
-        return;
-      }
-      for (const quad of quads) {
+      this.declines = quads === null;
+      // The store may add quads of terms that another lookup is reading.
+      const asked = new Set(terms.map(termKey));
+      for (const quad of quads ?? []) {
         const term = position === "subject" ? quad.subject : quad.object;
-        found.get(termKey(term))?.push(quad);
+        if (asked.has(termKey(term))) found.get(termKey(term))!.push(quad);
       }
       return;
     }

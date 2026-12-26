@@ -107,6 +107,30 @@ test("a repeated term does not count when choosing a read in memory", async () =
   assert.equal(plan.work?.quadsRead, 4000 + 3);
 });
 
+test("quads that a store adds to a lookup are not kept twice", async () => {
+  const memory = new MemoryStore([
+    ...range(1500, (index) => quad(iri(`x${index}`), iri("is"), iri("y"))),
+    quad(iri("last"), iri("is"), literal("1")),
+    quad(iri("last"), iri("is"), literal("1", "en")),
+    quad(iri("a"), iri("one"), literal("1")),
+    quad(iri("a"), iri("two"), literal("1", "en")),
+  ]);
+  const { store } = paged(memory);
+  // Like D1RdfjsStore, this one finds every term with the same text.
+  Object.assign(store, {
+    matchAny: (_: unknown, predicate: RdfTerm, objects: RdfTerm[]) =>
+      new MemoryStream(
+        memory
+          .getQuads(null, predicate, null, null)
+          .filter((it) =>
+            objects.some((term) => term.value === it.object.value),
+          ),
+      ),
+  });
+  const where = ":a :one ?s ; :two ?t . ?p :is ?s . ?q :is ?t";
+  assert.equal(await rowCount(store, where), 1);
+});
+
 test("a lookup waits for terms that another one is reading", async () => {
   const memory = new MemoryStore([
     ...range(2500, (index) => quad(iri("hub"), iri("in"), iri(`g${index}`))),
