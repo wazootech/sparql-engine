@@ -1,13 +1,11 @@
-import type { Triple, Term } from "@/parser/ast.ts";
+import type { Triple } from "@/parser/ast.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
-import {
-  fallbackStats,
-  type PatternStats,
-} from "@/planner/pattern-statistics.ts";
-import {
-  boundVariables,
-  estimatedJoinCost,
-} from "@/planner/join-order-search.ts";
+import type { PathEntry } from "@/evaluator/path-types.ts";
+import { fallbackStats, withBlankNodes } from "@/planner/fallback-stats.ts";
+import type { PatternStats } from "@/planner/pattern-statistics.ts";
+import { boundVariables, joinCostOver } from "@/planner/join-order-search.ts";
+import { pathStats } from "@/planner/path-stats.ts";
+import { addVariables, readsWholeGraph } from "@/planner/pattern-shape.ts";
 import { patternText } from "@/planner/pattern-text.ts";
 
 /** QueryPlan describes scans in execution order without returning bindings. */
@@ -16,6 +14,12 @@ export interface QueryPlan {
   warnings: PlanWarning[];
   /** work is what running the query took; only `analyze` measures it. */
   work?: QueryWork;
+}
+
+/** GraphPlan is a plan, with the graph that is being evaluated. */
+export interface GraphPlan extends QueryPlan {
+  /** graph is what GRAPH selected; it is missing for the default graph. */
+  graph?: string;
 }
 
 /** QueryWork counts what a whole request did, EXISTS and subqueries included. */
@@ -31,6 +35,8 @@ export interface QueryWork {
 /** PlannedPattern describes one scan and its estimated output cardinality. */
 export interface PlannedPattern {
   pattern: string;
+  /** The graph that GRAPH selected, as SPARQL writes it. */
+  graph?: string;
   /** One-based position across all visited groups. */
   order: number;
   /** Candidate quads or property-path endpoint pairs before joining. */
@@ -45,17 +51,8 @@ export interface PlannedPattern {
 export interface PlanWarning {
   code: "UNBOUND_PATTERN" | "CROSS_JOIN";
   pattern: string;
-}
-
-/** addVariables adds the variables of a term, with blank nodes and a triple term's. */
-export function addVariables(value: Term, names: Set<string>): void {
-  if (value.termType === "Variable") names.add(value.value);
-  if (value.termType === "BlankNode") names.add("_:" + value.value);
-  if (value.termType === "Quad") {
-    addVariables(value.subject, names);
-    addVariables(value.predicate, names);
-    addVariables(value.object, names);
-  }
+  /** The graph that GRAPH selected, as SPARQL writes it. */
+  graph?: string;
 }
 
 /** PlanGroup tracks which variables are available within one join chain. */
@@ -67,7 +64,7 @@ export class PlanGroup {
   private last?: PlannedPattern;
 
   constructor(
-    private readonly plan: QueryPlan,
+    private readonly plan: GraphPlan,
     bindings: TermBinding[],
   ) {
     this.bound = boundVariables(bindings);
@@ -76,10 +73,7 @@ export class PlanGroup {
   }
 
   scan(entry: ScanEntry, stats: PatternStats = fallbackStats(entry)): void {
-    this.card = estimatedJoinCost(entry, stats, {
-      card: this.card,
-      bound: this.bound,
-    });
+    this.card = this.rowsAfter(entry, withBlankNodes(entry, stats));
     this.record(
       entry,
       entry.candidates.length,
@@ -97,9 +91,10 @@ export class PlanGroup {
     );
   }
 
-  path(triple: Triple, matches: number): void {
-    this.record(triple, matches, null);
-    this.card *= matches;
+  path(triple: Triple, entry: PathEntry): void {
+    const stats = pathStats(entry);
+    this.card = this.rowsAfter(triple, stats);
+    this.record(triple, entry.pairs.length, null, stats.candidates);
   }
 
   /** joined records how many rows the join of the last pattern gave. */
@@ -107,42 +102,61 @@ export class PlanGroup {
     if (this.plan.work && this.last) this.last.rows = rows;
   }
 
+  /** rowsAfter estimates the rows after joining a pattern. */
+  private rowsAfter(triple: Triple, stats: PatternStats): number {
+    return joinCostOver([...variablesOf(triple)], stats, {
+      card: this.card,
+      bound: this.bound,
+    });
+  }
+
+  private warn(code: PlanWarning["code"], pattern: string): void {
+    const warning: PlanWarning = { code, pattern };
+    if (this.plan.graph !== undefined) warning.graph = this.plan.graph;
+    this.plan.warnings.push(warning);
+  }
+
   private record(
     triple: Triple,
     matches: number,
     estimatedRows: number | null,
+    pathPairs = 0,
   ): void {
     const { subject, predicate, object } = triple;
     const pattern = [subject, predicate, object].map(patternText).join(" ");
-    const names = new Set<string>();
-    addVariables(subject, names);
-    addVariables(object, names);
-    if (!("pathType" in predicate)) {
-      addVariables(predicate, names);
-      if (
-        [subject, predicate, object].every(
-          (item) => item.termType === "Variable",
-        )
-      )
-        this.plan.warnings.push({ code: "UNBOUND_PATTERN", pattern });
-    }
+    const names = variablesOf(triple);
+    if (readsWholeGraph(triple)) this.warn("UNBOUND_PATTERN", pattern);
+    // A pattern without variables is there or not, so it can't multiply rows.
+    // Only a path can connect its two fixed ends more than once.
+    const multiplies = names.size > 0 || pathPairs > 1;
     const sharedSubject =
       subject.termType === "NamedNode" && this.subjects.has(subject.value);
-    if (subject.termType === "NamedNode") this.subjects.add(subject.value);
     if (
+      multiplies &&
       this.started &&
       !sharedSubject &&
       ![...names].some((name) => this.bound.has(name))
     )
-      this.plan.warnings.push({ code: "CROSS_JOIN", pattern });
+      this.warn("CROSS_JOIN", pattern);
     this.last = {
       pattern,
       order: this.plan.patterns.length + 1,
       matches,
       estimatedRows,
     };
+    if (this.plan.graph !== undefined) this.last.graph = this.plan.graph;
     this.plan.patterns.push(this.last);
+    if (!multiplies) return;
+    if (subject.termType === "NamedNode") this.subjects.add(subject.value);
     this.started = true;
     for (const name of names) this.bound.add(name);
   }
+}
+
+function variablesOf({ subject, predicate, object }: Triple): Set<string> {
+  const names = new Set<string>();
+  addVariables(subject, names);
+  if (!("pathType" in predicate)) addVariables(predicate, names);
+  addVariables(object, names);
+  return names;
 }

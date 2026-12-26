@@ -105,7 +105,7 @@ export async function joinBgp(
         triple.object,
         limits,
       );
-      group?.path(triple, entry.pairs.length);
+      group?.path(triple, entry);
       if (limits?.planOnly) return [];
       const joined = joinPathPattern(input, entry, limits);
       group?.joined(joined.length);
@@ -131,7 +131,7 @@ export async function joinBgp(
         triple.object,
         limits,
       );
-      group?.path(triple, entry.pairs.length);
+      group?.path(triple, entry);
       if (limits?.planOnly) continue;
       result = joinPathPattern(
         result,

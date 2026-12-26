@@ -36,7 +36,8 @@ export interface ExplainRequest extends SparqlRequest {
 The interface makes this method optional so existing adapters still work.
 Only read queries are accepted. The plan lists scans in WHERE evaluation order,
 including nested groups and subqueries. It excludes final result construction
-and synchronous EXISTS probes. With `analyze: true` it runs the whole query, and
+and synchronous EXISTS probes. Scans and warnings inside `GRAPH` have the graph's
+name in `graph`. With `analyze: true` it runs the whole query, and
 adds `rows` to each pattern and `work` to the plan: `storeReads`, `quadsRead`
 and `rowsBuilt` of the request, `EXISTS` included. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 

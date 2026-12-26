@@ -182,12 +182,18 @@ candidate count (`matches`) and the estimated rows after joining it
 estimator chooses the order. Property paths report endpoint pairs and
 `estimatedRows: null`. Blocks containing paths keep their written order.
 
+`GRAPH ?g` scans its patterns once for each named graph. Entries and warnings
+from inside `GRAPH` name the graph in `graph`; others don't have that field.
+
 Check `warnings` for two common causes of slow queries.
 
-- `UNBOUND_PATTERN` means all three positions are variables. The scan reads
-  the whole active graph.
+- `UNBOUND_PATTERN` means no position has a fixed term to look up, only
+  variables, blank nodes such as `[]`, or a triple term as the object. The scan
+  reads the whole active graph.
 - `CROSS_JOIN` means the pattern shares no variables with earlier bindings
-  in its join group and does not reuse an earlier subject IRI.
+  in its join group and does not reuse an earlier subject IRI. A pattern without
+  variables doesn't count, unless it is a path that connects its two ends more
+  than once.
 
 An empty `warnings` list does not mean a query is cheap. For example,
 `?s <urn:name> ?n OPTIONAL { ?x <urn:tag> ?t }` can pair every name with
