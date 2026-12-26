@@ -86,10 +86,9 @@ export interface WazooSparqlEngineOptions {
 
   /**
    * estimator supplies the BGP join-cost estimator (see JoinCostEstimator);
-   * defaults to the baseline formula, whose costs match the DP join-order
-   * search (issue #130) — small BGPs get the globally optimal order, larger
-   * ones the greedy stepwise choice. An injected custom estimator keeps the
-   * greedy loop. Only affects join order, never results.
+   * by default the engine plans joins from the values it has read. A custom
+   * estimator is asked for the cost of each next join instead. Only affects join
+   * order, never results.
    */
   estimator?: JoinCostEstimator;
 

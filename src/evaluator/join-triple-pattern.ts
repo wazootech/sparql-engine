@@ -81,6 +81,12 @@ export function joinTriplePattern(
         ? buildQuadIndex(candidateQuads)
         : null;
 
+  // The candidates match the constants already; only a larger index needs them.
+  const own = quadIndex?.quads === candidateQuads;
+  const probeSubject = subjectIsVariable || !own;
+  const probePredicate = predicateIsVariable || !own;
+  const probeObject = objectIsVariable || !own;
+
   const nextBindings: TermBinding[] = [];
 
   for (
@@ -89,9 +95,11 @@ export function joinTriplePattern(
     bindingIndex++
   ) {
     const binding = currentBindings[bindingIndex];
-    const resolvedSubject = resolveTerm(subject, binding);
-    const resolvedPredicate = resolveTerm(predicate, binding);
-    const resolvedObject = resolveTerm(object, binding);
+    const resolvedSubject = probeSubject ? resolveTerm(subject, binding) : null;
+    const resolvedPredicate = probePredicate
+      ? resolveTerm(predicate, binding)
+      : null;
+    const resolvedObject = probeObject ? resolveTerm(object, binding) : null;
 
     const matchingQuads =
       quadIndex === null

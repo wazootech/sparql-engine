@@ -9,7 +9,15 @@ export interface ScorecardCase {
 
 const CITY = "?a :city ?c . ?b :city ?c . ?a :knows ?b";
 const SAME_TYPE = ":p0 :type ?t . ?x :type ?t";
+const PROJECT =
+  ":me :works ?p . ?p :task ?y . ?y :file ?z . ?y :state ?s . ?z :wants ?s . ?a0 :tag :t0 . ?a0 :on0 ?z . ?a1 :tag :t1 . ?a1 :on1 ?z";
 const TEAM = "?x :s1 :a1 . ?x :e ?a";
+
+/** star asks for `size` properties of the same thing. */
+const star = (size: number) =>
+  Array.from({ length: size }, (_, index) => `?x :p${index} ?v${index}`).join(
+    " . ",
+  );
 
 /** patterns holds the bodies of SELECT * queries, by world. */
 const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
@@ -40,6 +48,25 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "short and long in a graph": "GRAPH :g { ?s :r ?o ; :p ?z }",
     "short and long in any graph": "GRAPH ?g { ?s :r ?o ; :p ?z }",
     "nothing to match in a graph": "GRAPH :g {}",
+  },
+  scattered: {
+    "chain of 10":
+      "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
+  },
+  crowded: {
+    "tree of 9, a few busy things":
+      "?a :p4 ?b . ?c :p1 ?a . ?c :p0 ?d . ?e :p4 ?b . ?f :p2 ?b . ?g :p0 ?a . ?h :p0 ?d . :n1 :p5 ?b . :n0 :p5 ?g",
+  },
+  project20: {
+    "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
+  project20only: {
+    "only one project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
+  project300: { "large project, 9 patterns": PROJECT },
+  wide: {
+    "star of 12, one value each": star(12),
+    "star of 12 and nothing": `${star(12)} . ?x :none ?z`,
   },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",

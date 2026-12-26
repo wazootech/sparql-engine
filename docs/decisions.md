@@ -21,16 +21,64 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
-## 2026-12-25: keep statistics with their pattern
+## 2026-12-26: plan joins from how often each value occurs
 
-Kept. With more than eight patterns the planner takes one at a time, but it left
-the statistics of the patterns it took in the list. Every later choice then used
-the numbers of another pattern. Of 150 random joins of 9 or 10 patterns, the fix
-made 94 build fewer rows, often a thousand times fewer, and 10 build more: a good
-estimate can still be wrong.
+Kept, for [#452](https://github.com/wazootech/sparql-engine/issues/452) and
+[#454](https://github.com/wazootech/sparql-engine/issues/454). Until now we compared
+planners with each other. This time we computed the best of all orders for each join,
+by the exact size of every set of its patterns, and compared every idea with that.
 
-**Learned:** the scorecard needs blocks of more than eight patterns too, because
-they take another path through the planner.
+Rows built, as a multiple of the best order, over random joins of 5 to 11 patterns.
+The first four ran on 142 joins and the last on 336, with evenly spread, uneven and
+clustered links:
+
+| Planner                                                   | Typical | Worst |
+| --------------------------------------------------------- | ------: | ----: |
+| `main`: averages; all orders up to 8 patterns, then steps |    1.35 |    73 |
+| The same, but no patterns that share nothing (#453)       |    1.33 |    73 |
+| Averages, all orders for every length                     |    1.21 |    21 |
+| Value counts, all orders                                  |    1.03 |     2 |
+| Value counts, and plan again after each join              |    1.02 |     2 |
+
+- **Kept:** the last one, with groups joined apart (below). On 74 other joins the
+  finished engine built 0.99 times the rows of the best single order, typically, and
+  `main` 1.26.
+- **Only patterns that share a variable (#453):** replaced. It hid one symptom. The
+  cause was the estimate, and one join got worse, from 21,257 rows to 126,262. That
+  one now builds 11.
+- **Value counts without planning again:** one join of 336 still built 217 rows
+  instead of 12, because two variables depended on each other. Planning again only
+  after a wrong estimate missed it too.
+- **Take any cheap step without a plan:** dropped. It indexed up to 22% fewer quads,
+  but some joins built 8 to 43 times the best. A step that adds no rows is safe.
+- **Look only 3 joins ahead:** up to 12 times the best. Eight was as good as all.
+- **One order for patterns that share nothing:** dropped. Review found a join of 14
+  patterns with 103 times the rows of `main`. Finishing one group before the next was
+  worse still, as the rows of groups multiply in any order. Now each group is joined
+  apart, and they are combined at the end.
+- **Counting each value for each set of patterns:** dropped. Review found that a
+  star of 12 patterns took 3 times as long as on `main`. Values that occur equally
+  often everywhere are now counted as one, and it takes less than half as long.
+- **What it costs:** a second index on long patterns when few rows need them. Two
+  joins of a large project take up to 2.0 and 2.5 times as long, up to 33 ms more. A join
+  with `EXISTS` can need 1.7 times the `maxRows`. Over the scorecard, queries take 16
+  to 23% less time than on `main`.
+- **What stays unsolved:** variables that depend on each other. Of 1,215 joins built
+  to break it, 42 built more rows than on `main` and 709 fewer. 95 passed a limit of
+  150,000 rows only on `main`, none only here. The worst known is 617 rows instead of
+  102, where `main` happened to start with the group that has none.
+- **Stay with a group unless another is 10 times cheaper:** dropped. It kept "chain
+  of 10" at 84 rows, but review found 2,152 rows instead of 102. Now the group with
+  the fewest rows built after its next join goes on, so an empty group is found
+  before a busy one costs much. "Chain of 10" builds 95 rows, and 87 on `main`.
+
+**Left:** dropping facts that can't join before joining would build 12% fewer rows
+than even the best order, typically. #446 does part of that while it reads.
+
+**Learned:** measure the distance to the best possible result, not to the last
+version. `join-in-best-order.test.ts` does so in CI. Then let someone else try to
+break it: random joins like the ones used while building showed neither the slow star
+nor the 103 times.
 
 ## 2026-12-25: judge changes by counts on a fixed scorecard
 

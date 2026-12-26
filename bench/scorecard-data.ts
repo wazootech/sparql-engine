@@ -1,15 +1,9 @@
 import { DataFactory } from "@/term/public.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
+import { each, type Fact } from "./scorecard-facts.ts";
+import { project, scattered } from "./scorecard-large-joins.ts";
 
 const { namedNode, literal, quad } = DataFactory;
-
-/** Fact is a subject, predicate and object, and the graph if it is named. */
-type Fact = [string, string, string, string?];
-
-/** each calls build for 0 up to count and joins the facts it returns. */
-function each(count: number, build: (index: number) => Fact[]): Fact[] {
-  return Array.from({ length: count }, (_, index) => build(index)).flat();
-}
 
 /** friends gives everyone a city, and `degree` people they know. */
 function friends(
@@ -79,6 +73,31 @@ export const datasets = {
   page1001: () => typed(1001, 1),
   network,
   graphs,
+  scattered: () =>
+    scattered([
+      [47_514, 1, 1],
+      [717_269_520, 3, 1],
+      [1_958_184_806, 1, 1],
+      [288_772_231, 3, 3],
+      [2_051_653_526, 1, 3],
+      [1_142_690_728, 1, 8],
+    ]),
+  crowded: () =>
+    scattered([
+      [352_618_016, 1, 1],
+      [884_253_170, 3, 1],
+      [650_367_584, 8, 1],
+      [1_874_749_683, 3, 8],
+      [709_807_334, 3, 1],
+      [1_923_681_732, 1, 8],
+    ]),
+  wide: () =>
+    each(3000, (index) =>
+      each(12, (name) => [[`x${index}`, `p${name}`, `v${name}_${index}`]]),
+    ),
+  project20: () => project(20, 3, 1, 3000),
+  project20only: () => project(20, 3, 1, 0),
+  project300: () => project(300, 2, 0.3, 3000),
 };
 
 /** DatasetName names a world of the scorecard. */
