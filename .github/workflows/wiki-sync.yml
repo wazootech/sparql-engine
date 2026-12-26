@@ -1,18 +1,18 @@
-# Wiki sync — optional CI layer for the wiki skill's sync reference.
+# Wiki sync — optional CI layer for the wiki-sync prompt.
 #
 # Instantiated for wazootech/sparql-engine from
-# skills/wiki/references/workflow-template-wiki-sync.yml in wazootech/wiki
+# docs/wiki-sync/workflow-template-wiki-sync.yml in wazootech/wiki
 # (copy-to-install; local customizations:
 # Bun toolchain, docs validation step, Pi wiring enabled).
 #
-# The default wiki-sync posture is local generation: an agent runs the skill
+# The default wiki-sync posture is local generation: an agent runs the prompt
 # directly in a checkout that already holds its model credentials. This
 # workflow is an extra layer — dispatch it manually when you want CI to run
 # the same procedure. Scheduling is intentionally absent: recurring runs need
 # a provider credential available every cycle; add a cron only if that
 # changes.
 #
-# Contract (skills/wiki/references/sync.md, "Scheduled syncs (CI)"):
+# Contract (docs/wiki-sync/sync.md in wazootech/wiki, "Scheduled syncs (CI)"):
 # - Exits cheaply when no wiki-relevant source changed since docs/.sync-base.
 # - Resumes an open docs/sync-ci PR; new deltas force-push onto it.
 # - The agent bumps docs/.sync-base inside the single docs-only commit this
@@ -61,7 +61,7 @@ jobs:
           BASE="$(cat docs/.sync-base 2>/dev/null || git log -1 --format=%H -- docs/)"
           # An unresolvable anchor (corrupt entry, rewritten history) must
           # not kill the run: fall back to the last commit touching docs/,
-          # per the skill's "One anchor, deterministic diffs" principle.
+          # per the prompt's "One anchor, deterministic diffs" principle.
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "::warning::docs/.sync-base '$BASE' does not resolve; falling back to the last commit that touched docs/"
             BASE="$(git log -1 --format=%H -- docs/)"
@@ -80,25 +80,25 @@ jobs:
         if: steps.state.outputs.relevant == 'false'
         run: echo "Nothing to sync; stopping cleanly."
 
-      # This repo does not vendor the skill; fetch it pinned to a
+      # This repo does not vendor the prompt; fetch it pinned to a
       # wazootech/wiki commit so prompts stay reproducible.
-      - name: Resolve skill prompt file
-        id: skill
+      - name: Resolve prompt file
+        id: prompt
         if: steps.state.outputs.relevant == 'true'
         env:
-          SKILL_PIN: b730f9e48ae93589a8da65ec423c321d212912bd
+          PROMPT_PIN: ad96e14970e71f1cf0fbfd9f079e0dd76ee07971
         run: |
-          LOCAL="skills/wiki/references/sync.md"
+          LOCAL="docs/wiki-sync/sync.md"
           if [ -f "$LOCAL" ]; then
             echo "path=$LOCAL" >> "$GITHUB_OUTPUT"
             echo "Using vendored $LOCAL"
           else
-            DEST="$RUNNER_TEMP/wiki-sync-SKILL.md"
+            DEST="$RUNNER_TEMP/wiki-sync-PROMPT.md"
             curl -fsSL \
-              "https://raw.githubusercontent.com/wazootech/wiki/$SKILL_PIN/$LOCAL" \
+              "https://raw.githubusercontent.com/wazootech/wiki/$PROMPT_PIN/$LOCAL" \
               -o "$DEST"
             echo "path=$DEST" >> "$GITHUB_OUTPUT"
-            echo "Fetched skill at pinned commit $SKILL_PIN"
+            echo "Fetched prompt at pinned commit $PROMPT_PIN"
           fi
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -111,12 +111,12 @@ jobs:
       # instantiation ships with Pi (provider-agnostic: it resolves its
       # model from whichever provider key the environment carries). For
       # local development we use OpenCode — swap to its wiring from the
-      # upstream template (skills/wiki/references/workflow-template-wiki-sync.yml in
+      # upstream template (docs/wiki-sync/workflow-template-wiki-sync.yml in
       # wazootech/wiki) if you prefer the same harness in CI.
       # Set whichever provider key your chosen wiring reads as a repository
       # secret of the same name.
       #
-      # The skill file IS the prompt (resolved to SKILL_PATH above): follow
+      # "Resolve prompt file" above sets PROMPT_PATH. The agent must follow
       # it end to end against THIS checkout, editing only docs/, leaving
       # ALL changes uncommitted (no git add/commit/push, no PRs) — the
       # workflow owns committing and PR creation below.
@@ -125,7 +125,7 @@ jobs:
         if: steps.state.outputs.relevant == 'true'
         env:
           BASE: ${{ steps.state.outputs.base }}
-          SKILL_PATH: ${{ steps.skill.outputs.path }}
+          PROMPT_PATH: ${{ steps.prompt.outputs.path }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           curl -fsSL https://pi.dev/install.sh | sh
@@ -133,10 +133,10 @@ jobs:
             echo "::error::ANTHROPIC_API_KEY is not set; add a provider API key as the ANTHROPIC_API_KEY repository secret so Pi can run the sync agent."
             exit 1
           fi
-          PROMPT="$(cat "$SKILL_PATH")
-            Follow this skill end to end for THIS checkout. Base commit:
+          PROMPT="$(cat "$PROMPT_PATH")
+            Follow this prompt end to end for THIS checkout. Base commit:
             ${BASE}. Edit only docs/; bump docs/.sync-base last, after the
-            skill's Step 8 validation passes. Leave all changes
+            prompt's Step 8 validation passes. Leave all changes
             uncommitted: do not git add, commit, push, or open PRs."
           pi -p "$PROMPT"
 
@@ -178,7 +178,7 @@ jobs:
         run: |
           HEAD="$(git rev-parse origin/main)"
           LOG="$(git log --oneline "$BASE"..origin/main | sed 's/^/    /')"
-          BODY="$(printf '%s\n\nSynced %s..%s:\n\n%s\n\nEdits follow the wiki-sync skill. The anchor (docs/.sync-base) rides inside the docs-only commit: merging anchors the wiki.' \
+          BODY="$(printf '%s\n\nSynced %s..%s:\n\n%s\n\nEdits follow the wiki-sync prompt. The anchor (docs/.sync-base) rides inside the docs-only commit: merging anchors the wiki.' \
             "Scheduled wiki sync." "$BASE" "$HEAD" "$LOG")"
           EXISTING="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')"
           if [ -n "$EXISTING" ] && [ "$EXISTING" != "null" ]; then
