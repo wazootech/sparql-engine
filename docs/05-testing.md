@@ -222,7 +222,9 @@ random `VALUES` table, and compares the normalized results. It found
 `test/fuzz/join-lookups.test.ts` generates datasets and joins, and checks that
 looking terms up gives the rows of reading every pattern in full.
 `src/wazoo-sparql-engine-join-lookups.test.ts` lists the exact reads, and its `-cost`
-sibling checks that lookups never multiply the rows of a join. Set
+sibling checks that lookups never multiply the rows of a join. The `-rounds` sibling
+checks which reads run together, that no term is read twice, and that every paused
+read is closed. Set
 `JOIN_LOOKUP_RUNS` for more cases.
 
 `test/fuzz/exists-snapshot.test.ts` generates datasets and queries with `EXISTS`

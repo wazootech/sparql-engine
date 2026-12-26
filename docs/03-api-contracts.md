@@ -533,8 +533,14 @@ at most 5,000 terms for its subject or object.
 - **What it returns:** every quad that matches, once. It may add quads that don't
   match, or are in another graph, since the engine checks each.
 - **`null`:** the store would rather have the whole pattern read with `match()`.
-- **`destroy()`:** to learn whether a pattern is long, the engine closes its stream
-  at 1,000 quads. A store that reads in pages should then stop reading.
+- **`pause()` and `resume()`:** to learn whether a pattern is long, the engine pauses
+  its stream at 1,000 quads, and may resume it later. A store that reads in pages
+  should ask for no further page while it is paused. The engine closes a stream
+  without these methods, and reads the pattern again if it needs all of it.
+- **`destroy()`:** the engine closes every stream that it doesn't read to its end. A
+  store should then stop reading.
+- **At the same time:** the engine opens several streams together, and does not
+  wait for one before it asks for the next.
 
 A database should answer in a few queries, not in one for each term. The method
 changes what is read, not the results. `MemoryStore` needs none, as the engine looks

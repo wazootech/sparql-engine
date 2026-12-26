@@ -101,23 +101,32 @@ fact of each pattern, however few it needs.
    Dropped: the estimate used the average group, so one large city among many
    small ones still broke it. A query that takes 83 ms on `main` ran into a 30
    second timeout.
-1. **Collect only the terms each variable can have, and join nothing early.** In
-   review. It builds no rows, so it can't multiply them. Its first version read
-   four patterns of one type with four lookups: 36,998 quads instead of 10,001.
-   Now patterns that need the same terms share one, which takes 12,001.
+1. **Collect only the terms each variable can have, and join nothing early.** Kept.
+   It builds no rows, so it can't multiply them.
+1. **Choose lookups by a fixed cost, one read at a time.** Dropped. An object counted
+   as ten subjects. Ten patterns that needed the same large group read it seven
+   times: 144,924 quads instead of 20,916. Twelve lookups that `main` starts together
+   took 37 rounds of requests instead of 3.
+1. **Pause the reads, and let what they gave decide.** In review. A read stops after
+   1,000 quads and can go on. The quads so far show whether a lookup would read less.
+   No term is asked for twice, so a join reads at most three times the quads of its
+   patterns, whatever the data. Reads that don't need each other start together.
+
+The scorecard now counts rounds too, for a store that answers all open requests at
+once. No case takes more rounds than on `main`, and one reads more: 1,040 quads
+instead of 1,021. In 139 random joins on such a store, the worst read 29% more quads,
+and all together 42% fewer.
 
 Lookups change the order of the joins, so they exposed weak spots in the planner.
-A ring of five patterns built 113,099 rows instead of 49,825. With the planner of
-[#455](https://github.com/wazootech/sparql-engine/pull/455) it builds fewer than
-`main` does, and no case of the scorecard builds more. Joins that build more can
-still exist, and we know of no limit for them.
+[#455](https://github.com/wazootech/sparql-engine/pull/455) fixed those.
 
-What stays worse: a store with `matchAny()` reads up to 1,000 quads of a long
-pattern twice when it can't be narrowed, and gets more, smaller requests.
+What stays worse: more, smaller requests, and up to 1,000 extra quads for each
+pattern whose stream can't pause.
 
 **Learned:** an average hides uneven data, so a limit has to hold on real counts.
 Test with one large group among many small ones. When a case gets slow, find out
-why before tuning a constant: here that led to a better planner.
+why before tuning a constant. Find a limit that can be proved, and count waiting as
+well as reading.
 
 ## 2026-12-24: let the store say whether narrow reads are cheap
 

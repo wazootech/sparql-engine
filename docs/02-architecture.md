@@ -273,25 +273,35 @@ A join that needs a few facts should not read every fact that a pattern matches.
 [`matchAny()`](03-api-contracts.md#how-a-store-is-read-for-joins). For those:
 
 1. `startPatterns()` (`pattern-start.ts`) reads each pattern of the block up to
-   `LONG_PATTERN` quads. If all end before that, nothing changes: the steps above
-   join them.
-1. Otherwise `readWithLookups()` (`read-with-lookups.ts`) finds out which part of
-   the long patterns is needed. `KnownTerms` (`known-terms.ts`) keeps the terms that
-   each variable can still have, and each pattern that was read rules some out. This
-   builds no solutions, so it can't multiply them and takes nothing from `maxRows`.
-1. For a long pattern, `lookUpPattern()` (`look-up-pattern.ts`) reads only the
-   quads with a known term as subject or object, whichever has fewer terms. An
-   object counts as ten subjects, as it can have far more quads. A pattern with the
-   same constants shares the lookup if it needs no other terms, as `?a` and `?b` do
-   in `?a :city ?c . ?b :city ?c`.
-1. It reads a long pattern in full if neither variable has known terms, there are
-   too many (`mostTerms()`), or the store declines.
-1. The steps above then join the whole block, with only the quads that were read.
+   `LONG_PATTERN` quads, all at the same time. If all end before that, the steps
+   above join them. A longer read pauses there.
+1. `KnownTerms` (`known-terms.ts`) keeps the terms that each variable can still
+   have. Each pattern that was read rules some out. This builds no solutions, so it
+   can't multiply them.
+1. `readWithLookups()` (`read-with-lookups.ts`) then reads the rest in rounds. For
+   each long pattern it either looks up the quads with a known term as subject or
+   object, or lets the paused read go on. It ends when every pattern is read, or
+   one has nothing left.
+1. The steps above join the whole block, with only the quads that were read.
+
+Which read comes next depends on the store:
+
+- **A `MemoryStore`** knows the size of each read, so `nextMemoryRead()`
+  (`next-read.ts`) takes the cheapest one, one after the other.
+- **Other stores** take a while to answer, so `readsTogether()`
+  (`reads-together.ts`) starts all reads that no other can make much shorter. The
+  quads that a pattern gave so far show how many a lookup would read again. If that
+  is half or more, the pattern is read on, twice as far each time.
+
+`PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
+It never asks for a term twice at the same position, and never starts a paused read
+again. So a join never reads more than three times the quads of its patterns: once
+by subject, once by object, and once in full. A stream without `pause()` is closed
+instead, which can add its first 1,000 quads.
 
 The rows are the same, but can come in another order. `explain()` without
-`analyze`, a custom
-`JoinCostEstimator`, `reorderPatterns: false`, property paths and the `WHERE` of an
-update of several operations still read every pattern in full.
+`analyze`, a custom `JoinCostEstimator`, `reorderPatterns: false`, property paths and
+the `WHERE` of an update of several operations still read every pattern in full.
 
 The reads are not one point in time, not even of a `MemoryStore`. An update that runs
 at the same time can show in one pattern and not in another. See the note on `EXISTS`
