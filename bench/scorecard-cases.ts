@@ -9,6 +9,8 @@ export interface ScorecardCase {
 
 const CITY = "?a :city ?c . ?b :city ?c . ?a :knows ?b";
 const SAME_TYPE = ":p0 :type ?t . ?x :type ?t";
+const PROJECT =
+  ":me :works ?p . ?p :task ?y . ?y :file ?z . ?y :state ?s . ?z :wants ?s . ?a0 :tag :t0 . ?a0 :on0 ?z . ?a1 :tag :t1 . ?a1 :on1 ?z";
 const TEAM = "?x :s1 :a1 . ?x :e ?a";
 
 /** patterns holds the bodies of SELECT * queries, by world. */
@@ -41,6 +43,14 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "short and long in any graph": "GRAPH ?g { ?s :r ?o ; :p ?z }",
     "nothing to match in a graph": "GRAPH :g {}",
   },
+  scattered: {
+    "chain of 10":
+      "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
+  },
+  project20: {
+    "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
+  project300: { "large project, 9 patterns": PROJECT },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":

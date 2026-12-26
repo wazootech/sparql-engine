@@ -194,6 +194,45 @@
       "rowsBuilt": 1
     }
   },
+  "chain of 10": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 9,
+      "quadsRead": 13108,
+      "rowsBuilt": 87
+    },
+    "stream": {
+      "storeReads": 9,
+      "quadsRead": 13108,
+      "rowsBuilt": 87
+    }
+  },
+  "large project, 11 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 11,
+      "quadsRead": 22278,
+      "rowsBuilt": 61
+    },
+    "stream": {
+      "storeReads": 11,
+      "quadsRead": 22278,
+      "rowsBuilt": 61
+    }
+  },
+  "large project, 9 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 9,
+      "quadsRead": 73618,
+      "rowsBuilt": 901
+    },
+    "stream": {
+      "storeReads": 9,
+      "quadsRead": 73618,
+      "rowsBuilt": 901
+    }
+  },
   "chain of 3 from one": {
     "answers": 1,
     "memory": {
