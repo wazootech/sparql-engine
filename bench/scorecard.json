@@ -207,6 +207,19 @@
       "rowsBuilt": 87
     }
   },
+  "tree of 9, a few busy things": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 6,
+      "quadsRead": 10618,
+      "rowsBuilt": 21257
+    },
+    "stream": {
+      "storeReads": 6,
+      "quadsRead": 10618,
+      "rowsBuilt": 21257
+    }
+  },
   "large project, 11 patterns": {
     "answers": 0,
     "memory": {

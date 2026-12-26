@@ -1,33 +1,29 @@
 import { each, type Fact } from "./scorecard-facts.ts";
 
 /**
- * scattered has 300 things, with 4,000 facts of three predicates each and fewer of
- * three more. Some predicates are mostly about a few things, as in real data. The
- * numbers look random, but are the same each time.
+ * Spread says how a predicate picks its subjects and objects. A skew of 1 is even,
+ * and a higher one picks a few things most of the time, as in real data.
  */
-export function scattered(): Fact[] {
-  let state = 47_514;
-  const pick = (skew: number) => {
-    state = (state * 48_271) % 2_147_483_647;
-    return `n${Math.floor(300 * (state / 2_147_483_647) ** skew)}`;
-  };
-  const facts = (
-    predicate: string,
-    count: number,
-    subjectSkew: number,
-    objectSkew: number,
-  ) =>
-    each(count, (): Fact[] => [
-      [pick(subjectSkew), predicate, pick(objectSkew)],
+type Spread = [seed: number, subjectSkew: number, objectSkew: number];
+
+/** COUNTS is how many facts scattered makes of p0, p1 and so on. */
+const COUNTS = [4000, 4000, 4000, 80, 990, 990];
+
+/**
+ * scattered links 300 things by six predicates. The numbers look random, but the
+ * same seeds always give the same ones.
+ */
+export function scattered(spreads: Spread[]): Fact[] {
+  return spreads.flatMap(([seed, subjectSkew, objectSkew], index) => {
+    let state = seed;
+    const pick = (skew: number) => {
+      state = (state * 48_271) % 2_147_483_647;
+      return `n${Math.floor(300 * (state / 2_147_483_647) ** skew)}`;
+    };
+    return each(COUNTS[index]!, (): Fact[] => [
+      [pick(subjectSkew), `p${index}`, pick(objectSkew)],
     ]);
-  return [
-    ...facts("p0", 4000, 1, 1),
-    ...facts("p1", 4000, 3, 1),
-    ...facts("p2", 4000, 1, 1),
-    ...facts("p3", 80, 3, 3),
-    ...facts("p4", 990, 1, 3),
-    ...facts("p5", 990, 1, 8),
-  ];
+  });
 }
 
 /**

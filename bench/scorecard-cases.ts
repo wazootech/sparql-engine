@@ -47,6 +47,10 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "chain of 10":
       "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
   },
+  crowded: {
+    "tree of 9, a few busy things":
+      "?a :p4 ?b . ?c :p1 ?a . ?c :p0 ?d . ?e :p4 ?b . ?f :p2 ?b . ?g :p0 ?a . ?h :p0 ?d . :n1 :p5 ?b . :n0 :p5 ?g",
+  },
   project20: {
     "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
   },
