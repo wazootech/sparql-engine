@@ -66,9 +66,15 @@ function watched(quads: RdfQuad[]) {
 test("a scan waits for a lookup by object that has more pages", async () => {
   const { store, requests } = watched([
     quad(iri("a"), iri("has"), iri("hub")),
-    ...range(4500, (index) =>
-      quad(iri(`x${index}`), iri("in"), iri(index % 3 ? "b" : "hub")),
-    ),
+    quad(iri("a"), iri("has"), iri("hub2")),
+    ...range(4500, (index) => {
+      const hub = index % 3 ? "b" : index % 2 ? "hub" : "hub2";
+      return quad(
+        iri(`x${index % 3 ? index : index % 900}`),
+        iri("in"),
+        iri(hub),
+      );
+    }),
     ...range(20_000, (index) =>
       quad(iri(`x${index}`), iri("name"), literal(`${index}`)),
     ),
@@ -82,7 +88,7 @@ test("a scan waits for a lookup by object that has more pages", async () => {
   const names = requests.filter(({ by }) => by === "name");
   assert.deepEqual(
     names.map(({ terms }) => terms),
-    [0, 1500],
+    [0, 300],
   );
   assert.equal(names[0].given, PAGE);
 });
@@ -111,6 +117,29 @@ test("of two lookups by object, the one with fewer terms is first", async () => 
       ["p", 1],
     ],
   );
+});
+
+test("a lookup has at most 5,000 terms, and no more than quads were read", async () => {
+  const size = 12_000;
+  const quads = range(size, (index) =>
+    quad(iri(`x${index}`), iri("name"), literal(`${index}`)),
+  );
+  for (const [terms, given] of [
+    [1000, 1000],
+    [1001, 2000],
+    [5000, 5000],
+    [5001, size],
+  ]) {
+    const { store, requests } = watched(quads);
+    // None of them is in the first 6,000 quads.
+    const bindings = range(terms, (index) => ({ x: iri(`x${6000 + index}`) }));
+    await readWithLookups(store, [pattern(x, "name", y)], bindings, PAGE);
+    const lookup = { by: "name", terms, given: terms };
+    assert.deepEqual(requests, [
+      { by: "name", terms: 0, given },
+      ...(given === size ? [] : [lookup]),
+    ]);
+  }
 });
 
 test("a slow lookup does not hold up the patterns that wait", async () => {
@@ -214,6 +243,37 @@ test("running reads count pages from when they start, and never lose one", async
   give(4, 2);
   late();
   assert.equal(running.pages, 7);
+});
+
+test("patterns that share a scan count its quads once each", async () => {
+  const quads = range(9000, (index) =>
+    quad(iri(`x${index}`), iri("p"), iri(`o${index}`)),
+  );
+  let counted = 0;
+  const keysOf = (from: number) => {
+    const keys = new Map(
+      range(5000, (index) => [
+        termKey(quads[from + index].subject),
+        quads[0].subject,
+      ]),
+    );
+    const has = keys.has.bind(keys);
+    keys.has = (key) => (counted++, has(key));
+    return keys;
+  };
+  const { store } = watched(quads);
+  const source = new PatternSource(store, pattern(x, "p", y), PAGE);
+  const [first, second] = [keysOf(0), keysOf(4000)];
+  for (let page = 0; page < 9; page++) {
+    await source.readPage();
+    source.hitsOf("subject", first);
+    source.hitsOf("subject", second);
+    source.hitsOf("object", second);
+  }
+  assert.equal(source.hitsOf("subject", first), 5000);
+  assert.equal(source.hitsOf("subject", second), 5000);
+  assert.equal(source.hitsOf("object", second), 0);
+  assert.equal(counted, 3 * quads.length);
 });
 
 test("known terms and the quads that have them stay up to date", async () => {

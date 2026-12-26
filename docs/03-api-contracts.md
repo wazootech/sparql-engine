@@ -39,7 +39,9 @@ including nested groups and subqueries. It excludes final result construction
 and synchronous EXISTS probes. Scans and warnings inside `GRAPH` have the graph's
 name in `graph`. With `analyze: true` it runs the whole query, and
 adds `rows` to each pattern and `work` to the plan: `storeReads`, `quadsRead`
-and `rowsBuilt` of the request, `EXISTS` included. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
+and `rowsBuilt` of the request, `EXISTS` included. Then `matches` counts only what
+was read of a pattern, which can be what was looked up, and is `null` for a pattern
+that was not read. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 
 `execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to

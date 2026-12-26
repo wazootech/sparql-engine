@@ -59,6 +59,7 @@ function lookingUp(memory: MemoryStore, rounds: Rounds): RdfStore {
         ),
       ),
       rounds,
+      Math.max(subjects?.length ?? 0, objects?.length ?? 0),
     );
   return Object.assign(streaming(memory, rounds), { matchAny });
 }

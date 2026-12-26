@@ -290,18 +290,3 @@ test("a store can decline a lookup", async () => {
     "declined [120] name ?",
   ]);
 });
-
-test("more than 5,000 terms are not looked up", async () => {
-  // None of them is in the first 1,000 quads of a pattern.
-  const query = (count: number) =>
-    `SELECT * { VALUES ?s { ${Array.from({ length: count }, (_, index) => `:p${999 + index}`).join(" ")} } ?s :name ?n ; :team ?t }`;
-  const at = counted(large, true);
-  await at.run(query(5000));
-  assert.deepEqual(at.reads.slice(2), [
-    "matchAny [5000] name ? 5000",
-    "matchAny [5000] team ? 5000",
-  ]);
-  const over = counted(large, true);
-  await over.run(query(5001));
-  assert.deepEqual(over.reads, ["match ? name ? 6000", "match ? team ? 6000"]);
-});

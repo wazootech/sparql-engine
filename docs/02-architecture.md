@@ -294,7 +294,9 @@ Which read comes next depends on the store:
   is half or more, the pattern is read on. `RunningReads` (`running-reads.ts`) keeps
   the open reads, and the join plans again after each page of any of them. So no
   read waits for one that it doesn't need. A pattern that could get terms from a
-  lookup waits for two pages at most, and then reads on whatever is running.
+  lookup waits for two pages at most, and then reads on whatever is running. A lookup
+  has no more terms than quads were read of the pattern, as a database can take a
+  request for each page of terms.
 
 `PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
 It never asks for a term twice at the same position, and never starts a paused read

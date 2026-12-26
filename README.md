@@ -214,6 +214,9 @@ const { patterns, work } = await engine.explain({
 - Each pattern gets `rows`, the rows its group had after joining it. Compare it
   with `estimatedRows`: a large difference means the planner guessed wrong. An
   `OPTIONAL` or subquery is a group of its own.
+- `matches` counts only the quads that were read. For a long pattern, those can be
+  the ones that the engine looked up. It is `null` if the engine didn't have to read
+  the pattern, because another one had nothing left.
 - `work.storeReads` and `work.quadsRead` say how often the engine asked the
   store, and how many quads it got. A database may read more rows than this.
 - `work.rowsBuilt` is what `maxRows` counts, so it is also the smallest

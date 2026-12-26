@@ -28,8 +28,17 @@ export class Rounds {
 
 type Listener = (...args: unknown[]) => void;
 
-/** pagedStream gives quads page by page, and takes a round for each. */
-export function pagedStream(quads: RdfQuad[], rounds: Rounds): RdfStream {
+/**
+ * pagedStream gives quads page by page, and takes a round for each. A lookup of
+ * several `terms` also takes a round for each page of those.
+ */
+export function pagedStream(
+  quads: RdfQuad[],
+  rounds: Rounds,
+  terms = 0,
+): RdfStream {
+  const least = Math.ceil(terms / PAGE);
+  let requests = 0;
   const listeners = new Map<string | symbol, Listener>();
   let next = 0;
   let paused = false;
@@ -39,15 +48,18 @@ export function pagedStream(quads: RdfQuad[], rounds: Rounds): RdfStream {
     if (running) return;
     running = true;
     while (!closed && !paused) {
-      // Resuming after the last quad takes no request, as the end was known.
+      // Resuming after the last quad takes no request. D1 can take one there, but it
+      // takes that one without a pause too, so it makes no difference.
       if (next % PAGE === 0 && (next === 0 || next < quads.length)) {
         await rounds.answer();
+        requests++;
       }
       const end = Math.min(quads.length, next - (next % PAGE) + PAGE);
       while (next < end && !closed && !paused) {
         listeners.get("data")?.(quads[next++]);
       }
       if (next === quads.length && !closed && !paused) {
+        for (; requests < least; requests++) await rounds.answer();
         closed = true;
         listeners.get("end")?.();
       }

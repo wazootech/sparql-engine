@@ -83,7 +83,8 @@ interface Candidate extends NextRead {
  * candidateFor picks the best way to read a pattern. The quads that its scan gave
  * so far show how many of them each lookup would read again. If that is half of
  * them or more, the scan goes on. So a scan never reads much more than twice what
- * the lookup would.
+ * the lookup would. A database can take a request for each page of terms, so a
+ * lookup also has no more terms than the scan gave quads.
  */
 function candidateFor(
   start: PatternStart,
@@ -107,7 +108,7 @@ function candidateFor(
   let fewest = source.read / 2;
   for (const lookup of source.lookups.declines ? [] : lookups) {
     const { position, terms } = lookup;
-    if (terms.length > MAX_LOOKUP_TERMS) continue;
+    if (terms.length > Math.min(source.read, MAX_LOOKUP_TERMS)) continue;
     const variable = position === "subject" ? pattern.subject : pattern.object;
     const keys = known.keysOf(getQueryVarName(variable))!;
     const hits = source.hitsOf(position, keys);

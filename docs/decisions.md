@@ -132,7 +132,8 @@ Lookups change the order of the joins, so they exposed weak spots in the planner
 [#455](https://github.com/wazootech/sparql-engine/pull/455) fixed those.
 
 What stays worse: more, smaller requests, and up to 1,000 extra quads for each
-pattern whose stream can't pause.
+pattern whose stream can't pause. Twelve long patterns that lookups can't help take
+1.4 to 1.9 times as long, as the join plans after each page.
 
 **Learned:** an average hides uneven data, so a limit has to hold on real counts.
 Test with one large group among many small ones. When a case gets slow, find out

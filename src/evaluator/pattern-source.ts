@@ -17,8 +17,9 @@ import {
 import { StreamScan } from "@/store/stream-scan.ts";
 import { termKey } from "@/term/mod.ts";
 
-/** Hits counts the first quads of a scan that have one of the keys. */
+/** Hits counts the first quads of a scan that have one of the terms. */
 interface Hits {
+  readonly position: Position;
   readonly keys: Map<string, RdfTerm>;
   of: number;
   count: number;
@@ -40,8 +41,11 @@ export class PatternSource {
 
   private readonly constants: PatternConstants;
   private readonly scan: StreamScan;
-  /** hits remembers how many quads of the scan had known terms. */
-  private readonly hits = new Map<Position, Hits>();
+  /**
+   * hits remembers how many quads of the scan had known terms. Patterns that share
+   * the scan can know different ones.
+   */
+  private readonly hits: Hits[] = [];
 
   public constructor(
     private readonly store: RdfSource<RdfQuad>,
@@ -74,10 +78,12 @@ export class PatternSource {
   /** hitsOf counts those that have one of the terms, by their keys. */
   public hitsOf(position: Position, keys: Map<string, RdfTerm>): number {
     const { quads } = this.scan;
-    let hits = this.hits.get(position);
-    if (hits === undefined || hits.keys !== keys) {
-      hits = { keys, of: 0, count: 0 };
-      this.hits.set(position, hits);
+    let hits = this.hits.find(
+      (one) => one.position === position && one.keys === keys,
+    );
+    if (hits === undefined) {
+      hits = { position, keys, of: 0, count: 0 };
+      this.hits.push(hits);
     }
     for (; hits.of < quads.length; hits.of++) {
       const quad = quads[hits.of];
