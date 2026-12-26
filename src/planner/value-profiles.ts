@@ -15,7 +15,7 @@ export class ValueProfiles {
   constructor(
     private readonly sides: ValueCounts[],
     rows: ValueCounts | undefined,
-    limits?: ExecutionLimits,
+    private readonly limits?: ExecutionLimits,
   ) {
     const seen = new Set<string>();
     const groups = new Map<string, number>();
@@ -56,6 +56,7 @@ export class ValueProfiles {
     let total = this.known.get(key);
     if (total !== undefined) return total;
     total = 0;
+    this.limits?.countWork(this.profiles.length * joined.length);
     for (let index = 0; index < this.profiles.length; index++) {
       const profile = this.profiles[index]!;
       let product = this.values[index]! * profile[this.sides.length]!;

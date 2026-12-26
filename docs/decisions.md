@@ -40,9 +40,9 @@ clustered links:
 | Value counts, all orders                                  |    1.03 |     2 |
 | Value counts, and plan again after each join              |    1.02 |     2 |
 
-- **Kept:** the last one, with groups joined apart (below). On 149 other joins the
-  finished engine built 0.99 to 1.00 times the rows of the best single order,
-  typically, and `main` 1.25.
+- **Kept:** the last one, with groups joined apart (below). On 74 other joins the
+  finished engine built 0.99 times the rows of the best single order, typically, and
+  `main` 1.26.
 - **Only patterns that share a variable (#453):** replaced. It hid one symptom. The
   cause was the estimate, and one join got worse, from 21,257 rows to 126,262. That
   one now builds 11.
@@ -60,13 +60,17 @@ clustered links:
   star of 12 patterns took 3 times as long as on `main`. Values that occur equally
   often everywhere are now counted as one, and it takes less than half as long.
 - **What it costs:** a second index on long patterns when few rows need them. Two
-  joins of a large project take 1.6 and 2.0 times as long, up to 20 ms more. A join
-  with `EXISTS` can need 1.7 times the `maxRows`. Over the scorecard, queries take 24
-  to 37% less time than on `main`.
-- **What stays unsolved:** variables that depend on each other. Of 1,816 joins built
-  to break it, 41 built more rows than on `main`, once 7 times as many (258 to
-  1,806), and 1,132 built fewer. One passed a limit of 150,000 rows that `main` kept,
-  and 136 did the reverse.
+  joins of a large project take up to 2.0 and 2.5 times as long, up to 33 ms more. A join
+  with `EXISTS` can need 1.7 times the `maxRows`. Over the scorecard, queries take 16
+  to 23% less time than on `main`.
+- **What stays unsolved:** variables that depend on each other. Of 1,215 joins built
+  to break it, 42 built more rows than on `main` and 709 fewer. 95 passed a limit of
+  150,000 rows only on `main`, none only here. The worst known is 617 rows instead of
+  102, where `main` happened to start with the group that has none.
+- **Stay with a group unless another is 10 times cheaper:** dropped. It kept "chain
+  of 10" at 84 rows, but review found 2,152 rows instead of 102. Now the group with
+  the fewest rows built after its next join goes on, so an empty group is found
+  before a busy one costs much. "Chain of 10" builds 95 rows, and 87 on `main`.
 
 **Left:** dropping facts that can't join before joining would build 12% fewer rows
 than even the best order, typically. #446 does part of that while it reads.

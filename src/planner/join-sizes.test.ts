@@ -77,7 +77,7 @@ test("searchOrder looks further than the smallest pattern", () => {
 
 test("JoinSizes forgets the old rows' variables", () => {
   const entries = [lives, lives2, entry("x", "y", ["a b"])];
-  const sizes = sizesOf(entries, [{ city: iri("none") }, { x: iri("a") }]);
+  const sizes = sizesOf(entries, [{ city: iri("big") }, { x: iri("a") }]);
   sizes.grow(4, [0], 1);
   sizes.joined(2, [{ x: iri("a") }]);
   assert.equal(sizes.grow(4, [0], 1), 9);
@@ -110,5 +110,24 @@ test("nextJoins sees a bad join that is several steps away", () => {
   assert.deepEqual(
     nextJoins([0, 1, 2, 3, 4, 5], sizes as unknown as JoinSizes),
     [1],
+  );
+});
+
+test("hasOneEach needs a value that occurs once, in every row", () => {
+  const person = { a: iri("u1") };
+  assert.equal(sizesOf([lives], [person]).hasOneEach(0), true);
+  assert.equal(sizesOf([lives], [{ city: iri("big") }]).hasOneEach(0), false);
+  const partly = [person, { x: iri("x") }];
+  assert.equal(sizesOf([lives], partly).hasOneEach(0), false);
+});
+
+test("nextJoins plans again after a join that isn't one to one", () => {
+  const rows = [{ a: iri("u1"), city: iri("big") }];
+  const one = entry("a", "x", ["u1 x1", "u2 x2"]);
+  const many = entry("city", "y", ["big y1", "big y2", "small y3"]);
+  const two = entry("a", "z", ["u1 z1", "u2 z2"]);
+  assert.deepEqual(
+    nextJoins([0, 1, 2], sizesOf([one, many, two], rows)),
+    [0, 2],
   );
 });

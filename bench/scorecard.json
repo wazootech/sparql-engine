@@ -199,12 +199,12 @@
     "memory": {
       "storeReads": 9,
       "quadsRead": 13108,
-      "rowsBuilt": 84
+      "rowsBuilt": 95
     },
     "stream": {
       "storeReads": 9,
       "quadsRead": 13108,
-      "rowsBuilt": 84
+      "rowsBuilt": 95
     }
   },
   "tree of 9, a few busy things": {

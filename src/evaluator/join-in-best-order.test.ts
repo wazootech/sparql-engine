@@ -117,9 +117,15 @@ test("the rest is planned again from the real rows", async () => {
   assert.equal(rows, 204);
 });
 
-/** links gives each of 20 things of one letter a link to one of another. */
-function links(store: MemoryStore, from: string, name: string, to: string) {
-  for (let index = 0; index < 20; index++) {
+/** links gives things of one letter a link each to one of another. */
+function links(
+  store: MemoryStore,
+  from: string,
+  name: string,
+  to: string,
+  count = 20,
+) {
+  for (let index = 0; index < count; index++) {
     store.addQuad(
       quad(
         namedNode(`urn:${from}${index}`),
@@ -154,6 +160,43 @@ test("a group without rows ends the join", async () => {
   assert.equal(await rowsBuilt(engine, [...patterns, ...none]), 1);
   const missing = ["?x <urn:missing> ?y"];
   assert.equal(await rowsBuilt(engine, [...patterns, ...missing]), 0);
+});
+
+test("a busy group doesn't go on while another turns out to be empty", async () => {
+  const store = new MemoryStore();
+  for (const [from, name, to] of ["apb", "bqc", "crd", "dse"]) {
+    links(store, from!, name!, to!);
+  }
+  links(store, "x", "u", "y", 30);
+  links(store, "z", "w", "x", 30);
+  const engine = new WazooSparqlEngine({ store });
+  const busy = [
+    "?a <urn:p> ?b",
+    "?b <urn:q> ?c",
+    "?c <urn:r> ?d",
+    "?d <urn:s> ?e",
+  ];
+  const none = ["?x <urn:u> ?y", "?y <urn:w> ?z"];
+  // 20 rows of the busy group, then 30 of the other before it has none.
+  assert.equal(await rowsBuilt(engine, [...busy, ...none]), 50);
+});
+
+test("small groups are combined first", async () => {
+  const store = new MemoryStore();
+  links(store, "a", "p", "b");
+  links(store, "b", "q", "c");
+  links(store, "d", "r", "e", 2);
+  links(store, "e", "s", "f", 2);
+  const engine = new WazooSparqlEngine({ store });
+  const query = [
+    "?a <urn:p> ?b",
+    "?b <urn:q> ?c",
+    "?i <urn:p> ?j",
+    "?j <urn:q> ?k",
+  ];
+  const few = ["?d <urn:r> ?e", "?e <urn:s> ?f"];
+  // 84 rows in the groups, then 2 x 20 and the 800 answers.
+  assert.equal(await rowsBuilt(engine, [...query, ...few]), 924);
 });
 
 test("explain without analyze shows an order and joins nothing", async () => {

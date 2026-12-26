@@ -205,8 +205,8 @@ and plans again after each join, not a static rewrite:
    (`entry.candidates.length`), never a heuristic estimate.
 3. `joinInBestOrder()` (`join-in-best-order.ts`) splits the patterns into groups
    that share no variable (`src/planner/pattern-groups.ts`), as their rows multiply
-   in any order. Each group is joined apart (`group-join.ts`), starting with the
-   smallest next join. A group without rows ends the join. The groups are combined
+   in any order. Each group is joined apart (`group-join.ts`). The group with the
+   fewest rows built after its next join goes on, and one without rows ends the join. The groups are combined
    at the end.
 4. `JoinSizes` (`src/planner/join-sizes.ts`) estimates the rows of a join from how
    often each value occurs in each pattern. For one shared variable that is exact,

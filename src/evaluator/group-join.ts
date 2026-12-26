@@ -24,6 +24,8 @@ export class GroupJoin {
   private readonly left: number[];
   private readonly isAlone: boolean;
   private planned: number[] = [];
+  /** built is how many rows the joins so far gave. */
+  private built = 0;
 
   constructor(
     private readonly patterns: GroupPattern[],
@@ -76,7 +78,13 @@ export class GroupJoin {
       own.bySubject || own.byObject ? own : (this.prebuiltIndex ?? own);
     this.rows = joinTriplePattern(this.rows, entry, index, null, this.limits);
     this.plan?.joined(this.rows.length);
+    this.built += this.rows.length;
     if (!this.done) this.sizes.joined(next, this.rows);
+  }
+
+  /** builtNext estimates how many rows all joins gave after the next one. */
+  builtNext(): number {
+    return this.built + this.nextSize();
   }
 
   /** pairWith combines each row of the group with each row of the other groups. */
