@@ -66,6 +66,21 @@ test("blank nodes connect patterns as variables do", async () => {
   assert.equal(await rowsBuilt(project, query), 31);
 });
 
+test("a variable predicate connects patterns too", async () => {
+  const facts = [["me", "uses", "link"]];
+  for (let index = 0; index < 1000; index++)
+    facts.push(["n", "noise", `${index}`]);
+  const names = ["p0", "p1", "p2", "p3", "p4", "p5", "p6"];
+  for (let index = 0; index < 20; index++) {
+    if (index < 2) facts.push([`x${index}`, "link", `k${index}`]);
+    for (const name of names) facts.push([`x${index}`, name, `v${index}`]);
+  }
+  const query = `:me :uses ?q . ?x ?q ?k .
+    ${names.map((name) => `?x :${name} ?${name}`).join(" . ")}`;
+  // One row for the link, then the two that use it in all other patterns.
+  assert.equal(await rowsBuilt(facts, query), 17);
+});
+
 test("a large join takes an unconnected pattern with one match early", async () => {
   const facts = [
     ["me", "start", "a"],

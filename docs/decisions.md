@@ -34,8 +34,10 @@ this to large worlds too.
   4 rows to 2,528, because a pattern with one match is a good start.
 - **Those, and patterns with one match at most:** kept. Of 624 random joins of 9
   to 12 patterns, 6 built over 1.5 times fewer rows and 2 over 1.5 times more. One
-  failed only with the rule, at a limit of 200,000 rows, and one only without it. The
-  worst found in other runs went from 21,257 rows to 126,262.
+  failed only with the rule, at a limit of 200,000 rows, and one only without it.
+- **What got worse:** one join of nine patterns went from 21,257 rows to 126,262. A
+  product of two small inputs can be the better start. In six more worlds of that
+  kind, two took fewer rows, two more, and two the same.
 
 It didn't help one chain of 10 patterns in 48 generated worlds: 15 finish with or
 without the rule. The estimates are the cause there, which belongs in #217.

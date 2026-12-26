@@ -212,12 +212,12 @@
     "memory": {
       "storeReads": 6,
       "quadsRead": 10618,
-      "rowsBuilt": 21257
+      "rowsBuilt": 126262
     },
     "stream": {
       "storeReads": 6,
       "quadsRead": 10618,
-      "rowsBuilt": 21257
+      "rowsBuilt": 126262
     }
   },
   "large project, 11 patterns": {
