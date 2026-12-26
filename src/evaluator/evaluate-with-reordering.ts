@@ -7,7 +7,7 @@ import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
 import { joinInBestOrder } from "@/evaluator/join-in-best-order.ts";
 import { nextPattern } from "@/evaluator/next-pattern.ts";
-import { canLookUp, startPatterns } from "@/evaluator/pattern-start.ts";
+import { canLookUp } from "@/evaluator/pattern-start.ts";
 import { readWithLookups } from "@/evaluator/read-with-lookups.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import { PlanGroup } from "@/planner/query-plan.ts";
@@ -44,14 +44,8 @@ export async function evaluateWithReordering(
       canLookUp(store);
     const long = state.longPattern;
     const entries = lookUp
-      ? await readWithLookups(
-          store,
-          await startPatterns(store, triplePatterns, long, limits),
-          bindings,
-          limits,
-        )
+      ? await readWithLookups(store, triplePatterns, bindings, long, limits)
       : await scanEntries(store, triplePatterns, limits);
-    if (entries === null) return [];
     return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
   }
   const remaining = await scanEntries(store, triplePatterns, limits);

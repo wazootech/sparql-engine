@@ -1,60 +1,102 @@
 import type { KnownTerms } from "@/evaluator/known-terms.ts";
-import {
-  type Lookup,
-  lookupCost,
-  lookupFor,
-} from "@/evaluator/look-up-pattern.ts";
+import type { Position } from "@/evaluator/match-terms.ts";
 import type { PatternStart } from "@/evaluator/pattern-start.ts";
-import { isQueryVar } from "@/evaluator/scan-entry.ts";
-import { simplePredicate } from "@/quad-store.ts";
+import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
+import type { RdfTerm } from "@/parser/rdf-terms.ts";
 
-const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+/**
+ * LOOKUP_QUADS is how many quads a MemoryStore reads in the time that it takes to
+ * find those of one term. This only decides what is faster: a wrong value can not
+ * make a join read much more, as nextMemoryRead() limits that.
+ */
+const LOOKUP_QUADS = 10;
 
-/** NextRead is the pattern to read next, with the terms to look up, if any. */
+/** Lookup is the known terms of one position of a pattern. */
+export interface Lookup {
+  readonly position: Position;
+  readonly terms: RdfTerm[];
+}
+
+/** NextRead is a pattern to read, with the terms to look up, or null to scan. */
 export interface NextRead {
-  index: number;
-  lookup: Lookup | null;
+  readonly index: number;
+  readonly lookup: Lookup | null;
 }
 
 /**
- * nextRead picks the cheapest lookup, or if there is none, the pattern that is
- * likely the shortest to read in full.
+ * lookupsFor lists the positions of a pattern whose terms are known, unless one of
+ * them is a triple term, which a store does not have to find.
  */
-export function nextRead(block: PatternStart[], known: KnownTerms): NextRead {
+export function lookupsFor(
+  { pattern }: PatternStart,
+  known: KnownTerms,
+): Lookup[] {
+  const lookups: Lookup[] = [];
+  for (const position of ["subject", "object"] as const) {
+    const term = position === "subject" ? pattern.subject : pattern.object;
+    const terms = isQueryVar(term) ? known.of(getQueryVarName(term)) : null;
+    if (terms === null || terms.some(({ termType }) => termType === "Quad")) {
+      continue;
+    }
+    // No triple has a literal as its subject.
+    const possible =
+      position === "subject"
+        ? terms.filter(({ termType }) => termType !== "Literal")
+        : terms;
+    lookups.push({ position, terms: possible });
+  }
+  return lookups;
+}
+
+/**
+ * nextMemoryRead picks what to read next from a MemoryStore, which knows how many
+ * quads each read takes: the cheapest lookup, or if there is none that costs less
+ * than its whole pattern, the shortest pattern. PatternSource never repeats a term,
+ * so all reads of a pattern are three times its quads at most.
+ */
+export function nextMemoryRead(
+  block: PatternStart[],
+  known: KnownTerms,
+): NextRead {
   let best: NextRead = { index: -1, lookup: null };
   let bestCost = Infinity;
-  let bestScan = Infinity;
+  let shortest = Infinity;
   for (let index = 0; index < block.length; index++) {
     const start = block[index];
     if (start.entry !== null) {
       continue;
     }
-    const lookup = lookupFor(start, known);
-    if (lookup !== null && lookupCost(lookup) < bestCost) {
-      best = { index, lookup };
-      bestCost = lookupCost(lookup);
-    } else if (bestCost === Infinity && scanCost(start) < bestScan) {
+    const size = start.source.size ?? 0;
+    for (const lookup of lookupsFor(start, known)) {
+      const cost = lookupWork(start, lookup, Math.min(size, bestCost));
+      if (cost <= size && cost < bestCost) {
+        best = { index, lookup };
+        bestCost = cost;
+      }
+    }
+    if (bestCost === Infinity && size < shortest) {
       best = { index, lookup: null };
-      bestScan = scanCost(start);
+      shortest = size;
     }
   }
   return best;
 }
 
-/**
- * scanCost ranks patterns to read in full: by size if it is known, and otherwise
- * by how much their constants narrow them. An object narrows more than a
- * predicate, but a class often has a large part of all subjects.
- */
-function scanCost({ size, pattern }: PatternStart): number {
-  if (size !== null) {
-    return size;
+/** lookupWork is the work of a lookup, or Infinity if it is more than `most`. */
+function lookupWork(
+  { source }: PatternStart,
+  { position, terms }: Lookup,
+  most: number,
+): number {
+  if (terms.length === 0) {
+    return 0;
   }
-  const predicate = simplePredicate(pattern.predicate);
-  return (
-    (isQueryVar(pattern.subject) ? 8 : 0) +
-    (isQueryVar(pattern.object) ? 4 : 0) +
-    (predicate.value === RDF_TYPE ? 2 : 0) +
-    (isQueryVar(predicate) ? 1 : 0)
-  );
+  let work = 0;
+  for (const term of source.missing(position, terms)) {
+    work += LOOKUP_QUADS + (source.sizeOf(position, term) ?? 0);
+    if (work > most) {
+      return Infinity;
+    }
+  }
+  return work;
 }

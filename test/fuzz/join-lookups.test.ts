@@ -36,7 +36,8 @@ const quads = fc.array(
       fc.constantFrom(...graphs),
     )
     .map((terms) => quad(...terms)),
-  { minLength: 5, maxLength: 40 },
+  // With fewer quads, a MemoryStore is hardly ever faster to look up in.
+  { minLength: 5, maxLength: 80 },
 );
 
 const variable = fc.constantFrom("?s", "?t", "?u", "_:v");
@@ -99,6 +100,18 @@ function lookingUp(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
   };
 }
 
+/** withoutPause is the same store, with streams that can only be closed. */
+function withoutPause(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
+  const store = lookingUp(memory);
+  return {
+    ...store,
+    match: (...terms) => {
+      const stream = memory.match(...terms);
+      return Object.assign(stream, { pause: undefined, resume: undefined });
+    },
+  };
+}
+
 /**
  * Looking up the terms of a join must give the rows of reading every pattern in
  * full, whichever patterns count as long.
@@ -114,7 +127,12 @@ test("joins give the same rows with and without lookups", async () => {
       const matchOnly = { match: memory.match.bind(memory) };
       const expected = await rows(matchOnly, query);
       const declining = { ...matchOnly, matchAny: () => null };
-      for (const store of [memory, lookingUp(memory), declining]) {
+      for (const store of [
+        memory,
+        lookingUp(memory),
+        withoutPause(memory),
+        declining,
+      ]) {
         assert.deepEqual(await rows(store, query, long), expected);
       }
     },

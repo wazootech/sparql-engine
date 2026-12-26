@@ -31,6 +31,14 @@ export class MemoryStream implements RdfStream<RdfQuad> {
     return unsupported();
   }
 
+  public pause(): this {
+    return unsupported();
+  }
+
+  public resume(): this {
+    return unsupported();
+  }
+
   public destroy(_error?: Error): void {
     unsupported();
   }

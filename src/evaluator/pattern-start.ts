@@ -1,17 +1,13 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry } from "@/evaluator/join-bindings.ts";
+import { PatternSource } from "@/evaluator/pattern-source.ts";
 import { isReifiesPattern } from "@/evaluator/reified.ts";
 import { scanKey } from "@/evaluator/scan-entries.ts";
-import { patternConstant, scanEntry } from "@/evaluator/scan-entry.ts";
+import { scanEntry } from "@/evaluator/scan-entry.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
-import {
-  datasetStoreOf,
-  matchQuads,
-  resolveGraphScope,
-  simplePredicate,
-} from "@/quad-store.ts";
-import { asMemoryStore, storeKindOf } from "@/store-kind.ts";
+import { datasetStoreOf, simplePredicate } from "@/quad-store.ts";
+import { storeKindOf } from "@/store-kind.ts";
 import { hasMatchAny } from "@/store/match-any.ts";
 
 /**
@@ -21,15 +17,13 @@ import { hasMatchAny } from "@/store/match-any.ts";
  */
 export const LONG_PATTERN = 1000;
 
-/** PatternStart is a pattern that was read up to LONG_PATTERN. */
+/** PatternStart is a pattern of a block, and what is known of its quads. */
 export interface PatternStart {
   readonly pattern: Triple;
-  /** key is the same for patterns that read the same quads. */
-  readonly key: string;
-  /** entry is the whole scan of the pattern, or null if the pattern is long. */
+  /** source reads the quads, and is the same for patterns with the same constants. */
+  readonly source: PatternSource;
+  /** entry has all quads that the join needs, or null if they are not read yet. */
   readonly entry: ScanEntry | null;
-  /** size is how many quads a long pattern's scan reads, or null if unknown. */
-  readonly size: number | null;
 }
 
 /** canLookUp tells whether the store finds the quads of given terms cheaply. */
@@ -38,80 +32,83 @@ export function canLookUp(store: RdfSource<RdfQuad>): boolean {
   return storeKindOf(dataset) === "memory" || hasMatchAny(dataset);
 }
 
-/**
- * startPatterns reads the start of every pattern of a block at the same time.
- * Patterns with the same constants share one read, as in scanEntries.
- */
-export function startPatterns(
+/** openPatterns prepares the patterns of a block, and reads nothing yet. */
+export function openPatterns(
   store: RdfSource<RdfQuad>,
   patterns: Triple[],
+  limits?: ExecutionLimits,
+): PatternStart[] {
+  const sources = new Map<string, PatternSource>();
+  return patterns.map((pattern): PatternStart => {
+    const predicate = simplePredicate(pattern.predicate);
+    const key = scanKey(pattern.subject, predicate, pattern.object);
+    const source =
+      sources.get(key) ?? new PatternSource(store, pattern, limits);
+    sources.set(key, source);
+    return { pattern, source, entry: null };
+  });
+}
+
+/** startPatterns reads the start of every pattern at the same time. */
+export async function startPatterns(
+  store: RdfSource<RdfQuad>,
+  block: PatternStart[],
   long: number,
   limits?: ExecutionLimits,
 ): Promise<PatternStart[]> {
-  const starts = new Map<string, Promise<StartRead>>();
-  return Promise.all(
-    patterns.map(async (pattern): Promise<PatternStart> => {
-      const { subject, object } = pattern;
-      const predicate = simplePredicate(pattern.predicate);
-      const key = scanKey(subject, predicate, object);
-      let started = starts.get(key);
-      if (started === undefined) {
-        started = startPattern(store, pattern, long, limits);
-        starts.set(key, started);
-      }
-      const { entry, size } = await started;
-      const own = entry && { ...entry, subject, predicate, object };
-      return { pattern, key, entry: own, size };
-    }),
+  // Patterns with the same constants share a source, and so one read.
+  const firsts = block.filter(
+    ({ source }, index) =>
+      block.findIndex((other) => other.source === source) === index,
   );
+  const reads = await Promise.all(
+    firsts.map(({ pattern, source }) =>
+      startPattern(store, pattern, source, long, limits),
+    ),
+  );
+  return block.map(({ pattern, source }): PatternStart => {
+    const read = reads[firsts.findIndex((first) => first.source === source)];
+    const entry = read === null ? null : entryOf(pattern, read);
+    return { pattern, source, entry };
+  });
 }
-
-/** StartRead is what the read of a start found, for all patterns that share it. */
-type StartRead = Pick<PatternStart, "entry" | "size">;
 
 async function startPattern(
   store: RdfSource<RdfQuad>,
   pattern: Triple,
+  source: PatternSource,
   long: number,
   limits?: ExecutionLimits,
-): Promise<StartRead> {
+): Promise<ScanEntry | null> {
   const { subject, object } = pattern;
   const predicate = simplePredicate(pattern.predicate);
-  const dataset = datasetStoreOf(store);
-  const whole = async (): Promise<StartRead> => ({
-    entry: await scanEntry(store, pattern, limits),
-    size: null,
-  });
   // These match on the parts of a triple term, which no store looks up.
   if (isReifiesPattern(predicate, object) || object.termType === "Quad") {
-    return await whole();
+    return await scanEntry(store, pattern, limits);
   }
-  const fixedSubject = patternConstant(subject);
-  const fixedPredicate = patternConstant(predicate);
-  const fixedObject = patternConstant(object);
-  const graph = resolveGraphScope(store);
-  if (storeKindOf(dataset) === "memory") {
-    const memory = asMemoryStore(dataset);
-    const size = memory.scanSize(
-      fixedSubject,
-      fixedPredicate,
-      fixedObject,
-      graph,
-    );
-    return size < long ? await whole() : { entry: null, size };
+  if (source.size === null || source.size < long) {
+    await source.readTo(long);
   }
-  const candidates = await matchQuads(
-    store,
-    fixedSubject,
-    fixedPredicate,
-    fixedObject,
-    null,
-    limits,
-    long,
-  );
-  const entry =
-    candidates.length < long
-      ? { subject, predicate, object, candidates }
-      : null;
-  return { entry, size: null };
+  const candidates = source.whole;
+  return candidates === null || candidates.length >= long
+    ? null
+    : { subject, predicate, object, candidates };
+}
+
+/** entryOf gives a pattern the quads that were read for it or for one like it. */
+export function entryOf(
+  pattern: Triple,
+  read: Pick<ScanEntry, "candidates" | "reifies" | "tripleTermObject">,
+): ScanEntry {
+  const { subject, object } = pattern;
+  const predicate = simplePredicate(pattern.predicate);
+  const { candidates, reifies, tripleTermObject } = read;
+  return {
+    subject,
+    predicate,
+    object,
+    candidates,
+    reifies,
+    tripleTermObject,
+  };
 }

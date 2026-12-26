@@ -18,6 +18,7 @@
       ],
       "@/store/reads-narrowly.ts": ["../src/store/reads-narrowly.native.ts"],
       "@/store/match-any.ts": ["../src/store/match-any.native.ts"],
+      "@/store/stream-scan.ts": ["../src/store/stream-scan.native.ts"],
       "@/planner/pattern-statistics-hook.ts": [
         "../src/planner/pattern-statistics-hook.native.ts"
       ],

@@ -1,17 +1,17 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { KnownTerms } from "@/evaluator/known-terms.ts";
-import { type Lookup, lookUpPattern } from "@/evaluator/look-up-pattern.ts";
-import { nextRead } from "@/evaluator/next-read.ts";
-import type { PatternStart } from "@/evaluator/pattern-start.ts";
+import { type Lookup, nextMemoryRead } from "@/evaluator/next-read.ts";
 import {
-  getQueryVarName,
-  isQueryVar,
-  scanEntry,
-} from "@/evaluator/scan-entry.ts";
+  entryOf,
+  openPatterns,
+  type PatternStart,
+  startPatterns,
+} from "@/evaluator/pattern-start.ts";
+import { readsTogether } from "@/evaluator/reads-together.ts";
+import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
-import { simplePredicate } from "@/quad-store.ts";
 
 /**
  * MOST_ROUNDS is how often one pattern is narrowed after a read. A ring of patterns
@@ -27,14 +27,15 @@ const MOST_ROUNDS = 2;
 const NARROWING_COST = 5;
 
 /**
- * readWithLookups reads the long patterns of a block. It gives an entry for every
- * pattern, with all quads that can be part of a solution, or null if there is no
- * solution.
+ * readWithLookups reads the patterns of a block, and of the long ones only the
+ * quads that can be part of a solution, if that takes fewer reads. It gives an
+ * entry for every pattern. If there is no solution, those it did not need to read
+ * are empty.
  *
  * The patterns read so far leave each variable some terms. For a long pattern it
- * looks up only the quads with those terms, the fewest terms first, and it reads a
- * pattern in full only when there are none or too many. It joins nothing, so the
- * caller can choose the best order for the whole block.
+ * looks up only the quads with those terms, and it reads a pattern in full only
+ * when there are none or too many. It joins nothing, so the caller can choose the
+ * best order for the whole block.
  *
  * Prior art: reducing the inputs of a join with each other's values is the semijoin
  * program of Bernstein and Chiu. Fetching them for a batch of values is the bind
@@ -45,79 +46,60 @@ const NARROWING_COST = 5;
  */
 export async function readWithLookups(
   store: RdfSource<RdfQuad>,
-  starts: PatternStart[],
+  patterns: Triple[],
   bindings: TermBinding[],
+  long: number,
   limits?: ExecutionLimits,
-): Promise<ScanEntry[] | null> {
-  let block = [...starts];
-  const known = new KnownTerms(bindings, limits);
-  let isNew = block.map(({ entry }) => entry !== null);
-  while (block.some(({ entry }) => entry === null)) {
-    limits?.check();
-    narrowBlock(block, isNew, known);
-    if (
-      bindings.length === 0 ||
-      block.some(({ entry }) => entry !== null && entry.candidates.length === 0)
-    ) {
-      return null;
-    }
-    const { index, lookup } = nextRead(block, known);
-    const start = block[index];
-    let entry: ScanEntry | null = null;
-    if (lookup !== null) {
-      entry = await lookUpPattern(store, start, lookup, limits);
-    }
-    if (entry !== null) {
-      isNew = block.map(
-        (one, at) => at === index || canShare(one, start, lookup!, known),
+): Promise<ScanEntry[]> {
+  let block = openPatterns(store, patterns, limits);
+  try {
+    block = await startPatterns(store, block, long, limits);
+    const known = new KnownTerms(bindings, limits);
+    let isNew = block.map(({ entry }) => entry !== null);
+    while (block.some(({ entry }) => entry === null)) {
+      narrowBlock(block, isNew, known);
+      if (bindings.length === 0 || block.some(isEmpty)) {
+        break;
+      }
+      const reads =
+        block[0].source.size === null
+          ? readsTogether(block, known)
+          : [nextMemoryRead(block, known)];
+      const before = block;
+      const found = await Promise.all(
+        reads.map(({ index, lookup }) => readOne(before[index], lookup)),
       );
-    } else {
-      entry = await scanEntry(store, start.pattern, limits);
-      isNew = block.map((one) => one.entry === null && one.key === start.key);
+      block = before.map(({ pattern, source, entry }, index) => {
+        const at = reads.findIndex((read) => read.index === index);
+        const candidates = found[at] ?? source.whole;
+        return entry !== null || candidates === null
+          ? before[index]
+          : { pattern, source, entry: entryOf(pattern, { candidates }) };
+      });
+      isNew = block.map((start, index) => start !== before[index]);
     }
-    const read = entry;
-    block = block.map((one, at) => (isNew[at] ? withScan(one, read) : one));
+  } finally {
+    for (const { source } of block) source.close();
   }
-  return block.map(({ entry }) => entry!);
-}
-
-/**
- * canShare tells whether the lookup of one pattern has all quads that another one
- * needs, as for ?a and ?b in `?a :city ?c . ?b :city ?c`.
- */
-function canShare(
-  other: PatternStart,
-  start: PatternStart,
-  { position }: Lookup,
-  known: KnownTerms,
-): boolean {
-  const wanted = termAt(other, position);
-  const found = termAt(start, position);
-  return (
-    other.entry === null &&
-    other.key === start.key &&
-    isQueryVar(wanted) &&
-    isQueryVar(found) &&
-    known.covers(getQueryVarName(found), getQueryVarName(wanted))
+  return block.map(
+    ({ pattern, entry }) => entry ?? entryOf(pattern, { candidates: [] }),
   );
 }
 
-function termAt(
-  { pattern }: PatternStart,
-  position: Lookup["position"],
-): Triple["subject"] | Triple["object"] {
-  return position === "subject" ? pattern.subject : pattern.object;
+/** readOne looks up terms, or reads twice as much of the pattern as before. */
+async function readOne(
+  { source }: PatternStart,
+  lookup: Lookup | null,
+): Promise<RdfQuad[] | null> {
+  if (lookup !== null) {
+    return await source.lookUp(lookup.position, lookup.terms);
+  }
+  await source.readTo(2 * source.read.length);
+  return source.whole;
 }
 
-function withEntry(start: PatternStart, entry: ScanEntry): PatternStart {
-  return { pattern: start.pattern, key: start.key, size: start.size, entry };
-}
-
-/** withScan gives a pattern the quads of another one that reads the same. */
-function withScan(start: PatternStart, read: ScanEntry): PatternStart {
-  const { subject, object } = start.pattern;
-  const predicate = simplePredicate(start.pattern.predicate);
-  return withEntry(start, { ...read, subject, predicate, object });
+function isEmpty({ entry }: PatternStart): boolean {
+  return entry !== null && entry.candidates.length === 0;
 }
 
 /**
@@ -130,8 +112,8 @@ function narrowBlock(
   known: KnownTerms,
 ): void {
   const longest = block.reduce(
-    (most, { entry, size }) =>
-      entry === null ? Math.max(most, size ?? Infinity) : most,
+    (most, { entry, source }) =>
+      entry === null ? Math.max(most, source.size ?? Infinity) : most,
     0,
   );
   let isDue = isNew;
@@ -146,7 +128,8 @@ function narrowBlock(
         entry.candidates.length * NARROWING_COST <= longest
       ) {
         const narrowed = known.narrow(entry);
-        block[index] = withEntry(block[index], narrowed.entry);
+        const { pattern, source } = block[index];
+        block[index] = { pattern, source, entry: narrowed.entry };
         narrowed.ruledOut.forEach((name) => ruledOut.add(name));
       }
     }

@@ -14,10 +14,10 @@
       "rounds": 4
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 5995,
+      "storeReads": 2,
+      "quadsRead": 4995,
       "rowsBuilt": 5793,
-      "rounds": 5
+      "rounds": 4
     }
   },
   "friends of friends in one city": {
@@ -35,10 +35,10 @@
       "rounds": 4
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 5995,
+      "storeReads": 2,
+      "quadsRead": 4995,
       "rowsBuilt": 9627,
-      "rounds": 5
+      "rounds": 4
     }
   },
   "friends in one city, half in one city": {
@@ -56,10 +56,10 @@
       "rounds": 2
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 3970,
+      "storeReads": 2,
+      "quadsRead": 2970,
       "rowsBuilt": 3492,
-      "rounds": 3
+      "rounds": 2
     }
   },
   "friends of friends, half in one city": {
@@ -77,10 +77,10 @@
       "rounds": 2
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 3970,
+      "storeReads": 2,
+      "quadsRead": 2970,
       "rowsBuilt": 5094,
-      "rounds": 3
+      "rounds": 2
     }
   },
   "members who know each other": {
@@ -98,10 +98,10 @@
       "rounds": 9
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 10900,
+      "storeReads": 2,
+      "quadsRead": 9900,
       "rowsBuilt": 18900,
-      "rounds": 10
+      "rounds": 9
     }
   },
   "everyone of one type": {
@@ -119,10 +119,10 @@
       "rounds": 2
     },
     "lookup": {
-      "storeReads": 3,
-      "quadsRead": 2301,
+      "storeReads": 2,
+      "quadsRead": 1301,
       "rowsBuilt": 1301,
-      "rounds": 3
+      "rounds": 2
     }
   },
   "everyone of one type, with names": {
@@ -140,10 +140,10 @@
       "rounds": 2
     },
     "lookup": {
-      "storeReads": 5,
-      "quadsRead": 4601,
+      "storeReads": 3,
+      "quadsRead": 2601,
       "rowsBuilt": 2601,
-      "rounds": 5
+      "rounds": 2
     }
   },
   "one name": {
@@ -170,8 +170,8 @@
   "a few of a type, with names": {
     "answers": 500,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 10501,
+      "storeReads": 502,
+      "quadsRead": 1001,
       "rowsBuilt": 1001,
       "rounds": 0
     },
@@ -183,9 +183,9 @@
     },
     "lookup": {
       "storeReads": 5,
-      "quadsRead": 3001,
+      "quadsRead": 5001,
       "rowsBuilt": 1001,
-      "rounds": 3
+      "rounds": 4
     }
   },
   "a few of a type, in one team": {
@@ -204,8 +204,8 @@
     },
     "lookup": {
       "storeReads": 4,
-      "quadsRead": 1701,
-      "rowsBuilt": 211,
+      "quadsRead": 1401,
+      "rowsBuilt": 21,
       "rounds": 2
     }
   },
@@ -254,8 +254,8 @@
   "short and long in a graph": {
     "answers": 50,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 2050,
+      "storeReads": 51,
+      "quadsRead": 100,
       "rowsBuilt": 150,
       "rounds": 0
     },
@@ -275,8 +275,8 @@
   "short and long in any graph": {
     "answers": 50,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 4100,
+      "storeReads": 52,
+      "quadsRead": 2150,
       "rowsBuilt": 200,
       "rounds": 0
     },
@@ -329,10 +329,10 @@
       "rounds": 5
     },
     "lookup": {
-      "storeReads": 5,
-      "quadsRead": 12001,
+      "storeReads": 3,
+      "quadsRead": 10001,
       "rowsBuilt": 34987,
-      "rounds": 11
+      "rounds": 5
     }
   },
   "chain of 10": {
@@ -351,9 +351,9 @@
     },
     "lookup": {
       "storeReads": 11,
-      "quadsRead": 5394,
+      "quadsRead": 7475,
       "rowsBuilt": 0,
-      "rounds": 3
+      "rounds": 2
     }
   },
   "tree of 9, a few busy things": {
@@ -371,8 +371,8 @@
       "rounds": 4
     },
     "lookup": {
-      "storeReads": 7,
-      "quadsRead": 3959,
+      "storeReads": 8,
+      "quadsRead": 4978,
       "rowsBuilt": 0,
       "rounds": 2
     }
@@ -395,7 +395,7 @@
       "storeReads": 18,
       "quadsRead": 8278,
       "rowsBuilt": 61,
-      "rounds": 8
+      "rounds": 3
     }
   },
   "only one project, 11 patterns": {
@@ -422,8 +422,8 @@
   "large project, 9 patterns": {
     "answers": 0,
     "memory": {
-      "storeReads": 605,
-      "quadsRead": 64618,
+      "storeReads": 308,
+      "quadsRead": 67618,
       "rowsBuilt": 901,
       "rounds": 0
     },
@@ -434,10 +434,10 @@
       "rounds": 30
     },
     "lookup": {
-      "storeReads": 15,
-      "quadsRead": 61198,
-      "rowsBuilt": 91,
-      "rounds": 59
+      "storeReads": 13,
+      "quadsRead": 65618,
+      "rowsBuilt": 901,
+      "rounds": 30
     }
   },
   "star of 12, one value each": {
@@ -455,10 +455,10 @@
       "rounds": 3
     },
     "lookup": {
-      "storeReads": 24,
-      "quadsRead": 48000,
+      "storeReads": 12,
+      "quadsRead": 36000,
       "rowsBuilt": 36000,
-      "rounds": 37
+      "rounds": 3
     }
   },
   "star of 12 from one": {
@@ -479,7 +479,7 @@
       "storeReads": 25,
       "quadsRead": 12013,
       "rowsBuilt": 13,
-      "rounds": 13
+      "rounds": 2
     }
   },
   "star of 12 and nothing": {
@@ -506,9 +506,9 @@
   "leads in 8 regions with one hub": {
     "answers": 900,
     "memory": {
-      "storeReads": 25,
-      "quadsRead": 144924,
-      "rowsBuilt": 29714,
+      "storeReads": 909,
+      "quadsRead": 1816,
+      "rowsBuilt": 14409,
       "rounds": 0
     },
     "stream": {
@@ -518,10 +518,10 @@
       "rounds": 20
     },
     "lookup": {
-      "storeReads": 18,
-      "quadsRead": 145924,
-      "rowsBuilt": 15307,
-      "rounds": 153
+      "storeReads": 11,
+      "quadsRead": 3816,
+      "rowsBuilt": 26114,
+      "rounds": 3
     }
   },
   "chain of 3 from one": {
@@ -584,7 +584,7 @@
       "storeReads": 9,
       "quadsRead": 2007,
       "rowsBuilt": 9,
-      "rounds": 7
+      "rounds": 5
     }
   },
   "chain of 4, all long": {
@@ -602,10 +602,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 6,
-      "quadsRead": 21000,
+      "storeReads": 3,
+      "quadsRead": 18000,
       "rowsBuilt": 24000,
-      "rounds": 19
+      "rounds": 6
     }
   },
   "chain, short end last": {
@@ -647,7 +647,7 @@
       "storeReads": 9,
       "quadsRead": 4500,
       "rowsBuilt": 500,
-      "rounds": 5
+      "rounds": 2
     }
   },
   "star of short ones": {
@@ -686,10 +686,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 6,
-      "quadsRead": 21000,
+      "storeReads": 3,
+      "quadsRead": 18000,
       "rowsBuilt": 18000,
-      "rounds": 19
+      "rounds": 6
     }
   },
   "self-join": {
@@ -707,10 +707,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 2,
-      "quadsRead": 7000,
+      "storeReads": 1,
+      "quadsRead": 6000,
       "rowsBuilt": 12000,
-      "rounds": 7
+      "rounds": 6
     }
   },
   "cycle of 3": {
@@ -728,18 +728,18 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 14000,
+      "storeReads": 2,
+      "quadsRead": 12000,
       "rowsBuilt": 12000,
-      "rounds": 13
+      "rounds": 6
     }
   },
   "cycle of 4, one short": {
     "answers": 0,
     "memory": {
-      "storeReads": 3,
-      "quadsRead": 12300,
-      "rowsBuilt": 1200,
+      "storeReads": 1169,
+      "quadsRead": 1468,
+      "rowsBuilt": 348,
       "rounds": 0
     },
     "stream": {
@@ -751,8 +751,8 @@
     "lookup": {
       "storeReads": 7,
       "quadsRead": 3500,
-      "rowsBuilt": 348,
-      "rounds": 5
+      "rowsBuilt": 332,
+      "rounds": 4
     }
   },
   "hub objects": {
@@ -770,10 +770,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 5,
-      "quadsRead": 10002,
+      "storeReads": 3,
+      "quadsRead": 12002,
       "rowsBuilt": 8002,
-      "rounds": 9
+      "rounds": 6
     }
   },
   "two starts": {
@@ -794,7 +794,7 @@
       "storeReads": 5,
       "quadsRead": 1004,
       "rowsBuilt": 4,
-      "rounds": 3
+      "rounds": 2
     }
   },
   "any predicate": {
@@ -821,8 +821,8 @@
   "one variable twice": {
     "answers": 0,
     "memory": {
-      "storeReads": 2,
-      "quadsRead": 6300,
+      "storeReads": 301,
+      "quadsRead": 600,
       "rowsBuilt": 0,
       "rounds": 0
     },
@@ -854,10 +854,10 @@
       "rounds": 7
     },
     "lookup": {
-      "storeReads": 5,
-      "quadsRead": 14001,
+      "storeReads": 3,
+      "quadsRead": 12001,
       "rowsBuilt": 12002,
-      "rounds": 14
+      "rounds": 7
     }
   },
   "OPTIONAL after some": {
@@ -875,10 +875,10 @@
       "rounds": 12
     },
     "lookup": {
-      "storeReads": 7,
-      "quadsRead": 15200,
+      "storeReads": 5,
+      "quadsRead": 13200,
       "rowsBuilt": 12300,
-      "rounds": 15
+      "rounds": 8
     }
   },
   "EXISTS": {
@@ -947,8 +947,8 @@
   "MINUS": {
     "answers": 67,
     "memory": {
-      "storeReads": 103,
-      "quadsRead": 6500,
+      "storeReads": 402,
+      "quadsRead": 800,
       "rowsBuilt": 800,
       "rounds": 0
     },
@@ -1022,10 +1022,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 14000,
+      "storeReads": 2,
+      "quadsRead": 12000,
       "rowsBuilt": 6,
-      "rounds": 13
+      "rounds": 6
     }
   },
   "subquery": {
@@ -1106,10 +1106,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 14000,
+      "storeReads": 2,
+      "quadsRead": 12000,
       "rowsBuilt": 12000,
-      "rounds": 13
+      "rounds": 6
     }
   },
   "LIMIT 10, one short": {
@@ -1169,10 +1169,10 @@
       "rounds": 6
     },
     "lookup": {
-      "storeReads": 4,
-      "quadsRead": 14000,
+      "storeReads": 2,
+      "quadsRead": 12000,
       "rowsBuilt": 12000,
-      "rounds": 13
+      "rounds": 6
     }
   },
   "ASK": {

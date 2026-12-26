@@ -17,7 +17,6 @@ export function matchQuadsViaStream(
   _object: RdfTerm | null,
   _graph: RdfTerm | null,
   _limits?: ExecutionLimits,
-  _most?: number,
 ): Promise<RdfQuad[]> {
   throw new Error(
     "matchQuads requires a MemoryStore-backed source in native builds",
@@ -40,7 +39,6 @@ export function anyQuadViaStream(
 export function drainStream(
   _open: () => RdfStream<RdfQuad> | null,
   _limits?: ExecutionLimits,
-  _most?: number,
 ): Promise<RdfQuad[] | null> {
   throw new Error(
     "drainStream requires a MemoryStore-backed source in native builds",

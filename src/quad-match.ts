@@ -26,8 +26,7 @@ export function storeVersion(store: RdfSource<RdfQuad>): number | null {
 /**
  * matchQuads collects all quads matching the given pattern from an RDF/JS
  * store, resolving the store's match stream into an array. They count towards
- * the limits as they arrive, so a scan stops where the request does. A stream is
- * closed at `most` quads; a MemoryStore gives all of them at once.
+ * the limits as they arrive, so a scan stops where the request does.
  */
 export async function matchQuads(
   store: RdfSource<RdfQuad>,
@@ -36,22 +35,13 @@ export async function matchQuads(
   o: RdfTerm | null,
   g: RdfTerm | null = null,
   limits?: ExecutionLimits,
-  most?: number,
 ): Promise<RdfQuad[]> {
   const graphTerm = resolveMatchGraph(store, g);
   const quads = memoryQuads(store, s, p, o, graphTerm, limits);
   if (quads !== null) {
     return quads;
   }
-  const matched = await matchQuadsViaStream(
-    store,
-    s,
-    p,
-    o,
-    graphTerm,
-    limits,
-    most,
-  );
+  const matched = await matchQuadsViaStream(store, s, p, o, graphTerm, limits);
   if (storeKindOf(store) === "graph-scoped" && graphTerm !== null) {
     const wholeGraph = s === null && p === null && o === null;
     asGraphScopedStore(store).noteScan(graphTerm, matched.length, wholeGraph);
@@ -140,7 +130,7 @@ function memoryQuads(
 }
 
 /** resolveMatchGraph picks the graph argument for store.match / getQuads. */
-function resolveMatchGraph(
+export function resolveMatchGraph(
   store: RdfSource<RdfQuad>,
   g: RdfTerm | null,
 ): RdfTerm | null {

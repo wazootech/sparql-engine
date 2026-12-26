@@ -151,6 +151,12 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     ["match nobody knows ? 0", "match ? name ? stopped"],
   ],
   [
+    "nothing else is read on either once there are no solutions",
+    "SELECT * { :nobody :knows ?b . ?x :name ?n }",
+    0,
+    ["match nobody knows ? 0", "match ? name ? stopped"],
+  ],
+  [
     "a literal is never looked up as a subject",
     "SELECT * { :p7 :name ?n . ?n :team ?t }",
     0,
@@ -160,24 +166,17 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     "a pattern that nothing narrows is read in full",
     "SELECT * { ?s a :Person ; :name ?n }",
     6000,
-    [
-      "match ? type Person stopped",
-      "match ? name ? stopped",
-      "match ? type Person 6000",
-      "match ? name ? 6000",
-    ],
+    ["match ? type Person 6000", "match ? name ? 6000"],
   ],
   [
-    "an object narrows more than a class or a variable predicate",
+    "patterns that nothing narrows are read on until one ends",
     "SELECT * { ?s a :Person . ?s ?p :call . ?s :on :call }",
     1500,
     [
       "match ? type Person stopped",
-      "match ? ? call stopped",
-      "match ? on call stopped",
+      "match ? ? call 1500",
       "match ? on call 1500",
       "matchAny [1500] type Person 1500",
-      "matchAny [1500] ? call 1500",
     ],
   ],
   [
@@ -194,36 +193,38 @@ const cases: [name: string, query: string, rows: number, reads: string[]][] = [
     ],
   ],
   [
-    "of two lookups, the one with fewer terms is first",
+    "lookups by subject run together",
     `SELECT * { VALUES (?a ?b) { (:p1 :p3) (:p2 :p3) } ?a :name ?n . ?b :team ?t }`,
     2,
     [
       "match ? name ? stopped",
       "match ? team ? stopped",
-      "matchAny p3 team ? 1",
       "matchAny [2] name ? 2",
+      "matchAny p3 team ? 1",
     ],
   ],
   [
-    "a few subjects are looked up rather than one object",
+    "the terms with fewer quads in the first 1,000 are looked up",
     `SELECT * { VALUES (?s ?k) { ${pairs(9)} } ?s :knows ?k ; :name ?n }`,
     1,
     [
       "match ? knows ? stopped",
       "match ? name ? stopped",
-      "matchAny [9] knows ? 9",
-      "matchAny p1 name ? 1",
+      "matchAny [9] name ? 9",
+      "matchAny ? knows p7 6",
     ],
   ],
   [
-    "one object is looked up rather than many subjects",
-    `SELECT * { VALUES (?s ?k) { ${pairs(11)} } ?s :knows ?k ; :name ?n }`,
-    1,
+    "a lookup by object waits for one that shows better terms",
+    "SELECT * { :p7 :team ?t ; :knows ?s . ?s :team ?t ; :name ?n . ?x :team ?t }",
+    0,
     [
-      "match ? knows ? stopped",
+      "match p7 team ? 1",
+      "match p7 knows ? 1",
+      "match ? team ? stopped",
       "match ? name ? stopped",
-      "matchAny ? knows p7 6",
-      "matchAny p1 name ? 1",
+      "matchAny p49 team ? 1",
+      "matchAny p49 name ? 1",
     ],
   ],
   [
@@ -285,15 +286,15 @@ test("a store can decline a lookup", async () => {
   assert.equal(await store.run(JOIN), 120);
   assert.deepEqual(store.reads, [
     "match ? team team3 120",
-    "match ? name ? stopped",
-    "declined [120] name ?",
     "match ? name ? 6000",
+    "declined [120] name ?",
   ]);
 });
 
 test("more than 5,000 terms are not looked up", async () => {
-  const query = (last: number) =>
-    `SELECT * { VALUES ?s { ${Array.from({ length: last }, (_, index) => `:p${index}`).join(" ")} } ?s :name ?n ; :team ?t }`;
+  // None of them is in the first 1,000 quads of a pattern.
+  const query = (count: number) =>
+    `SELECT * { VALUES ?s { ${Array.from({ length: count }, (_, index) => `:p${999 + index}`).join(" ")} } ?s :name ?n ; :team ?t }`;
   const at = counted(large, true);
   await at.run(query(5000));
   assert.deepEqual(at.reads.slice(2), [
@@ -302,8 +303,5 @@ test("more than 5,000 terms are not looked up", async () => {
   ]);
   const over = counted(large, true);
   await over.run(query(5001));
-  assert.deepEqual(over.reads.slice(2), [
-    "match ? name ? 6000",
-    "match ? team ? 6000",
-  ]);
+  assert.deepEqual(over.reads, ["match ? name ? 6000", "match ? team ? 6000"]);
 });

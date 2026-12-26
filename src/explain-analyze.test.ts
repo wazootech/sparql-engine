@@ -87,6 +87,27 @@ test("analyze looks up terms of a long pattern as execute does", async () => {
     analyze: true,
   });
   assert.equal(plan.work?.quadsRead, 2);
+  // Without analyze, a plan lists the size of the whole pattern.
+  const { patterns } = await new WazooSparqlEngine({ store }).explain({
+    query,
+  });
+  assert.equal(Math.max(...patterns.map((it) => it.matches)), 1200);
+});
+
+test("analyze lists every pattern of a join without solutions", async () => {
+  const store = new MemoryStore();
+  for (let index = 0; index < 1200; index++) {
+    store.addQuad(quad(iri("p" + index), iri("name"), iri("n" + index)));
+  }
+  const query = "SELECT * { <urn:me> <urn:knows> ?p . ?p <urn:name> ?n }";
+  const plan = await new WazooSparqlEngine({ store }).explain({
+    query,
+    analyze: true,
+  });
+  assert.deepEqual(
+    plan.patterns.map(({ rows }) => rows),
+    [0, 0],
+  );
 });
 
 test("rowsBuilt is the smallest maxRows that the query runs with", async () => {

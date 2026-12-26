@@ -43,25 +43,13 @@ export class KnownTerms {
     return found === undefined ? null : [...found.values()];
   }
 
-  /** covers tells whether a variable has all the terms that another can have. */
-  public covers(name: string, other: string): boolean {
-    const terms = this.terms.get(name);
-    const others = this.terms.get(other);
-    if (terms === undefined || others === undefined) {
-      return false;
-    }
-    if (terms === others) {
-      return true;
-    }
-    if (others.size > terms.size) {
-      return false;
-    }
-    for (const key of others.keys()) {
-      if (!terms.has(key)) {
-        return false;
-      }
-    }
-    return true;
+  /** countKnown counts those of the terms that a variable can have. */
+  public countKnown(name: string, terms: RdfTerm[]): number {
+    const found = this.terms.get(name);
+    this.limits?.check();
+    return found === undefined
+      ? terms.length
+      : terms.filter((term) => found.has(termKey(term))).length;
   }
 
   /**

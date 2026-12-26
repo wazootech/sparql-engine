@@ -1,5 +1,5 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import { type Lookup, lookUpPattern } from "@/evaluator/look-up-pattern.ts";
+import { PatternSource } from "@/evaluator/pattern-source.ts";
 import type {
   RdfQuad,
   RdfSource,
@@ -137,10 +137,10 @@ test("finding out what to look up takes no rows of the limit", async () => {
 test("patterns that read the same share one full read", async () => {
   const { store, reads } = lookingUp(towns);
   await rowsOf(store, "?x :knows ?y . ?y :knows ?z");
-  assert.equal(reads.length, 2);
+  assert.deepEqual(reads, [3996]);
 });
 
-test("patterns that need the same quads share one lookup", async () => {
+test("patterns that need the same quads share one read", async () => {
   const count = 1500;
   const memory = new MemoryStore([
     quad(iri("h"), iri("is"), iri("T")),
@@ -153,11 +153,11 @@ test("patterns that need the same quads share one lookup", async () => {
   const where = `:h :is ?t . ?a :type ?t . ?b :type ?t . ?c :type ?t .
     ?a :next ?b . ?b :next ?c`;
   assert.equal((await rowsOf(store, where)).length, count / 2 - 2);
-  // The starts, one lookup for the three types, and one for both steps.
-  assert.deepEqual(reads, [1, count, count, count / 2, count / 2]);
+  // All of the first steps lead somewhere, so nothing is looked up.
+  assert.deepEqual(reads, [1, count, count]);
 });
 
-test("a lookup is not shared with a pattern that needs other terms", async () => {
+test("a pattern that needs other terms looks up only the missing ones", async () => {
   const memory = new MemoryStore([
     ...range(1500, (index) =>
       quad(iri(`x${index}`), iri("name"), iri(`n${index}`)),
@@ -170,7 +170,7 @@ test("a lookup is not shared with a pattern that needs other terms", async () =>
   const { store, reads } = lookingUp(memory);
   const where = ":a :likes ?x . :a :knows ?y . ?x :name ?n . ?y :name ?m";
   assert.equal((await rowsOf(store, where)).length, 4);
-  assert.deepEqual(reads, [2, 2, 1500, 2, 2]);
+  assert.deepEqual(reads, [2, 2, 1500, 2, 1]);
 });
 
 test("one short pattern narrows another before a lookup", async () => {
@@ -253,18 +253,12 @@ test("no stream is opened once a limit is reached", async () => {
       return new MemoryStream([]);
     },
   };
-  const variable = DataFactory.variable("o");
-  const start = {
-    pattern: {
-      subject: DataFactory.variable("s"),
-      predicate: iri("p"),
-      object: variable,
-    },
-    key: "",
-    entry: null,
-    size: null,
+  const pattern = {
+    subject: DataFactory.variable("s"),
+    predicate: iri("p"),
+    object: DataFactory.variable("o"),
   };
-  const lookup: Lookup = { position: "subject", terms: [iri("a")] };
-  await assert.rejects(lookUpPattern(store, start, lookup, limits), /limit/);
+  const source = new PatternSource(store, pattern, limits);
+  await assert.rejects(source.lookUp("subject", [iri("a")]), /limit/);
   assert.equal(opened, false);
 });

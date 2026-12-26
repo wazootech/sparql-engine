@@ -45,7 +45,7 @@ test("MemoryStore is asked for each known term", async () => {
 });
 
 test("MemoryStore is read in full for many terms or a short pattern", async () => {
-  // Looking up 1,500 names counts as more work than reading 6,000 quads.
+  // Looking up 1,500 names takes longer than reading 6,000 quads.
   assert.deepEqual(
     await memoryReads(6000, "SELECT * { ?s :name ?n ; :on :call }"),
     ["? on call 1500", "? name ? 6000"],
