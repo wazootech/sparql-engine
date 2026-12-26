@@ -62,19 +62,25 @@ export function estimatedJoinCost(
   stats: PatternStats,
   state: EstimatedJoinState,
 ): number {
+  return joinCostOver(patternVariables(entry), stats, state);
+}
+
+/** joinCostOver is estimatedJoinCost for a pattern with the given variables. */
+export function joinCostOver(
+  names: string[],
+  stats: PatternStats,
+  state: EstimatedJoinState,
+): number {
   if (state.card === 0) {
     return 0;
   }
   const candidates = stats.candidates;
   let mostSelectiveDistinct = Number.POSITIVE_INFINITY;
-  for (const term of [entry.subject, entry.predicate, entry.object]) {
-    if (term.termType !== "Variable") {
+  for (const name of names) {
+    if (!state.bound.has(name)) {
       continue;
     }
-    if (!state.bound.has(term.value)) {
-      continue;
-    }
-    const distinct = stats.distinctByVar[term.value];
+    const distinct = stats.distinctByVar[name];
     if (
       distinct !== undefined &&
       distinct > 0 &&
