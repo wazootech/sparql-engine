@@ -1,13 +1,8 @@
+import { dense, steps } from "./scorecard-chains.ts";
 import { DataFactory } from "@/term/public.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { each, type Fact } from "./scorecard-facts.ts";
-import {
-  leads,
-  project,
-  scattered,
-  steps,
-  wide,
-} from "./scorecard-large-joins.ts";
+import { leads, project, scattered, wide } from "./scorecard-large-joins.ts";
 
 const { namedNode, literal, quad } = DataFactory;
 
@@ -112,6 +107,7 @@ export const datasets = {
   wide,
   leads,
   steps,
+  dense,
   project20: () => project(20, 3, 1, 3000),
   project20only: () => project(20, 3, 1, 0),
   project300: () => project(300, 2, 0.3, 3000),

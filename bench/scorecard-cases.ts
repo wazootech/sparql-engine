@@ -1,5 +1,6 @@
 import type { DatasetName } from "./scorecard-data.ts";
-import { LEADS, PROJECT, star, STEPS } from "./scorecard-large-joins.ts";
+import { DENSE, STEPS } from "./scorecard-chains.ts";
+import { LEADS, PROJECT, star } from "./scorecard-large-joins.ts";
 
 /** ScorecardCase is one query on one world. */
 export interface ScorecardCase {
@@ -11,6 +12,7 @@ export interface ScorecardCase {
 const CITY = "?a :city ?c . ?b :city ?c . ?a :knows ?b";
 const SAME_TYPE = ":p0 :type ?t . ?x :type ?t";
 const TEAM = "?x :s1 :a1 . ?x :e ?a";
+const PROJECT_11 = `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`;
 
 /** patterns holds the bodies of SELECT * queries, by world. */
 const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
@@ -54,12 +56,8 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "tree of 9, a few busy things":
       "?a :p4 ?b . ?c :p1 ?a . ?c :p0 ?d . ?e :p4 ?b . ?f :p2 ?b . ?g :p0 ?a . ?h :p0 ?d . :n1 :p5 ?b . :n0 :p5 ?g",
   },
-  project20: {
-    "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
-  },
-  project20only: {
-    "only one project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
-  },
+  project20: { "large project, 11 patterns": PROJECT_11 },
+  project20only: { "only one project, 11 patterns": PROJECT_11 },
   project300: { "large project, 9 patterns": PROJECT },
   wide: {
     "star of 12, one value each": star(12),
@@ -68,6 +66,7 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   },
   leads: { "leads in 8 regions with one hub": LEADS },
   steps: { "ten steps of one thing": STEPS },
+  dense: { "dense chain of 8": DENSE },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":

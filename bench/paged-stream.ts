@@ -39,7 +39,10 @@ export function pagedStream(quads: RdfQuad[], rounds: Rounds): RdfStream {
     if (running) return;
     running = true;
     while (!closed && !paused) {
-      if (next % PAGE === 0) await rounds.answer();
+      // Resuming after the last quad takes no request, as the end was known.
+      if (next % PAGE === 0 && (next === 0 || next < quads.length)) {
+        await rounds.answer();
+      }
       const end = Math.min(quads.length, next - (next % PAGE) + PAGE);
       while (next < end && !closed && !paused) {
         listeners.get("data")?.(quads[next++]);

@@ -545,6 +545,27 @@
       "rounds": 4
     }
   },
+  "dense chain of 8": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 59,
+      "quadsRead": 82550,
+      "rowsBuilt": 10000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 10,
+      "quadsRead": 90050,
+      "rowsBuilt": 10000,
+      "rounds": 10
+    },
+    "lookup": {
+      "storeReads": 19,
+      "quadsRead": 50050,
+      "rowsBuilt": 0,
+      "rounds": 26
+    }
+  },
   "chain of 3 from one": {
     "answers": 1,
     "memory": {
