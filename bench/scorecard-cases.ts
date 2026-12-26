@@ -1,5 +1,5 @@
 import type { DatasetName } from "./scorecard-data.ts";
-import { PROJECT, star } from "./scorecard-large-joins.ts";
+import { LEADS, PROJECT, star } from "./scorecard-large-joins.ts";
 
 /** ScorecardCase is one query on one world. */
 export interface ScorecardCase {
@@ -63,8 +63,10 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   project300: { "large project, 9 patterns": PROJECT },
   wide: {
     "star of 12, one value each": star(12),
+    "star of 12 from one": `:g :has ?x . ${star(12)}`,
     "star of 12 and nothing": `${star(12)} . ?x :none ?z`,
   },
+  leads: { "leads in 8 regions with one hub": LEADS },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":

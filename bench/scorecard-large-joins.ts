@@ -78,3 +78,46 @@ export const star = (size: number) =>
   Array.from({ length: size }, (_, index) => `?x :p${index} ?v${index}`).join(
     " . ",
   );
+
+/** wide gives 3,000 things twelve properties each, and names one of them. */
+export function wide(): Fact[] {
+  return [
+    ["g", "has", "x3"],
+    ...each(3000, (index) =>
+      each(12, (name): Fact[] => [
+        [`x${index}`, `p${name}`, `v${name}_${index}`],
+      ]),
+    ),
+  ];
+}
+
+/** REGIONS is how many regions share the hub of `leads`. */
+const REGIONS = 8;
+
+/**
+ * leads has 20,000 people, 18,000 of them in one city, and 900 of them lead others.
+ * Every region has that city and one of its own.
+ */
+export function leads(): Fact[] {
+  const count = 20_000;
+  const crowd = 18_000;
+  return [
+    ...each(count, (index) => [
+      [`u${index}`, "city", index < crowd ? "hub" : `c${index}`],
+    ]),
+    ...each(900, (index) => [
+      [`u${index}`, "lead", `u${(index * 7 + 1) % 900}`],
+    ]),
+    ...each(REGIONS, (index) => [
+      [`s${index}`, "in", "hub"],
+      [`s${index}`, "in", `c${crowd + 100 + index}`],
+    ]),
+  ];
+}
+
+/** LEADS asks for a row of leads, each in a city of the next region. */
+export const LEADS = Array.from(
+  { length: REGIONS },
+  (_, index) =>
+    `:s${index} :in ?c${index} . ?p${index} :city ?c${index} . ?p${index} :lead ?p${index + 1}`,
+).join(" . ");
