@@ -21,6 +21,27 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
+## 2026-12-25: don't pair patterns that share no variable
+
+Kept, for [#452](https://github.com/wazootech/sparql-engine/issues/452). With more
+than eight patterns the planner took the cheapest one, even if it shared no
+variable with the rows so far. That multiplies rows, and the smaller the inputs,
+the cheaper it looks. One join of 11 patterns over 1,278 facts built 418,780 rows;
+now it builds 61. The lookups of #446 shrink the inputs, so they would have brought
+this to large worlds too.
+
+- **Only patterns that share a variable:** made some small joins worse, such as
+  4 rows to 2,528, because a pattern with one match is a good start.
+- **Those, and patterns with one match at most:** kept. Of 624 random joins of 9
+  to 12 patterns, 6 built over 1.5 times fewer rows and 2 over 1.5 times more. One
+  failed only with the rule, at a limit of 200,000 rows, and one only without it. The
+  worst found in other runs went from 21,257 rows to 126,262.
+
+It didn't help one chain of 10 patterns in 48 generated worlds: 15 finish with or
+without the rule. The estimates are the cause there, which belongs in #217.
+
+**Learned:** test small worlds too. A small input is where a bad order looks cheap.
+
 ## 2026-12-25: keep statistics with their pattern
 
 Kept. With more than eight patterns the planner takes one at a time, but it left

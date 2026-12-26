@@ -67,13 +67,14 @@ function display(value: TriplePredicate): string {
   return term(value, new Map());
 }
 
-function variables(value: Term, names: Set<string>): void {
+/** addVariables adds the variables of a term, with blank nodes and a triple term's. */
+export function addVariables(value: Term, names: Set<string>): void {
   if (value.termType === "Variable") names.add(value.value);
   if (value.termType === "BlankNode") names.add("_:" + value.value);
   if (value.termType === "Quad") {
-    variables(value.subject, names);
-    variables(value.predicate, names);
-    variables(value.object, names);
+    addVariables(value.subject, names);
+    addVariables(value.predicate, names);
+    addVariables(value.object, names);
   }
 }
 
@@ -124,10 +125,10 @@ export class PlanGroup {
     const { subject, predicate, object } = triple;
     const pattern = [subject, predicate, object].map(display).join(" ");
     const names = new Set<string>();
-    variables(subject, names);
-    variables(object, names);
+    addVariables(subject, names);
+    addVariables(object, names);
     if (!("pathType" in predicate)) {
-      variables(predicate, names);
+      addVariables(predicate, names);
       if (
         [subject, predicate, object].every(
           (item) => item.termType === "Variable",

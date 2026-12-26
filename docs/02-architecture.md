@@ -224,6 +224,10 @@ small BGPs, greedy fallback), not a static rewrite:
    doubles the cross product later. Larger
    BGPs, and any injected custom `JoinCostEstimator` (whose costs the DP cannot
    assume), keep the greedy loop.
+   With the default estimator, that loop (`nextPattern`,
+   `src/evaluator/next-pattern.ts`) only takes a pattern that shares a variable
+   with the bindings, while there is one, or that matches one quad at most. A
+   custom estimator may choose any pattern.
 5. The chosen order executes through the normal eager join loop
    (`joinTriplePattern` per step, materializing the current result set). The
    per-step estimate comes from the injectable `JoinCostEstimator`

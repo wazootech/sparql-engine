@@ -5,11 +5,8 @@ import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { scanEntries } from "@/evaluator/scan-entries.ts";
 import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import {
-  BaselineJoinCostEstimator,
-  estimateBaselineJoinCost,
-  patternVariableName,
-} from "@/planner/join-cost-estimator.ts";
+import { nextPattern } from "@/evaluator/next-pattern.ts";
+import { BaselineJoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import {
   boundVariables,
@@ -87,36 +84,13 @@ export async function evaluateWithReordering(
     // Per-join cancellation checkpoint (issue #122): the greedy reorder
     // loop checks once per joined pattern.
     limits?.check();
-    let bestIndex = 0;
-    let bestCost = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < remaining.length; index++) {
-      const pattern = remaining[index];
-      limits?.countWork(result.length);
-      const cost =
-        baselineEstimator !== null
-          ? estimateBaselineJoinCost(
-              patternVariableName(pattern.subject),
-              patternVariableName(pattern.predicate),
-              patternVariableName(pattern.object),
-              pattern.candidates.length,
-              result,
-              perEntryStats[index],
-            )
-          : state.estimator.estimateJoinCost(
-              // Custom estimator: the interface call is statically dispatched
-              // once the baseline arm is excluded by the kind tag.
-              patternVariableName(pattern.subject),
-              patternVariableName(pattern.predicate),
-              patternVariableName(pattern.object),
-              pattern.candidates.length,
-              result.length,
-              perEntryStats[index],
-            );
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestIndex = index;
-      }
-    }
+    const bestIndex = nextPattern(
+      remaining,
+      perEntryStats,
+      result,
+      state.estimator,
+      limits,
+    );
     const [chosen] = remaining.splice(bestIndex, 1);
     perEntryStats.splice(bestIndex, 1);
     // Look up the chosen scan by signature after the greedy list shrinks.
