@@ -539,10 +539,10 @@
       "rounds": 2
     },
     "lookup": {
-      "storeReads": 19,
-      "quadsRead": 9010,
+      "storeReads": 13,
+      "quadsRead": 9604,
       "rowsBuilt": 10,
-      "rounds": 10
+      "rounds": 4
     }
   },
   "chain of 3 from one": {
@@ -582,7 +582,7 @@
     },
     "lookup": {
       "storeReads": 9,
-      "quadsRead": 3006,
+      "quadsRead": 6006,
       "rowsBuilt": 6,
       "rounds": 6
     }
@@ -603,7 +603,7 @@
     },
     "lookup": {
       "storeReads": 9,
-      "quadsRead": 2007,
+      "quadsRead": 3007,
       "rowsBuilt": 9,
       "rounds": 5
     }

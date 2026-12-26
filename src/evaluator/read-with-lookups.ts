@@ -1,7 +1,7 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import { KnownTerms } from "@/evaluator/known-terms.ts";
-import { type Lookup, nextMemoryRead } from "@/evaluator/next-read.ts";
+import { type NextRead, nextMemoryRead } from "@/evaluator/next-read.ts";
 import {
   entryOf,
   openPatterns,
@@ -56,6 +56,7 @@ export async function readWithLookups(
     block = await startPatterns(store, block, long, limits);
     const known = new KnownTerms(bindings, limits);
     let isNew = block.map(({ entry }) => entry !== null);
+    let round = 0;
     while (block.some(({ entry }) => entry === null)) {
       narrowBlock(block, isNew, known);
       if (bindings.length === 0 || block.some(isEmpty)) {
@@ -63,11 +64,11 @@ export async function readWithLookups(
       }
       const reads =
         block[0].source.size === null
-          ? readsTogether(block, known)
+          ? readsTogether(block, known, ++round)
           : [nextMemoryRead(block, known)];
       const before = block;
       const found = await Promise.all(
-        reads.map(({ index, lookup }) => readOne(before[index], lookup)),
+        reads.map((read) => readOne(before[read.index], read)),
       );
       block = before.map(({ pattern, source, entry }, index) => {
         const at = reads.findIndex((read) => read.index === index);
@@ -86,15 +87,15 @@ export async function readWithLookups(
   );
 }
 
-/** readOne looks up terms, or reads twice as much of the pattern as before. */
+/** readOne looks up terms, or lets the scan of the pattern go on. */
 async function readOne(
   { source }: PatternStart,
-  lookup: Lookup | null,
+  { lookup, most }: NextRead,
 ): Promise<RdfQuad[] | null> {
   if (lookup !== null) {
     return await source.lookUp(lookup.position, lookup.terms);
   }
-  await source.readTo(2 * source.read.length);
+  await source.readTo(most);
   return source.whole;
 }
 

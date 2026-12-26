@@ -132,6 +132,8 @@ export function steps(): Fact[] {
 }
 
 /** STEPS follows all ten steps of one thing. */
-export const STEPS = each(10, (step) => [
-  `${step === 0 ? ":t0_1" : `?t${step}`} :step${step} ?t${step + 1}`,
-]).join(" . ");
+export const STEPS = Array.from(
+  { length: 10 },
+  (_, step) =>
+    `${step === 0 ? ":t0_1" : `?t${step}`} :step${step} ?t${step + 1}`,
+).join(" . ");

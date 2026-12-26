@@ -291,7 +291,9 @@ Which read comes next depends on the store:
 - **Other stores** take a while to answer, so `readsTogether()`
   (`reads-together.ts`) starts all reads that no other can make much shorter. The
   quads that a pattern gave so far show how many a lookup would read again. If that
-  is half or more, the pattern is read on, twice as far each time.
+  is half or more, the pattern is read on, twice as far each time. After two rounds,
+  the patterns that still wait read on too, one page a round. So a long chain of
+  lookups takes only a few rounds more than reading everything at once.
 
 `PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
 It never asks for a term twice at the same position, and never starts a paused read

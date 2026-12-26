@@ -21,6 +21,8 @@ export interface Lookup {
 export interface NextRead {
   readonly index: number;
   readonly lookup: Lookup | null;
+  /** most is how many quads to read of the pattern if nothing is looked up. */
+  readonly most: number;
 }
 
 /**
@@ -58,7 +60,7 @@ export function nextMemoryRead(
   block: PatternStart[],
   known: KnownTerms,
 ): NextRead {
-  let best: NextRead = { index: -1, lookup: null };
+  let best: NextRead = { index: -1, lookup: null, most: Infinity };
   let bestCost = Infinity;
   let shortest = Infinity;
   for (let index = 0; index < block.length; index++) {
@@ -70,12 +72,12 @@ export function nextMemoryRead(
     for (const lookup of lookupsFor(start, known)) {
       const cost = lookupWork(start, lookup, Math.min(size, bestCost));
       if (cost <= size && cost < bestCost) {
-        best = { index, lookup };
+        best = { index, lookup, most: Infinity };
         bestCost = cost;
       }
     }
     if (bestCost === Infinity && size < shortest) {
-      best = { index, lookup: null };
+      best = { index, lookup: null, most: Infinity };
       shortest = size;
     }
   }

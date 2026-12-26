@@ -68,6 +68,25 @@ test("lookups that do not need each other run together", async () => {
   assert.equal(rounds.count, 2);
 });
 
+test("a long chain of lookups does not wait for each step", async () => {
+  const memory = new MemoryStore(
+    range(1100, (index) =>
+      range(10, (step) =>
+        quad(
+          iri(`t${step}_${index}`),
+          iri(`step${step}`),
+          iri(`t${step + 1}_${index}`),
+        ),
+      ),
+    ).flat(),
+  );
+  const { store, rounds } = paged(memory);
+  const steps = range(10, (step) => `?t${step} :step${step} ?t${step + 1}`);
+  const where = steps.join(" . ").replace("?t0", ":t0_1");
+  assert.equal(await rowCount(store, where), 1);
+  assert.equal(rounds.count, 4);
+});
+
 test("a term that many patterns need is looked up once", async () => {
   const memory = new MemoryStore(
     range(4000, (index) => [

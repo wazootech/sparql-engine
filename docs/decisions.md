@@ -113,9 +113,16 @@ fact of each pattern, however few it needs.
    patterns, whatever the data. Reads that don't need each other start together.
 
 The scorecard now counts rounds too, for a store that answers all open requests at
-once. No case takes more rounds than on `main`, and one reads more: 1,040 quads
-instead of 1,021. In 139 random joins on such a store, the worst read 29% more quads,
-and all together 42% fewer.
+once. Two of its 58 cases stay worse than on `main`:
+
+- "A team of 1001" reads 1,040 quads instead of 1,021.
+- "Ten steps of one thing" takes 4 rounds instead of 2. It took 10 before patterns
+  that wait for long began to read on, which costs 0.8% more quads in all cases
+  together. Reading on from the first round would cost 7%.
+
+On D1, looking up a fact reads about twice as many rows as scanning it, so a group
+with half of all facts can cost more than a full read there. With 40% it already
+costs a quarter less.
 
 Lookups change the order of the joins, so they exposed weak spots in the planner.
 [#455](https://github.com/wazootech/sparql-engine/pull/455) fixed those.
