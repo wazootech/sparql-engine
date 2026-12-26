@@ -76,10 +76,11 @@ export function isAggregateWildcard(aggregate: AggregateExpression): boolean {
 
 /**
  * solutionKey renders a binding as a deterministic string for DISTINCT *
- * counting.
+ * counting, without what the query's own blank nodes matched.
  */
 export function solutionKey(solution: TermBinding): string {
   return Object.keys(solution)
+    .filter((name) => !name.startsWith("_:"))
     .sort()
     .map((name) => `${name}=${termKey(solution[name])}`)
     .join("|");

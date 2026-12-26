@@ -2,6 +2,7 @@ import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathEntry } from "@/evaluator/path-types.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
+import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 
 /**
@@ -17,8 +18,10 @@ export function joinPathPattern(
   limits?: ExecutionLimits,
 ): TermBinding[] {
   const { subject, object, pairs } = entry;
-  const subjectIsVariable = subject.termType === "Variable";
-  const objectIsVariable = object.termType === "Variable";
+  const subjectIsVariable = isQueryVar(subject);
+  const objectIsVariable = isQueryVar(object);
+  const subjectName = getQueryVarName(subject);
+  const objectName = getQueryVarName(object);
   const nextBindings: TermBinding[] = [];
 
   for (const binding of currentBindings) {
@@ -30,7 +33,7 @@ export function joinPathPattern(
       // hands the native compiler (scriptc) an undefined value in a union
       // slot, which aborts the build at runtime.
       if (subjectIsVariable) {
-        const boundSubject: RdfTerm | undefined = binding[subject.value];
+        const boundSubject: RdfTerm | undefined = binding[subjectName];
         if (
           boundSubject !== undefined &&
           !sameRdfTerm(pair.subject, boundSubject)
@@ -41,7 +44,7 @@ export function joinPathPattern(
         continue;
       }
       if (objectIsVariable) {
-        const boundObject: RdfTerm | undefined = binding[object.value];
+        const boundObject: RdfTerm | undefined = binding[objectName];
         if (
           boundObject !== undefined &&
           !sameRdfTerm(pair.object, boundObject)
@@ -54,19 +57,19 @@ export function joinPathPattern(
       const newBinding = { ...binding };
       let valid = true;
       if (subjectIsVariable) {
-        const existing: RdfTerm | undefined = newBinding[subject.value];
+        const existing: RdfTerm | undefined = newBinding[subjectName];
         if (existing !== undefined && !sameRdfTerm(existing, pair.subject)) {
           valid = false;
         } else {
-          newBinding[subject.value] = pair.subject;
+          newBinding[subjectName] = pair.subject;
         }
       }
       if (valid && objectIsVariable) {
-        const existing: RdfTerm | undefined = newBinding[object.value];
+        const existing: RdfTerm | undefined = newBinding[objectName];
         if (existing !== undefined && !sameRdfTerm(existing, pair.object)) {
           valid = false;
         } else {
-          newBinding[object.value] = pair.object;
+          newBinding[objectName] = pair.object;
         }
       }
       if (valid) {
@@ -89,15 +92,17 @@ export function* joinPathPatternLazy(
   entry: PathEntry,
 ): Generator<TermBinding> {
   const { subject, object, pairs } = entry;
-  const subjectIsVariable = subject.termType === "Variable";
-  const objectIsVariable = object.termType === "Variable";
+  const subjectIsVariable = isQueryVar(subject);
+  const objectIsVariable = isQueryVar(object);
+  const subjectName = getQueryVarName(subject);
+  const objectName = getQueryVarName(object);
 
   for (const binding of currentBindings) {
     for (const pair of pairs) {
       // Same branch split as joinPathPattern: an unbound variable read never
       // reaches a union-typed local, which scriptc cannot represent.
       if (subjectIsVariable) {
-        const boundSubject: RdfTerm | undefined = binding[subject.value];
+        const boundSubject: RdfTerm | undefined = binding[subjectName];
         if (
           boundSubject !== undefined &&
           !sameRdfTerm(pair.subject, boundSubject)
@@ -108,7 +113,7 @@ export function* joinPathPatternLazy(
         continue;
       }
       if (objectIsVariable) {
-        const boundObject: RdfTerm | undefined = binding[object.value];
+        const boundObject: RdfTerm | undefined = binding[objectName];
         if (
           boundObject !== undefined &&
           !sameRdfTerm(pair.object, boundObject)
@@ -121,19 +126,19 @@ export function* joinPathPatternLazy(
       const newBinding = { ...binding };
       let valid = true;
       if (subjectIsVariable) {
-        const existing: RdfTerm | undefined = newBinding[subject.value];
+        const existing: RdfTerm | undefined = newBinding[subjectName];
         if (existing !== undefined && !sameRdfTerm(existing, pair.subject)) {
           valid = false;
         } else {
-          newBinding[subject.value] = pair.subject;
+          newBinding[subjectName] = pair.subject;
         }
       }
       if (valid && objectIsVariable) {
-        const existing: RdfTerm | undefined = newBinding[object.value];
+        const existing: RdfTerm | undefined = newBinding[objectName];
         if (existing !== undefined && !sameRdfTerm(existing, pair.object)) {
           valid = false;
         } else {
-          newBinding[object.value] = pair.object;
+          newBinding[objectName] = pair.object;
         }
       }
       if (valid) {

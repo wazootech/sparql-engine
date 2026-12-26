@@ -94,13 +94,16 @@ export function applySelectPipeline(
     : solutions;
 
   const projected: TermBinding[] = ordered.map((solution) => {
-    const row = projectSolutionToTermBinding(
-      solution,
-      wildcard,
-      vars,
-      projections,
-      expressionEvaluator,
-      context,
+    // DISTINCT compares rows, so what blank nodes matched goes before it.
+    const row = withoutBlankNodes(
+      projectSolutionToTermBinding(
+        solution,
+        wildcard,
+        vars,
+        projections,
+        expressionEvaluator,
+        context,
+      ),
     );
     limits?.countWork(1);
     limits?.countCopy(row);
@@ -130,7 +133,7 @@ export function applySelectPipeline(
   if (query.limit !== undefined) {
     filteredBindings = filteredBindings.slice(0, query.limit);
   }
-  return filteredBindings.map(withoutBlankNodes);
+  return filteredBindings;
 }
 
 /** withoutBlankNodes drops what the query's own blank nodes matched. */
