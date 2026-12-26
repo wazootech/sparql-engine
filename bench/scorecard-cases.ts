@@ -1,4 +1,5 @@
 import type { DatasetName } from "./scorecard-data.ts";
+import { PROJECT, star } from "./scorecard-large-joins.ts";
 
 /** ScorecardCase is one query on one world. */
 export interface ScorecardCase {
@@ -48,6 +49,21 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   scattered: {
     "chain of 10":
       "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
+  },
+  crowded: {
+    "tree of 9, a few busy things":
+      "?a :p4 ?b . ?c :p1 ?a . ?c :p0 ?d . ?e :p4 ?b . ?f :p2 ?b . ?g :p0 ?a . ?h :p0 ?d . :n1 :p5 ?b . :n0 :p5 ?g",
+  },
+  project20: {
+    "large project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
+  project20only: {
+    "only one project, 11 patterns": `${PROJECT} . ?a2 :tag :t2 . ?a2 :on2 ?z`,
+  },
+  project300: { "large project, 9 patterns": PROJECT },
+  wide: {
+    "star of 12, one value each": star(12),
+    "star of 12 and nothing": `${star(12)} . ?x :none ?z`,
   },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",

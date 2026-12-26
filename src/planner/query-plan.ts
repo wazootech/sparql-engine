@@ -1,4 +1,4 @@
-import type { Triple, Term, TriplePredicate } from "@/parser/ast.ts";
+import type { Triple, Term } from "@/parser/ast.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join.ts";
 import {
   fallbackStats,
@@ -8,7 +8,7 @@ import {
   boundVariables,
   estimatedJoinCost,
 } from "@/planner/join-order-search.ts";
-import { term } from "@/serialize/turtle-term.ts";
+import { patternText } from "@/planner/pattern-text.ts";
 
 /** QueryPlan describes scans in execution order without returning bindings. */
 export interface QueryPlan {
@@ -47,33 +47,14 @@ export interface PlanWarning {
   pattern: string;
 }
 
-function display(value: TriplePredicate): string {
-  if ("pathType" in value) {
-    const operator = value.pathType;
-    const children = value.items.map((item) =>
-      "pathType" in item ? "(" + display(item) + ")" : display(item),
-    );
-    if (operator === "|" || operator === "/") return children.join(operator);
-    if (operator === "!" || operator === "^") return operator + children[0];
-    return children[0] + operator;
-  }
-  if (value.termType === "Variable") return "?" + value.value;
-  if (value.termType === "Quad")
-    return (
-      "<<( " +
-      [value.subject, value.predicate, value.object].map(display).join(" ") +
-      " )>>"
-    );
-  return term(value, new Map());
-}
-
-function variables(value: Term, names: Set<string>): void {
+/** addVariables adds the variables of a term, with blank nodes and a triple term's. */
+export function addVariables(value: Term, names: Set<string>): void {
   if (value.termType === "Variable") names.add(value.value);
   if (value.termType === "BlankNode") names.add("_:" + value.value);
   if (value.termType === "Quad") {
-    variables(value.subject, names);
-    variables(value.predicate, names);
-    variables(value.object, names);
+    addVariables(value.subject, names);
+    addVariables(value.predicate, names);
+    addVariables(value.object, names);
   }
 }
 
@@ -106,6 +87,16 @@ export class PlanGroup {
     );
   }
 
+  /** planned records a pattern whose join has an estimate already. */
+  planned(entry: ScanEntry, estimatedRows: number): void {
+    this.card = estimatedRows;
+    this.record(
+      entry,
+      entry.candidates.length,
+      Number.isFinite(estimatedRows) ? estimatedRows : null,
+    );
+  }
+
   path(triple: Triple, matches: number): void {
     this.record(triple, matches, null);
     this.card *= matches;
@@ -122,12 +113,12 @@ export class PlanGroup {
     estimatedRows: number | null,
   ): void {
     const { subject, predicate, object } = triple;
-    const pattern = [subject, predicate, object].map(display).join(" ");
+    const pattern = [subject, predicate, object].map(patternText).join(" ");
     const names = new Set<string>();
-    variables(subject, names);
-    variables(object, names);
+    addVariables(subject, names);
+    addVariables(object, names);
     if (!("pathType" in predicate)) {
-      variables(predicate, names);
+      addVariables(predicate, names);
       if (
         [subject, predicate, object].every(
           (item) => item.termType === "Variable",

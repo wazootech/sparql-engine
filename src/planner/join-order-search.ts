@@ -119,6 +119,8 @@ function patternVariables(entry: ScanEntry): string[] {
  * winning order is then executed by the normal eager join loop, so the DP
  * changes only which order joins run in, never the result multiset
  * (SPARQL 1.1 §18.2.2: joins commute).
+ *
+ * The engine itself plans with planJoins now. This stays for code that imports it.
  */
 export function searchBestJoinOrder(
   entries: ScanEntry[],

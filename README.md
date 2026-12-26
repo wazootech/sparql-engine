@@ -720,7 +720,7 @@ bun run ci
 
 ## Query design notes
 
-Most performance work is the engine's job and happens automatically: greedy join
+Most performance work is the engine's job and happens automatically: join
 reordering, hash joins over shared variables, the positional store index, and
 the once-per-query EXISTS snapshot with indexed probes. The query shapes below
 are expensive **by semantics** — the cost is proportional to the result the

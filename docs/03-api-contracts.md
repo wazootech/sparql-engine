@@ -176,7 +176,7 @@ export interface WazooSparqlEngineOptions {
   reorderPatterns?: boolean; // default true: dynamic join ordering
   functions?: IriFunctionMap; // optional: custom IRI function registry
   compilePattern?: PatternCompiler; // default: JavaScript regular expressions
-  estimator?: JoinCostEstimator; // default: baseline greedy formula
+  estimator?: JoinCostEstimator; // default: the engine's own planner
 }
 ```
 
@@ -187,8 +187,8 @@ direct `addQuad`/`removeQuad` calls to one atomic transaction per request.
 [Custom functions & operators](#4-custom-functions--operators). `compilePattern`
 supplies the matcher behind `REGEX` and `REPLACE`, to choose the pattern syntax or
 how long a match may take. `estimator`
-swaps the join-cost model behind the greedy reorderer (the default is the
-baseline greedy formula); see [Join-cost estimator](#5-join-cost-estimator).
+replaces the join planner with one that asks it for costs (the default is the
+engine's own planner); see [Join-cost estimator](#5-join-cost-estimator).
 
 ## Supported SPARQL surface
 
@@ -439,9 +439,10 @@ update operation types) lives in `ExpressionEvaluator.evaluateOperation()` /
 
 ### 5. Join-cost estimator
 
-The greedy BGP reorderer (`evaluateWithReordering`) picks the next
-pattern to join by estimated cost. That estimate comes from an injectable
-`JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
+By default the engine plans joins from the values it has read (see
+[Stage 3](./02-architecture.md)). With a custom estimator,
+`evaluateWithReordering` picks the next pattern to join by estimated cost instead.
+That cost comes from an injectable `JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
 
 ```typescript
 export interface JoinCostEstimator {
@@ -453,7 +454,8 @@ export interface JoinCostEstimator {
 }
 ```
 
-The default is `BaselineJoinCostEstimator` — the shipped greedy formula: no
+`BaselineJoinCostEstimator` is the default, and selects the engine's own planner.
+Its formula is there for estimators that build on it: no
 bound pattern variable costs `bindings.length × candidates.length`; a bound
 pattern variable costs `bindings.length × average bucket size`
 (`candidates.length ÷ distinct values`, bounded below by 1), using the bound
@@ -466,16 +468,11 @@ scan), the current bindings, and the pattern's optional `PatternStats` — and
 nothing else: no store access. It must be pure and deterministic. Crucially, the
 estimate affects **only join order, never results** (SPARQL 1.1 §18.2.2: joins
 commute, so every order yields the same solution multiset); the W3C differential
-gate is the guard. With the default estimator, small BGPs get the globally
-optimal order from the DP join-order search (`searchBestJoinOrder`, piece 3,
-issue #130), which optimizes exactly this cost model over the pattern
-statistics; an injected custom estimator keeps the greedy loop.
+gate is the guard.
 
 ### 5a. Statistics source
 
-The greedy loop's bucket-size arithmetic is only as good as its distinct-value
-counts. `BaselineJoinCostEstimator` therefore takes per-pattern statistics
-(planner piece 2, issue #129) from `PatternStatistics`
+A custom estimator gets per-pattern statistics (planner piece 2, issue #129) from `PatternStatistics`
 (`src/planner/pattern-statistics.ts`), the per-query statistics source:
 
 ```typescript
