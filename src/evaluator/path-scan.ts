@@ -13,6 +13,7 @@ import { matchQuads } from "@/quad-store.ts";
 import { pathSteps } from "@/evaluator/path-steps.ts";
 import type { PathScan } from "@/evaluator/path-steps.ts";
 import { pathOrigin } from "@/evaluator/path-ends.ts";
+import { isQueryVar } from "@/evaluator/scan-entry.ts";
 import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
@@ -36,8 +37,8 @@ export async function scanPathEntry(
   object: SparqlTerm,
   limits?: ExecutionLimits,
 ): Promise<PathEntry> {
-  const subjectConstant = subject.termType !== "Variable";
-  const objectConstant = object.termType !== "Variable";
+  const subjectConstant = !isQueryVar(subject);
+  const objectConstant = !isQueryVar(object);
   const scan: PathScan = { store, limits, origin: pathOrigin(subject, object) };
   const pairs: PathPair[] = [];
   const seen = new CountedKeys(limits);

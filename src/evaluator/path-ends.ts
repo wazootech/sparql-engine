@@ -1,10 +1,12 @@
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
 import type { Term as SparqlTerm } from "@/parser/sparql-parser.ts";
+import { isQueryVar } from "@/evaluator/scan-entry.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 
 /**
  * PathEnds says which ends of one path evaluation are fixed terms of the query
- * rather than variables. SPARQL turns a sequence into a join on hidden
+ * rather than variables. A blank node in a query is a variable too (SPARQL 1.1
+ * §4.1.4). SPARQL turns a sequence into a join on hidden
  * variables (SPARQL 1.1 §18.2.2.4), and a zero-length path between two
  * variables matches only the terms of the graph (§18.4). So a fixed term that
  * the graph does not hold can't pass through a step whose ends are both
@@ -76,10 +78,10 @@ export function pathOrigin(
   subject: SparqlTerm,
   object: SparqlTerm,
 ): PathOrigin | undefined {
-  if (subject.termType !== "Variable") {
+  if (!isQueryVar(subject)) {
     return { term: sparqlTermToRdfTerm(subject) };
   }
-  if (object.termType !== "Variable") {
+  if (!isQueryVar(object)) {
     return { term: sparqlTermToRdfTerm(object) };
   }
   return undefined;
