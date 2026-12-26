@@ -21,28 +21,45 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
-## 2026-12-25: don't pair patterns that share no variable
+## 2026-12-26: plan joins from how often each value occurs
 
-Kept, for [#452](https://github.com/wazootech/sparql-engine/issues/452). With more
-than eight patterns the planner took the cheapest one, even if it shared no
-variable with the rows so far. That multiplies rows, and the smaller the inputs,
-the cheaper it looks. One join of 11 patterns over 1,278 facts built 418,780 rows;
-now it builds 61. The lookups of #446 shrink the inputs, so they would have brought
-this to large worlds too.
+Kept, for [#452](https://github.com/wazootech/sparql-engine/issues/452) and
+[#454](https://github.com/wazootech/sparql-engine/issues/454). Until now we compared
+planners with each other. This time we computed the best of all orders for each join,
+by the exact size of every set of its patterns, and compared every idea with that.
 
-- **Only patterns that share a variable:** made some small joins worse, such as
-  4 rows to 2,528, because a pattern with one match is a good start.
-- **Those, and patterns with one match at most:** kept. Of 624 random joins of 9
-  to 12 patterns, 6 built over 1.5 times fewer rows and 2 over 1.5 times more. One
-  failed only with the rule, at a limit of 200,000 rows, and one only without it.
-- **What got worse:** one join of nine patterns went from 21,257 rows to 126,262. A
-  product of two small inputs can be the better start. In six more worlds of that
-  kind, two took fewer rows, two more, and two the same.
+Rows built, as a multiple of the best order, over random joins of 5 to 11 patterns.
+The first four ran on 142 joins and the last on 336, with evenly spread, uneven and
+clustered links:
 
-It didn't help one chain of 10 patterns in 48 generated worlds: 15 finish with or
-without the rule. The estimates are the cause there, which belongs in #217.
+| Planner                                                   | Typical | Worst |
+| --------------------------------------------------------- | ------: | ----: |
+| `main`: averages; all orders up to 8 patterns, then steps |    1.35 |    73 |
+| The same, but no patterns that share nothing (#453)       |    1.33 |    73 |
+| Averages, all orders for every length                     |    1.21 |    21 |
+| Value counts, all orders                                  |    1.03 |     2 |
+| Value counts, and plan again after each join              |    1.02 |     2 |
 
-**Learned:** test small worlds too. A small input is where a bad order looks cheap.
+- **Kept:** the last one. On 104 other joins the finished engine built 1.01 times the
+  best, and twice at worst. `main` built 15 times at worst.
+- **Only patterns that share a variable (#453):** replaced. It hid one symptom. The
+  cause was the estimate, and one join got worse, from 21,257 rows to 126,262. That
+  one now builds 11.
+- **Value counts without planning again:** one join of 336 still built 217 rows
+  instead of 12, because two variables depended on each other. Planning again only
+  after a wrong estimate missed it too.
+- **Take any cheap step without a plan:** dropped. It indexed up to 22% fewer quads,
+  but some joins built 8 to 43 times the best. A step that adds no rows is safe.
+- **Look only 3 joins ahead:** up to 12 times the best. Eight was as good as all.
+- **What it costs:** a second index on long patterns when few rows need them. Two
+  joins of a large project take 2.0 and 2.4 times as long, up to 20 ms more. Over
+  the scorecard, queries take 38% less time than on `main`.
+
+**Left:** dropping facts that can't join before joining would build 12% fewer rows
+than even the best order, typically. #446 does that while it reads.
+
+**Learned:** measure the distance to the best possible result, not to the last
+version. `join-in-best-order.test.ts` does so in CI.
 
 ## 2026-12-25: keep statistics with their pattern
 

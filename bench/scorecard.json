@@ -17,12 +17,12 @@
     "memory": {
       "storeReads": 2,
       "quadsRead": 4995,
-      "rowsBuilt": 24813
+      "rowsBuilt": 9627
     },
     "stream": {
       "storeReads": 2,
       "quadsRead": 4995,
-      "rowsBuilt": 24813
+      "rowsBuilt": 9627
     }
   },
   "friends in one city, half in one city": {
@@ -43,12 +43,12 @@
     "memory": {
       "storeReads": 2,
       "quadsRead": 2970,
-      "rowsBuilt": 8532
+      "rowsBuilt": 5094
     },
     "stream": {
       "storeReads": 2,
       "quadsRead": 2970,
-      "rowsBuilt": 8532
+      "rowsBuilt": 5094
     }
   },
   "members who know each other": {
@@ -121,12 +121,12 @@
     "memory": {
       "storeReads": 3,
       "quadsRead": 10201,
-      "rowsBuilt": 511
+      "rowsBuilt": 211
     },
     "stream": {
       "storeReads": 3,
       "quadsRead": 10201,
-      "rowsBuilt": 511
+      "rowsBuilt": 211
     }
   },
   "a team of 999": {
@@ -199,12 +199,12 @@
     "memory": {
       "storeReads": 9,
       "quadsRead": 13108,
-      "rowsBuilt": 87
+      "rowsBuilt": 84
     },
     "stream": {
       "storeReads": 9,
       "quadsRead": 13108,
-      "rowsBuilt": 87
+      "rowsBuilt": 84
     }
   },
   "tree of 9, a few busy things": {
@@ -212,12 +212,12 @@
     "memory": {
       "storeReads": 6,
       "quadsRead": 10618,
-      "rowsBuilt": 126262
+      "rowsBuilt": 11
     },
     "stream": {
       "storeReads": 6,
       "quadsRead": 10618,
-      "rowsBuilt": 126262
+      "rowsBuilt": 11
     }
   },
   "large project, 11 patterns": {
@@ -342,12 +342,12 @@
     "memory": {
       "storeReads": 4,
       "quadsRead": 6900,
-      "rowsBuilt": 800
+      "rowsBuilt": 600
     },
     "stream": {
       "storeReads": 4,
       "quadsRead": 6900,
-      "rowsBuilt": 800
+      "rowsBuilt": 600
     }
   },
   "star, all long": {
@@ -446,12 +446,12 @@
     "memory": {
       "storeReads": 2,
       "quadsRead": 6300,
-      "rowsBuilt": 300
+      "rowsBuilt": 0
     },
     "stream": {
       "storeReads": 2,
       "quadsRead": 6300,
-      "rowsBuilt": 300
+      "rowsBuilt": 0
     }
   },
   "OPTIONAL after one": {

@@ -193,8 +193,8 @@ raw bindings
 ## Stage 3 — Optimize (join ordering)
 
 Pattern reordering is **on by default** (`reorderPatterns: true`) and is the
-engine's optimizer. It is a _dynamic_ statistics-driven planner (subset DP for
-small BGPs, greedy fallback), not a static rewrite:
+engine's optimizer. It is a _dynamic_ planner that works from the data it has read
+and plans again after each join, not a static rewrite:
 
 1. `joinBgp()` (`join-bgp.ts`) expands reified patterns and, when the block
    has more than one pattern and no property paths, calls
@@ -203,47 +203,27 @@ small BGPs, greedy fallback), not a static rewrite:
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
    (`entry.candidates.length`), never a heuristic estimate.
-3. Before the loop, each pattern's statistics are resolved once from the
-   per-query `PatternStatistics` source (`src/planner/pattern-statistics.ts`,
-   issue #129) and cached by pattern signature: a store exposing
-   `estimateStats(pattern)` supplies its own numbers (the `countQuads`
-   capability pattern, decision #12), and otherwise the same shape is derived
-   from the pattern's already-scanned candidates — exact cardinality plus a
-   distinct-value pass capped at `DISTINCT_SAMPLE_CAP`, so large stores never
-   pay an unbounded counting pass. Named-graph scopes always use the scoped
-   candidate derivation (the hook cannot see the scope).
-
-4. With the default estimator, small BGPs (≤ `DP_MAX_PATTERNS`, issue #130) skip
-   the greedy loop: `searchBestJoinOrder` (`src/planner/join-order-search.ts`)
-   runs a subset DP over the 2^n join orders — each state carries the cheapest
-   plan's estimated output cardinality and bound-variable set, and appending a
-   pattern costs the same formula the estimator uses. The DP is a plan search
-   only (it never materializes bindings), so it changes only which order the
-   joins run in, and it is globally optimal under the estimated model where
-   greedy is only stepwise-optimal — greedy can pick a locally cheap join that
-   doubles the cross product later. Larger
-   BGPs, and any injected custom `JoinCostEstimator` (whose costs the DP cannot
-   assume), keep the greedy loop.
-   With the default estimator, that loop (`nextPattern`,
-   `src/evaluator/next-pattern.ts`) only takes a pattern that shares a variable
-   with the bindings, while there is one, or that matches one quad at most. A
-   custom estimator may choose any pattern.
-5. The chosen order executes through the normal eager join loop
-   (`joinTriplePattern` per step, materializing the current result set). The
-   per-step estimate comes from the injectable `JoinCostEstimator`
-   (`src/planner/join-cost-estimator.ts`; default `BaselineJoinCostEstimator`,
-   wired via `WazooSparqlEngineOptions.estimator`), which receives each
-   pattern's statistics:
-
-- no pattern variable bound → `bindings.length × candidates.length`;
-- a pattern variable bound in the incoming solutions → the positional index is
-  probed, costing `bindings.length × average bucket size`
-  (`candidates.length ÷ distinct values` — the store's per-variable distinct
-  count when the statistics source supplies it, the bound values' distinct count
-  otherwise).
+3. `joinInBestOrder()` (`join-in-best-order.ts`) joins them in the order that is
+   expected to build the fewest rows. `JoinSizes` (`src/planner/join-sizes.ts`)
+   estimates the rows of a join from how often each value occurs in each pattern.
+   For one shared variable that is exact, also when a few values have most of the
+   quads. Several variables count as independent. The counts come from the same
+   index that the join probes (`src/quad-index.ts`), so planning builds few of its
+   own.
+4. `planJoins()` (`src/planner/plan-joins.ts`) first looks for a connected pattern
+   that adds no rows, and takes it. Otherwise it searches orders for the next eight
+   joins, and keeps the 16 best sets of patterns at each length.
+5. After each join it plans the rest again from the real rows, as no estimate can
+   see how variables depend on each other. `explain` without `analyze` joins
+   nothing, so it shows the order that the estimates alone give.
+6. An injected custom `JoinCostEstimator` (`WazooSparqlEngineOptions.estimator`)
+   is asked for the cost of each next join instead (`nextPattern`,
+   `src/evaluator/next-pattern.ts`). It gets each pattern's `PatternStatistics`
+   (`src/planner/pattern-statistics.ts`), from the store's `estimateStats(pattern)`
+   if it has one, or else from the pattern's quads.
 
 The estimate affects only join order, never results (SPARQL §18.2.2 — joins
-commute), so both an estimator swap and the DP are guarded by the W3C
+commute), so both an estimator swap and the search are guarded by the W3C
 differential gate.
 
 ### Worked example: the `reorder-chain` benchmark
@@ -261,8 +241,7 @@ SELECT ?s ?grand ?n WHERE {
 ```
 
 On the 400-person ring dataset, every scan yields 400 candidates and the initial
-bindings are empty — the greedy loop breaks the first tie (all costs 0) by
-picking the first pattern, so both plans start with P1. The choice happens at
+bindings are empty, so all patterns tie and both plans start with P1. The choice happens at
 step 2:
 
 | Step | Written order (P1 → P2 → P3)                        | Reordered (P1 → P3 → P2)                           |
@@ -275,9 +254,8 @@ step 2:
 At step 2 the written order joins the `name` pattern, where neither variable is
 bound yet, so every one of the 400 bindings must iterate all 400 `name`
 candidates — a 400×400 intermediate. The planner instead picks the `knows`
-pattern whose `?friend` variable **is** bound in the incoming solutions: the
-positional index is probed, costing `bindings.length × average bucket size` =
-400 × (400 ÷ 400) = 400. The 400×400 intermediate never materializes; total work
+pattern whose `?friend` variable **is** bound in the incoming solutions: each of
+the 400 values occurs once there, so the join gives 400 rows. The 400×400 intermediate never materializes; total work
 drops from ~160,800 to ~1,200 quad iterations — the reordering win the
 `reorder-chain` benchmark group measures. Setting `reorderPatterns: false` in
 [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
@@ -531,7 +509,7 @@ src/mod.ts  ── public exports ───────────────�
    │       │          ├── evaluator/describe-results.ts    resource descriptions
    │       │          ├── evaluator/bgp-evaluator.ts   pattern algebra + EXISTS
    │       │          │     ├── evaluator/join.ts      hash joins, paths, sync paths
-   │       │          │     ├── planner/join-order-search.ts    DP join order (issue #130)
+   │       │          │     ├── planner/plan-joins.ts           join order search
    │       │          │     ├── planner/join-cost-estimator.ts  cost model
    │       │          │     ├── planner/pattern-statistics.ts   statistics source
    │       │          │     ├── evaluator/expression-evaluator.ts  expressions/FILTER

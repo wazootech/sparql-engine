@@ -107,6 +107,16 @@ export class PlanGroup {
     );
   }
 
+  /** planned records a pattern whose join has an estimate already. */
+  planned(entry: ScanEntry, estimatedRows: number): void {
+    this.card = estimatedRows;
+    this.record(
+      entry,
+      entry.candidates.length,
+      Number.isFinite(estimatedRows) ? estimatedRows : null,
+    );
+  }
+
   path(triple: Triple, matches: number): void {
     this.record(triple, matches, null);
     this.card *= matches;
