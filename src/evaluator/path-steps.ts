@@ -3,7 +3,8 @@ import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import type { PathElement } from "@/evaluator/path-types.ts";
 import { alternatives, zeroOrOne } from "@/evaluator/path-branches.ts";
 import { negatedSet } from "@/evaluator/path-negated-set.ts";
-import { matchQuads } from "@/quad-store.ts";
+import { matchQuads, probeQuadIndex } from "@/quad-store.ts";
+import type { QuadIndex } from "@/quad-store.ts";
 import { oneOrMore, zeroOrMore } from "@/evaluator/path-closure.ts";
 import { ANCHORED, needsGraphCheck } from "@/evaluator/path-ends.ts";
 import type { PathEnds, PathOrigin } from "@/evaluator/path-ends.ts";
@@ -19,6 +20,8 @@ export interface PathScan {
   limits: ExecutionLimits | undefined;
   /** origin is the fixed term the scan starts from, if it has one. */
   origin?: PathOrigin;
+  /** known is every quad in scope, once read. No step then asks the store. */
+  known?: QuadIndex;
 }
 
 /**
@@ -122,13 +125,18 @@ async function holdsNode(scan: PathScan, node: RdfTerm): Promise<boolean> {
   );
 }
 
-/** edgesAt reads the edges that leave a node, or those that reach it. */
-function edgesAt(
-  { store, limits }: PathScan,
+/** edgesAt finds the edges that leave a node, or those that reach it. */
+async function edgesAt(
+  { store, limits, known }: PathScan,
   node: RdfTerm,
   predicate: RdfTerm | null,
   leaving: boolean,
 ): Promise<RdfQuad[]> {
+  if (known) {
+    const [subject, object] = leaving ? [node, null] : [null, node];
+    const { quads } = known;
+    return probeQuadIndex(known, quads, subject, predicate, object, limits);
+  }
   return leaving
     ? matchQuads(store, node, predicate, null, null, limits)
     : matchQuads(store, null, predicate, node, null, limits);
