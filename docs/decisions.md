@@ -21,6 +21,21 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
+## 2026-12-27: walk a path over the quads it already read
+
+Kept, for part of [#440](https://github.com/wazootech/sparql-engine/issues/440). A
+path between two variables read the whole graph to find its nodes, and then asked the
+store again for each step from each node. This also happened when an earlier pattern
+had found one end, as in `?t :name "x" . ?s :partOf+ ?t`. Each step now looks in an
+index of the quads from that first read.
+
+"Path to a known end" went from 304,513 store reads to 2. No scorecard count got worse.
+
+What stays: such a path still reads the whole graph and builds a row for every pair,
+so it can still pass `maxRows`. Starting from the values that an end already has would
+fix that. A trial of it, for at most 16 values, read 79 D1 rows instead of 13,999, but
+made 19 requests in a row instead of 15. It needs a rule for when that is cheaper.
+
 ## 2026-12-26: plan joins from how often each value occurs
 
 Kept, for [#452](https://github.com/wazootech/sparql-engine/issues/452) and

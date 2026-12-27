@@ -9,7 +9,7 @@ import type {
   PropertyPath,
   Term as SparqlTerm,
 } from "@/parser/sparql-parser.ts";
-import { matchQuads } from "@/quad-store.ts";
+import { buildQuadIndex, matchQuads } from "@/quad-store.ts";
 import { pathSteps } from "@/evaluator/path-steps.ts";
 import type { PathScan } from "@/evaluator/path-steps.ts";
 import { pathOrigin } from "@/evaluator/path-ends.ts";
@@ -71,7 +71,10 @@ export async function scanPathEntry(
   } else {
     // Both endpoints unbound: evaluate forward from every graph node. The
     // reflexive forms (? and *) include the (node, node) pair themselves.
+    // A step from each node would be a request each on a remote store, so the
+    // walks use the quads that this read gave.
     const quads = await matchQuads(store, null, null, null, null, limits);
+    scan.known = buildQuadIndex(quads);
     for (const node of graphNodesSync(quads, limits)) {
       for (const target of await pathSteps(scan, path, "forward", node)) {
         addPair(node, target);

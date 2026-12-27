@@ -1094,22 +1094,22 @@
   "path beside a join": {
     "answers": 100,
     "memory": {
-      "storeReads": 14114,
-      "quadsRead": 43005,
+      "storeReads": 3,
+      "quadsRead": 31005,
       "rowsBuilt": 12300,
       "rounds": 0
     },
     "stream": {
-      "storeReads": 14114,
-      "quadsRead": 43005,
+      "storeReads": 3,
+      "quadsRead": 31005,
       "rowsBuilt": 12300,
-      "rounds": 14143
+      "rounds": 32
     },
     "lookup": {
-      "storeReads": 14114,
-      "quadsRead": 43005,
+      "storeReads": 3,
+      "quadsRead": 31005,
       "rowsBuilt": 12300,
-      "rounds": 14143
+      "rounds": 32
     }
   },
   "path from one": {
@@ -1131,6 +1131,48 @@
       "quadsRead": 61,
       "rowsBuilt": 121,
       "rounds": 61
+    }
+  },
+  "path to a known end": {
+    "answers": 5040,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 26
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 26
+    }
+  },
+  "path from a known start": {
+    "answers": 2,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 25
+    },
+    "lookup": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 25
     }
   },
   "LIMIT 10, all long": {
