@@ -133,9 +133,9 @@ async function edgesAt(
   leaving: boolean,
 ): Promise<RdfQuad[]> {
   if (known) {
-    const [subject, object] = leaving ? [node, null] : [null, node];
-    const { quads } = known;
-    return probeQuadIndex(known, quads, subject, predicate, object, limits);
+    return leaving
+      ? probeQuadIndex(known, known.quads, node, predicate, null, limits)
+      : probeQuadIndex(known, known.quads, null, predicate, node, limits);
   }
   return leaving
     ? matchQuads(store, node, predicate, null, null, limits)
