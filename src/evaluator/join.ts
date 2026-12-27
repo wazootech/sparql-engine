@@ -21,7 +21,6 @@ export { isPropertyPath } from "@/evaluator/path-types.ts";
 export { isMultisetPath } from "@/evaluator/path-types.ts";
 export { scanPathEntry } from "@/evaluator/path-scan.ts";
 export { joinPathPattern } from "@/evaluator/join-path-pattern.ts";
-export { joinPathPatternLazy } from "@/evaluator/join-path-pattern.ts";
 export { matchQuadsSync } from "@/evaluator/path-sync.ts";
 export { graphNodesSync } from "@/evaluator/path-sync.ts";
 export { pathStepsSync } from "@/evaluator/path-steps-sync.ts";
