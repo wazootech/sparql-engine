@@ -1,9 +1,35 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { RdfTerm } from "@/parser/rdf-terms.ts";
-import type { PathEntry } from "@/evaluator/path-types.ts";
+import type { PathEntry, PathPair } from "@/evaluator/path-types.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
-import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
+import {
+  getQueryVarName,
+  hasQueryVar,
+  isQueryVar,
+  matchPatternTerm,
+} from "@/evaluator/scan-entry.ts";
+import type { Term as SparqlTerm } from "@/parser/sparql-parser.ts";
 import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
+
+/** isOpenTripleTerm reports whether an end is a triple term with a variable in it. */
+function isOpenTripleTerm(end: SparqlTerm): boolean {
+  return end.termType === "Quad" && hasQueryVar(end);
+}
+
+/**
+ * matchPair matches a pair with both ends of a path, and binds the variables
+ * inside a triple term as a plain pattern does. It returns null for no match.
+ */
+export function matchPair(
+  { subject, object }: PathEntry,
+  pair: PathPair,
+  binding: TermBinding,
+): TermBinding | null {
+  const matched = matchPatternTerm(subject, pair.subject, binding);
+  return matched === null
+    ? null
+    : matchPatternTerm(object, pair.object, matched);
+}
 
 /**
  * joinPathPattern joins the current bindings against a property-path entry:
@@ -22,11 +48,20 @@ export function joinPathPattern(
   const objectIsVariable = isQueryVar(object);
   const subjectName = getQueryVarName(subject);
   const objectName = getQueryVarName(object);
+  const isOpen = isOpenTripleTerm(subject) || isOpenTripleTerm(object);
   const nextBindings: TermBinding[] = [];
 
   for (const binding of currentBindings) {
     limits?.countComparisons(binding, pairs.length);
     for (const pair of pairs) {
+      if (isOpen) {
+        const row = matchPair(entry, pair, binding);
+        if (row !== null) {
+          limits?.countRow(row);
+          nextBindings.push(row);
+        }
+        continue;
+      }
       // Each endpoint is either bound in this solution or constant in the
       // pattern, and the two cases stay in separate branches. Folding them
       // into one `RdfTerm | undefined` local (a ternary over an unbound read)
@@ -96,9 +131,15 @@ export function* joinPathPatternLazy(
   const objectIsVariable = isQueryVar(object);
   const subjectName = getQueryVarName(subject);
   const objectName = getQueryVarName(object);
+  const isOpen = isOpenTripleTerm(subject) || isOpenTripleTerm(object);
 
   for (const binding of currentBindings) {
     for (const pair of pairs) {
+      if (isOpen) {
+        const row = matchPair(entry, pair, binding);
+        if (row !== null) yield row;
+        continue;
+      }
       // Same branch split as joinPathPattern: an unbound variable read never
       // reaches a union-typed local, which scriptc cannot represent.
       if (subjectIsVariable) {
