@@ -1133,6 +1133,48 @@
       "rounds": 61
     }
   },
+  "path to a known end": {
+    "answers": 5040,
+    "memory": {
+      "storeReads": 304513,
+      "quadsRead": 327405,
+      "rowsBuilt": 307540,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 304513,
+      "quadsRead": 327405,
+      "rowsBuilt": 307540,
+      "rounds": 304537
+    },
+    "lookup": {
+      "storeReads": 304513,
+      "quadsRead": 327405,
+      "rowsBuilt": 307540,
+      "rounds": 304537
+    }
+  },
+  "path from a known start": {
+    "answers": 2,
+    "memory": {
+      "storeReads": 16223,
+      "quadsRead": 36905,
+      "rowsBuilt": 12003,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 16223,
+      "quadsRead": 36905,
+      "rowsBuilt": 12003,
+      "rounds": 16247
+    },
+    "lookup": {
+      "storeReads": 16223,
+      "quadsRead": 36905,
+      "rowsBuilt": 12003,
+      "rounds": 16247
+    }
+  },
   "LIMIT 10, all long": {
     "answers": 10,
     "memory": {

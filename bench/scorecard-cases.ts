@@ -100,6 +100,8 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     subquery: "{ SELECT ?x { ?x :s1 :a1 } } ?x :e ?a . ?a :f ?b",
     "path beside a join": "?x :s1 :a1 . ?x :e/:f ?b . ?x :v ?v",
     "path from one": ":n1 :start/:e+ ?b",
+    "path to a known end": "?x :s1 :a1 . ?y :e+ ?x",
+    "path from a known start": "VALUES ?x { :n1 } ?x (:e|^:e) ?y",
   },
 };
 
