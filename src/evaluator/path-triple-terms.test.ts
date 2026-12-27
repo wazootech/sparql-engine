@@ -81,6 +81,7 @@ const PATHS = [
 const ENDS: Array<[string, string]> = [
   ["<<( ?s :p :o )>>", "PREDICATE(?t) = :p && OBJECT(?t) = :o"],
   ["<<( :s ?s :o )>>", "SUBJECT(?t) = :s && OBJECT(?t) = :o"],
+  ["<<( :s :p ?s )>>", "SUBJECT(?t) = :s && PREDICATE(?t) = :p"],
   ["<<( [] :p :o )>>", "PREDICATE(?t) = :p && OBJECT(?t) = :o"],
 ];
 
@@ -183,13 +184,15 @@ test("explain estimates a join after a triple term with a variable", async () =>
   assert.equal(patterns.at(-1)?.estimatedRows, 4);
 });
 
-test("limits stop a path that ends at a triple term with a variable", async () => {
+test("limits count the rows that a triple term with a variable joins", async () => {
   const engine = await engineWith(DATA);
-  await assert.rejects(
-    engine.execute({
-      query: `${PREFIXES} SELECT * { ?x :b* <<( ?s ?p ?o )>> . ?y :b* <<( ?a ?b ?c )>> }`,
-      maxRows: 5,
-    }),
-    { name: "SparqlLimitError" },
-  );
+  const values = Array.from({ length: 50 }, (_, index) => index).join(" ");
+  const query = `${PREFIXES} SELECT * { VALUES ?n { ${values} } ?x :a/:b <<( ?s :p :o )>> }`;
+  const response = await engine.execute({ query, maxRows: 1000 });
+  assert.ok(response.kind === "select");
+  assert.equal(response.data.results.bindings.length, 200);
+  // The values and the path alone stay under 150 rows; the join does not.
+  await assert.rejects(engine.execute({ query, maxRows: 150 }), {
+    name: "SparqlLimitError",
+  });
 });
