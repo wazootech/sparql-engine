@@ -65,6 +65,22 @@ export function isQueryVar(term: SparqlTerm): boolean {
   return term.termType === "Variable" || term.termType === "BlankNode";
 }
 
+/**
+ * hasQueryVar reports whether a term is a variable or a blank node, or a triple
+ * term that holds one at any depth. Such a term can match more than one value.
+ */
+export function hasQueryVar(term: SparqlTerm): boolean {
+  if (term.termType !== "Quad") {
+    return isQueryVar(term);
+  }
+  const pattern: RdfBaseQuad = term;
+  return (
+    hasQueryVar(pattern.subject) ||
+    hasQueryVar(pattern.predicate) ||
+    hasQueryVar(pattern.object)
+  );
+}
+
 export function getQueryVarName(term: SparqlTerm): string {
   if (term.termType === "BlankNode") {
     return `_:${term.value}`;

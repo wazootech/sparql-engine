@@ -12,7 +12,7 @@ import { graphNodesSync } from "@/evaluator/path-sync.ts";
 import { pathStepsSync } from "@/evaluator/path-steps-sync.ts";
 import type { SyncPathScan } from "@/evaluator/path-steps-sync.ts";
 import { pathOrigin } from "@/evaluator/path-ends.ts";
-import { isQueryVar } from "@/evaluator/scan-entry.ts";
+import { hasQueryVar } from "@/evaluator/scan-entry.ts";
 import { sparqlTermToRdfTerm, termKey } from "@/term/mod.ts";
 
 /**
@@ -29,8 +29,8 @@ export function scanPathEntrySync(
   object: SparqlTerm,
   limits?: ExecutionLimits,
 ): PathEntry {
-  const subjectConstant = !isQueryVar(subject);
-  const objectConstant = !isQueryVar(object);
+  const subjectConstant = !hasQueryVar(subject);
+  const objectConstant = !hasQueryVar(object);
   const scan: SyncPathScan = {
     candidates,
     limits,
