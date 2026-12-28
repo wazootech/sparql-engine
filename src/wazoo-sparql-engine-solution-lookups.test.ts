@@ -67,9 +67,9 @@ const cases: [title: string, where: string, rows: number, reads: string[]][] = [
   ],
   [
     "a group in OPTIONAL, with the terms of the outer solutions",
-    `${SIX} OPTIONAL { { ?s :name ?n } }`,
+    `${SIX} OPTIONAL { { ?s a :Person } }`,
     6,
-    [KNOWN, NAMES, "matchAny [6] name ? 6"],
+    [KNOWN, "match ? type Person stopped", "matchAny [6] type Person 6"],
   ],
   [
     "UNION in a group in OPTIONAL, with the terms of the outer solutions",
@@ -256,7 +256,7 @@ test("solution lookups: more than 5,000 terms count as any", async () => {
 
   // A MemoryStore finds each term with a read of its own.
   const names = new MemoryStore();
-  for (let index = 0; index < 60_000; index++) {
+  for (let index = 0; index < 80_000; index++) {
     names.addQuad(quad(iri(`p${index}`), iri("name"), literal(`${index}`)));
     if (index <= 5000) {
       names.addQuad(quad(iri(`p${index}`), iri("in"), iri("list")));
