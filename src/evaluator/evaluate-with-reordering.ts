@@ -9,9 +9,28 @@ import { joinInBestOrder } from "@/evaluator/join-in-best-order.ts";
 import { nextPattern } from "@/evaluator/next-pattern.ts";
 import { canLookUp } from "@/evaluator/pattern-start.ts";
 import { readWithLookups } from "@/evaluator/read-with-lookups.ts";
+import type { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import { PlanGroup } from "@/planner/query-plan.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
+
+/**
+ * looksUp tells whether a block reads only the part of a long pattern that can join.
+ * A plan lists the full size of every pattern, so explain reads them all. With
+ * `analyze` it does what execute does.
+ */
+export function looksUp(
+  state: BgpState,
+  store: RdfSource<RdfQuad>,
+  limits?: ExecutionLimits,
+): boolean {
+  return (
+    state.reorderPatterns &&
+    state.estimator.estimatorKind === "baseline" &&
+    (limits?.plan === undefined || limits.plan.work !== undefined) &&
+    canLookUp(store)
+  );
+}
 
 /**
  * evaluateWithReordering scans every pattern once, then joins them in the order
@@ -34,19 +53,25 @@ export async function evaluateWithReordering(
   prebuiltIndex: QuadIndex | null,
   stats: PatternStatistics,
   limits?: ExecutionLimits,
+  outer: SolutionTerms | null = null,
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
   if (state.estimator.estimatorKind === "baseline") {
-    // A plan lists the full size of every pattern, so explain reads them all.
-    // With `analyze` it does what execute does.
-    const lookUp =
-      (limits?.plan === undefined || limits.plan.work !== undefined) &&
-      canLookUp(store);
-    const long = state.longPattern;
-    const entries = lookUp
-      ? await readWithLookups(store, triplePatterns, bindings, long, limits)
-      : await scanEntries(store, triplePatterns, limits);
-    return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
+    if (!looksUp(state, store, limits)) {
+      const entries = await scanEntries(store, triplePatterns, limits);
+      return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
+    }
+    const entries = await readWithLookups(
+      store,
+      triplePatterns,
+      bindings,
+      state.longPattern,
+      limits,
+      outer,
+    );
+    // The index of the whole store has the quads that `outer` left out.
+    const index = outer === null ? prebuiltIndex : null;
+    return joinInBestOrder(entries, bindings, index, group, limits);
   }
   const remaining = await scanEntries(store, triplePatterns, limits);
   // A custom estimator is asked for the cost of each next join.

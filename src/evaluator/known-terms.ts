@@ -1,7 +1,8 @@
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
+import type { ScanEntry } from "@/evaluator/join-bindings.ts";
 import type { Position } from "@/evaluator/match-terms.ts";
 import { getQueryVarName, isQueryVar } from "@/evaluator/scan-entry.ts";
+import type { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 import { termKey } from "@/term/mod.ts";
 
@@ -15,33 +16,15 @@ export class KnownTerms {
   private readonly terms = new Map<string, Map<string, RdfTerm>>();
   private readonly lists = new Map<string, Lists>();
 
+  /** solutions has the terms that the variables start with. */
   public constructor(
-    bindings: TermBinding[],
+    private readonly solutions: SolutionTerms,
     private readonly limits?: ExecutionLimits,
-  ) {
-    const names = bindings.length === 0 ? [] : Object.keys(bindings[0]);
-    for (const name of names) {
-      const found = new Map<string, RdfTerm>();
-      let bound = true;
-      for (const binding of bindings) {
-        const term = binding[name];
-        limits?.countReading(term);
-        if (term === undefined) {
-          bound = false;
-          break;
-        }
-        found.set(termKey(term), term);
-      }
-      // A variable that some solution leaves open can have any term.
-      if (bound) {
-        this.terms.set(name, found);
-      }
-    }
-  }
+  ) {}
 
   /** keysOf returns the terms that a variable can have by key, or null if any. */
   public keysOf(name: string): Map<string, RdfTerm> | null {
-    return this.terms.get(name) ?? null;
+    return this.terms.get(name) ?? this.solutions.keysOf(name);
   }
 
   /**
@@ -106,7 +89,7 @@ export class KnownTerms {
     for (const position of [subject, predicate, object]) {
       if (position !== null) {
         const { name, known, found } = position;
-        if (known === undefined || found.size < known.size) {
+        if (known === null || found.size < known.size) {
           this.terms.set(name, found);
           ruledOut.push(name);
         }
@@ -120,7 +103,7 @@ export class KnownTerms {
       return null;
     }
     const name = getQueryVarName(term);
-    return { name, known: this.terms.get(name), found: new Map() };
+    return { name, known: this.keysOf(name), found: new Map() };
   }
 }
 
@@ -135,10 +118,10 @@ interface Lists {
 /** VariableTerms is a variable of a pattern, with its terms before and after. */
 interface VariableTerms {
   readonly name: string;
-  readonly known: Map<string, RdfTerm> | undefined;
+  readonly known: Map<string, RdfTerm> | null;
   readonly found: Map<string, RdfTerm>;
 }
 
 function allows(position: VariableTerms | null, key: string | null): boolean {
-  return position?.known === undefined || position.known.has(key!);
+  return !position?.known || position.known.has(key!);
 }

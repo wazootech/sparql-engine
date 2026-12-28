@@ -5,6 +5,7 @@ import type { ExpressionEvaluator } from "@/evaluator/expression-evaluator.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import { copyBindingsArray } from "@/evaluator/binding-arrays.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
+import type { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { JoinCostEstimator } from "@/planner/join-cost-estimator.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import type { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
@@ -31,6 +32,8 @@ export interface GroupScope {
   readonly stats: PatternStatistics;
   readonly baseIri: string | undefined;
   readonly limits: ExecutionLimits | undefined;
+  /** outer has the terms of the solutions that the rows are joined with, if any. */
+  readonly outer: SolutionTerms | null;
 }
 
 /**
@@ -60,6 +63,7 @@ export async function evaluateGroup(
   stats: PatternStatistics,
   baseIri?: string,
   limits?: ExecutionLimits,
+  outer: SolutionTerms | null = null,
 ): Promise<TermBinding[]> {
   limits?.check();
   // Resolve the EXISTS snapshot once for this group and thread it down, so
@@ -71,7 +75,7 @@ export async function evaluateGroup(
     resolveGraphScope(store),
     limits,
   );
-  const scope: GroupScope = { store, snapshot, stats, baseIri, limits };
+  const scope: GroupScope = { store, snapshot, stats, baseIri, limits, outer };
   const nonFilters: Pattern[] = [];
   const filters: Pattern[] = [];
   for (const p of patterns) {

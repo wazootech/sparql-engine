@@ -11,6 +11,7 @@ import {
 } from "@/evaluator/pattern-start.ts";
 import { readsTogether } from "@/evaluator/reads-together.ts";
 import { type FinishedRead, RunningReads } from "@/evaluator/running-reads.ts";
+import { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
 
@@ -23,7 +24,8 @@ import type { Triple } from "@/parser/sparql-parser.ts";
  * The patterns read so far leave each variable some terms. For a long pattern it
  * looks up only the quads with those terms, and it reads a pattern in full only
  * when there are none or too many. It joins nothing, so the caller can choose the
- * best order for the whole block.
+ * best order for the whole block. `outer` has the terms of the solutions that the
+ * block is joined with later.
  *
  * Prior art: reducing the inputs of a join with each other's values is the semijoin
  * program of Bernstein and Chiu. Fetching them for a batch of values is the bind
@@ -38,11 +40,15 @@ export async function readWithLookups(
   bindings: TermBinding[],
   long: number,
   limits?: ExecutionLimits,
+  outer: SolutionTerms | null = null,
 ): Promise<ScanEntry[]> {
   let block = openPatterns(store, patterns, long, limits);
   try {
     block = await startPatterns(store, block, long, limits);
-    const known = new KnownTerms(bindings, limits);
+    const known = new KnownTerms(
+      new SolutionTerms(bindings, outer, limits),
+      limits,
+    );
     const running = new RunningReads();
     let isNew = block.map(({ entry }) => entry !== null);
     while (block.some(({ entry }) => entry === null)) {
