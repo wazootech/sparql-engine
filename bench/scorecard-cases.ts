@@ -38,7 +38,10 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "a few of a type, in one team": `${SAME_TYPE} . ?x :team :t3`,
   },
   page999: { "a team of 999": "?x :team :t3 . ?x :name ?n" },
-  page1001: { "a team of 1001": "?x :team :t3 . ?x :name ?n" },
+  page1001: {
+    "a team of 1001": "?x :team :t3 . ?x :name ?n",
+    "OPTIONAL in 1001": "?x :team :t3 OPTIONAL { ?x :name ?n }",
+  },
   graphs: {
     "short and long in a graph": "GRAPH :g { ?s :r ?o ; :p ?z }",
     "short and long in any graph": "GRAPH ?g { ?s :r ?o ; :p ?z }",
@@ -67,6 +70,17 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   leads: { "leads in 8 regions with one hub": LEADS },
   steps: { "ten steps of one thing": STEPS },
   dense: { "dense chain of 8": DENSE },
+  lists: {
+    "OPTIONAL after a list": "?i :in :short OPTIONAL { ?i :name ?n }",
+    "OPTIONAL after a list of 2000": "?i :in :long OPTIONAL { ?i :name ?n }",
+    "OPTIONAL after half": "?i :in :half OPTIONAL { ?i :name ?n }",
+    "OPTIONAL after everything": "?i :name ?n OPTIONAL { ?i :name ?m }",
+    "OPTIONAL in OPTIONAL":
+      "?i :in :short OPTIONAL { ?i :part ?p OPTIONAL { ?p :name ?n } }",
+    "UNION after a list":
+      "?i :in :short { ?i :name ?n } UNION { ?i :old ?n } UNION { ?i :part ?n }",
+    "a group after a list": "?i :in :short { ?i :name ?n }",
+  },
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":
