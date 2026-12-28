@@ -66,6 +66,12 @@ const cases: [title: string, where: string, rows: number, reads: string[]][] = [
     [KNOWN, NAMES, "matchAny [6] name ? 6"],
   ],
   [
+    "a group in OPTIONAL, with the terms of the outer solutions",
+    `${SIX} OPTIONAL { { ?s :name ?n } }`,
+    6,
+    [KNOWN, NAMES, "matchAny [6] name ? 6"],
+  ],
+  [
     "UNION in a group in OPTIONAL, with the terms of the outer solutions",
     `${SIX} OPTIONAL { { { ?s :name ?n } UNION { ?s :team ?n } } }`,
     12,
@@ -247,4 +253,19 @@ test("solution lookups: more than 5,000 terms count as any", async () => {
   };
   assert.deepEqual(await lookups(5000), ["matchAny [5000] name ? 5000"]);
   assert.deepEqual(await lookups(5001), []);
+
+  // A MemoryStore finds each term with a read of its own.
+  const names = new MemoryStore();
+  for (let index = 0; index < 60_000; index++) {
+    names.addQuad(quad(iri(`p${index}`), iri("name"), literal(`${index}`)));
+    if (index <= 5000) {
+      names.addQuad(quad(iri(`p${index}`), iri("in"), iri("list")));
+    }
+  }
+  const { work } = await new WazooSparqlEngine({ store: names }).explain({
+    query:
+      "PREFIX : <http://e/> SELECT * { ?s :in :list OPTIONAL { ?s :name ?n } }",
+    analyze: true,
+  });
+  assert.equal(work!.storeReads, 2);
 });
