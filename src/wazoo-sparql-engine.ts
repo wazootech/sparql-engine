@@ -1,5 +1,6 @@
 import type { RdfQuad, RdfStore } from "@/parser/rdf-terms.ts";
 import type {
+  ExplainRequest,
   SparqlEngineInterface,
   SparqlRequest,
   SparqlResponse,
@@ -85,10 +86,9 @@ export interface WazooSparqlEngineOptions {
 
   /**
    * estimator supplies the BGP join-cost estimator (see JoinCostEstimator);
-   * defaults to the baseline formula, whose costs match the DP join-order
-   * search (issue #130) — small BGPs get the globally optimal order, larger
-   * ones the greedy stepwise choice. An injected custom estimator keeps the
-   * greedy loop. Only affects join order, never results.
+   * by default the engine plans joins from the values it has read. A custom
+   * estimator is asked for the cost of each next join instead. Only affects join
+   * order, never results.
    */
   estimator?: JoinCostEstimator;
 
@@ -140,9 +140,15 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
     return this.run(request);
   }
 
-  /** explain traces query planning without returning results or applying updates. */
-  public async explain(request: SparqlRequest): Promise<QueryPlan> {
+  /**
+   * explain traces query planning without returning results. With `analyze` it
+   * runs the whole query and counts what that took. Updates are refused.
+   */
+  public async explain(request: ExplainRequest): Promise<QueryPlan> {
     const plan: QueryPlan = { patterns: [], warnings: [] };
+    if (request.analyze) {
+      plan.work = { storeReads: 0, quadsRead: 0, rowsBuilt: 0 };
+    }
     await this.run(request, plan);
     return plan;
   }
@@ -184,6 +190,16 @@ export class WazooSparqlEngine implements SparqlEngineInterface {
         if (ast.type === "update")
           throw new Error("explain only accepts read queries");
         limits.plan = plan;
+        if (plan.work !== undefined) {
+          await Promise.race([
+            this.evaluator.evaluateQuery(ast, limits),
+            abortPromise,
+          ]);
+          plan.work.storeReads = limits.storeReads;
+          plan.work.quadsRead = limits.quadsRead;
+          plan.work.rowsBuilt = limits.rowsBuilt();
+          return { kind: "void" };
+        }
         await Promise.race([
           explainWhere(this.evaluator, ast, limits),
           abortPromise,

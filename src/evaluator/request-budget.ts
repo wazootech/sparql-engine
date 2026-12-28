@@ -54,7 +54,8 @@ export class RequestBudget {
   private readonly maxText: number;
   private readonly timeoutMs: number;
   private readonly startedAt: number;
-  private readonly signal: AbortSignal | undefined;
+  /** signal is aborted when the request times out or is cancelled. */
+  public readonly signal: AbortSignal | undefined;
   private rows = 0;
   private bytes = 0;
   private work = 0;
@@ -87,6 +88,11 @@ export class RequestBudget {
       this.exceed();
     }
     this.countWork(count);
+  }
+
+  /** rowsBuilt returns how many rows the request has built so far. */
+  public rowsBuilt(): number {
+    return this.rows;
   }
 
   /** countBytes records memory that the request keeps. */

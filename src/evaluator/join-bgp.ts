@@ -4,10 +4,6 @@ import { GraphScopedStore, type QuadIndex } from "@/quad-store.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
 import type { ExistsSnapshot } from "@/evaluator/exists-scope.ts";
 import {
-  type KnownSubjects,
-  subjectsToRead,
-} from "@/evaluator/known-subjects.ts";
-import {
   isPropertyPath,
   joinPathPattern,
   joinTriplePattern,
@@ -70,7 +66,6 @@ export async function joinBgp(
   snapshot: ExistsSnapshot | null,
   stats: PatternStatistics,
   limits?: ExecutionLimits,
-  known: KnownSubjects | null = null,
 ): Promise<TermBinding[]> {
   // Reified-triple patterns (`<< s p o >>`, annotation `{| ... |}`) expand
   // into plain `rdf:reifies` triples before any scanning or reordering.
@@ -91,7 +86,6 @@ export async function joinBgp(
       prebuiltIndex,
       stats,
       limits,
-      known,
     );
   }
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
@@ -111,15 +105,18 @@ export async function joinBgp(
         triple.object,
         limits,
       );
-      group?.path(triple, entry.pairs.length);
+      group?.path(triple, entry);
       if (limits?.planOnly) return [];
-      return joinPathPattern(input, entry, limits) as unknown as TermBinding[];
+      const joined = joinPathPattern(input, entry, limits);
+      group?.joined(joined.length);
+      return joined;
     }
-    const subjects = await subjectsToRead(state, triple, known, limits);
-    const entry = await scanEntry(store, triple, limits, subjects);
+    const entry = await scanEntry(store, triple, limits);
     group?.scan(entry);
     if (limits?.planOnly) return [];
-    return joinTriplePattern(input, entry, prebuiltIndex, null, limits);
+    const joined = joinTriplePattern(input, entry, prebuiltIndex, null, limits);
+    group?.joined(joined.length);
+    return joined;
   }
   let result: TermBinding[] = bindings;
   for (const triple of expanded) {
@@ -134,7 +131,7 @@ export async function joinBgp(
         triple.object,
         limits,
       );
-      group?.path(triple, entry.pairs.length);
+      group?.path(triple, entry);
       if (limits?.planOnly) continue;
       result = joinPathPattern(
         result,
@@ -142,12 +139,12 @@ export async function joinBgp(
         limits,
       ) as unknown as TermBinding[];
     } else {
-      const subjects = await subjectsToRead(state, triple, known, limits);
-      const entry = await scanEntry(store, triple, limits, subjects);
+      const entry = await scanEntry(store, triple, limits);
       group?.scan(entry);
       if (limits?.planOnly) continue;
       result = joinTriplePattern(result, entry, prebuiltIndex, null, limits);
     }
+    group?.joined(result.length);
   }
   return result;
 }

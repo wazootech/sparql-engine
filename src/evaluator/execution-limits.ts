@@ -1,4 +1,4 @@
-import type { QueryPlan } from "@/planner/query-plan.ts";
+import type { GraphPlan } from "@/planner/query-plan.ts";
 import type { TermBinding } from "@/evaluator/join-bindings.ts";
 import { RequestBudget } from "@/evaluator/request-budget.ts";
 import { SolutionBlankNodes } from "@/evaluator/solution-blank-nodes.ts";
@@ -21,13 +21,6 @@ import {
 import type { RdfQuad, RdfTerm } from "@/parser/rdf-terms.ts";
 
 /**
- * MAX_SUBJECT_READS is the most reads for a single subject that one request
- * makes (see KnownSubjects). On D1 each is at least one query, and a Worker may
- * send 10,000 for all it does.
- */
-const MAX_SUBJECT_READS = 2000;
-
-/**
  * ExecutionLimits counts what one request does and stops it at its limits. One
  * instance is shared by everything the request evaluates, nested groups,
  * subqueries and EXISTS included, so a limit covers the whole request. It also
@@ -38,25 +31,15 @@ const MAX_SUBJECT_READS = 2000;
  */
 export class ExecutionLimits extends RequestBudget {
   /** plan collects scans only during explain requests. */
-  plan?: QueryPlan;
+  plan?: GraphPlan;
   /** planOnly skips final joins when one basic block is the entire WHERE. */
   planOnly?: boolean;
+  /** storeReads is how many times the request asked a store for quads. */
+  public storeReads = 0;
+  /** quadsRead is how many quads the stores gave. */
+  public quadsRead = 0;
   /** blankNodes holds the BNODE(str) nodes of each solution of the request. */
   public readonly blankNodes = new SolutionBlankNodes();
-
-  private subjectReads = 0;
-
-  /**
-   * takeSubjectReads allows a pattern to be read once for each of so many
-   * subjects, or refuses when the request has made too many such reads.
-   */
-  public takeSubjectReads(count: number): boolean {
-    if (this.subjectReads + count > MAX_SUBJECT_READS) {
-      return false;
-    }
-    this.subjectReads += count;
-    return true;
-  }
 
   /** countRow records one solution that an operator built. */
   public countRow(row: TermBinding): void {
@@ -142,8 +125,16 @@ export class ExecutionLimits extends RequestBudget {
 
   /** countScan records asking a store for quads, and looks at the clock. */
   public countScan(): void {
+    this.storeReads++;
     this.countWork(SCAN_WORK);
     this.check();
+  }
+
+  /** countIndexRead records quads that a MemoryStore gave at once. */
+  public countIndexRead(quads: number): void {
+    this.storeReads++;
+    this.quadsRead += quads;
+    this.countBytes(16 * quads);
   }
 
   /** countChange records a quad that an update adds or deletes. */
@@ -158,6 +149,7 @@ export class ExecutionLimits extends RequestBudget {
    * store can take long to give each one, so this looks at the clock too.
    */
   public countScannedQuad(quad: RdfQuad): void {
+    this.quadsRead++;
     if (this.measures) {
       this.countBytes(SCANNED_QUAD_BYTES + quadTextBytes(quad));
     }

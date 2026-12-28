@@ -18,6 +18,7 @@ import type { ExistsScan } from "@/evaluator/exists-scan.ts";
 import { ExistsReads } from "@/evaluator/exists-reads.ts";
 import { collectExistsScans } from "@/evaluator/collect-exists-scans.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
+import { LONG_PATTERN } from "@/evaluator/pattern-start.ts";
 import {
   BaselineJoinCostEstimator,
   type JoinCostEstimator,
@@ -54,16 +55,16 @@ export interface BgpEvaluatorOptions extends ExpressionEvaluatorOptions {
   reorderPatterns?: boolean;
 
   /**
-   * estimator supplies the join-cost estimator the reorderer uses to pick
-   * the next pattern to join (see JoinCostEstimator for the contract).
-   * Defaults to BaselineJoinCostEstimator, whose costs match the DP
-   * join-order search (issue #130): small BGPs get the globally optimal
-   * order, larger ones the greedy stepwise choice. An injected custom
-   * estimator keeps the greedy loop, which consults it per step with the
-   * real bindings. The estimate affects only join order — never results
+   * estimator picks the next pattern to join (see JoinCostEstimator for the
+   * contract). The default, BaselineJoinCostEstimator, selects the engine's own
+   * planner (see joinInBestOrder). A custom one is asked for the cost of each
+   * next join. The estimate affects only join order — never results
    * (SPARQL 1.1 §18.2.2).
    */
   estimator?: JoinCostEstimator;
+
+  /** longPattern replaces LONG_PATTERN, so that tests can use little data. */
+  longPattern?: number;
 }
 
 /**
@@ -102,6 +103,7 @@ export class BgpEvaluator {
     this.state = {
       dataset: datasetStoreOf(this.store),
       reorderPatterns: options.reorderPatterns ?? true,
+      longPattern: options.longPattern ?? LONG_PATTERN,
       estimator: options.estimator ?? new BaselineJoinCostEstimator(),
       expressionEvaluator: new ExpressionEvaluator(options),
       evaluator: this,
@@ -180,11 +182,6 @@ export class BgpEvaluator {
     limits?: ExecutionLimits,
   ): Promise<boolean> {
     return this.existsReads.readsNarrowly(collectScans, limits);
-  }
-
-  /** storeReadsNarrowly tells whether the store finds a few subjects cheaply. */
-  public storeReadsNarrowly(): Promise<boolean> {
-    return this.existsReads.storeReadsNarrowly();
   }
 
   /**

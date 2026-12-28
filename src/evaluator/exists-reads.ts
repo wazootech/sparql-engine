@@ -109,12 +109,6 @@ export class ExistsReads {
     );
   }
 
-  /** storeReadsNarrowly asks the store the same for reads outside EXISTS. */
-  public async storeReadsNarrowly(): Promise<boolean> {
-    this.currentVersion();
-    return !hasReadsNarrowly(this.dataset) || (await this.ask());
-  }
-
   private scansOf(
     collectScans: () => ExistsScan[],
     limits: ExecutionLimits | undefined,

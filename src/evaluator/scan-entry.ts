@@ -5,7 +5,6 @@ import type {
   RdfSource,
   RdfTerm,
 } from "@/parser/rdf-terms.ts";
-import { matchEach } from "@/evaluator/match-each.ts";
 import type { ScanEntry, TermBinding } from "@/evaluator/join-bindings.ts";
 import type { Term as SparqlTerm, Triple } from "@/parser/sparql-parser.ts";
 import { isReifiesPattern } from "@/evaluator/reified.ts";
@@ -14,33 +13,16 @@ import { sameRdfTerm, sparqlTermToRdfTerm } from "@/term/mod.ts";
 
 /**
  * scanEntry resolves a triple pattern and pre-fetches the candidate quads
- * matching its constant positions. `subjects` are the only subjects to read it
- * for, which only a plain pattern with a variable subject may have.
+ * matching its constant positions.
  */
 export function scanEntry(
   store: RdfSource<RdfQuad>,
   pattern: Triple,
   limits?: ExecutionLimits,
-  subjects: RdfTerm[] | null = null,
 ): Promise<ScanEntry> {
   const subject = pattern.subject;
   const predicate = simplePredicate(pattern.predicate);
   const object = pattern.object;
-  if (subjects !== null) {
-    const terms = {
-      predicate: patternConstant(predicate),
-      object: patternConstant(object),
-      graph: null,
-    };
-    const reads = subjects.map((term) => ({ subject: term, ...terms }));
-    return matchEach(store, reads, limits).then((found): ScanEntry => ({
-      subject,
-      predicate,
-      object,
-      candidates: found.flat(),
-      narrowed: true,
-    }));
-  }
   const reifies = isReifiesPattern(predicate, object);
   // A triple-term object (`?s ?p <<( ?st ?pt ?ot )>>`) cannot be probed
   // positionally — its nested variables match structurally — so every quad
@@ -81,6 +63,22 @@ export function scanEntry(
 
 export function isQueryVar(term: SparqlTerm): boolean {
   return term.termType === "Variable" || term.termType === "BlankNode";
+}
+
+/**
+ * hasQueryVar reports whether a term is a variable or a blank node, or a triple
+ * term that holds one at any depth. Such a term can match more than one value.
+ */
+export function hasQueryVar(term: SparqlTerm): boolean {
+  if (term.termType !== "Quad") {
+    return isQueryVar(term);
+  }
+  const pattern: RdfBaseQuad = term;
+  return (
+    hasQueryVar(pattern.subject) ||
+    hasQueryVar(pattern.predicate) ||
+    hasQueryVar(pattern.object)
+  );
 }
 
 export function getQueryVarName(term: SparqlTerm): string {

@@ -1,0 +1,1283 @@
+{
+  "friends in one city": {
+    "answers": 798,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 5793,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 5793,
+      "rounds": 4
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 5793,
+      "rounds": 4
+    }
+  },
+  "friends of friends in one city": {
+    "answers": 642,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 9627,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 9627,
+      "rounds": 4
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 4995,
+      "rowsBuilt": 9627,
+      "rounds": 4
+    }
+  },
+  "friends in one city, half in one city": {
+    "answers": 522,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 3492,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 3492,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 3492,
+      "rounds": 2
+    }
+  },
+  "friends of friends, half in one city": {
+    "answers": 558,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 5094,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 5094,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 2970,
+      "rowsBuilt": 5094,
+      "rounds": 2
+    }
+  },
+  "members who know each other": {
+    "answers": 9000,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 9900,
+      "rowsBuilt": 18900,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 9900,
+      "rowsBuilt": 18900,
+      "rounds": 9
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 9900,
+      "rowsBuilt": 18900,
+      "rounds": 9
+    }
+  },
+  "everyone of one type": {
+    "answers": 1300,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1301,
+      "rowsBuilt": 1301,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1301,
+      "rowsBuilt": 1301,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 1301,
+      "rowsBuilt": 1301,
+      "rounds": 2
+    }
+  },
+  "everyone of one type, with names": {
+    "answers": 1300,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 2601,
+      "rowsBuilt": 2601,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 2601,
+      "rowsBuilt": 2601,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 2601,
+      "rowsBuilt": 2601,
+      "rounds": 2
+    }
+  },
+  "one name": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1,
+      "rounds": 1
+    },
+    "lookup": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1,
+      "rounds": 1
+    }
+  },
+  "a few of a type, with names": {
+    "answers": 500,
+    "memory": {
+      "storeReads": 502,
+      "quadsRead": 1001,
+      "rowsBuilt": 1001,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 20001,
+      "rowsBuilt": 1001,
+      "rounds": 10
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 5001,
+      "rowsBuilt": 1001,
+      "rounds": 4
+    }
+  },
+  "a few of a type, in one team": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 701,
+      "rowsBuilt": 211,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 10201,
+      "rowsBuilt": 211,
+      "rounds": 10
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 1401,
+      "rowsBuilt": 21,
+      "rounds": 2
+    }
+  },
+  "a team of 999": {
+    "answers": 20,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1019,
+      "rowsBuilt": 40,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1019,
+      "rowsBuilt": 40,
+      "rounds": 1
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 1019,
+      "rowsBuilt": 40,
+      "rounds": 1
+    }
+  },
+  "a team of 1001": {
+    "answers": 20,
+    "memory": {
+      "storeReads": 21,
+      "quadsRead": 40,
+      "rowsBuilt": 40,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 40,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1040,
+      "rowsBuilt": 40,
+      "rounds": 2
+    }
+  },
+  "short and long in a graph": {
+    "answers": 50,
+    "memory": {
+      "storeReads": 51,
+      "quadsRead": 100,
+      "rowsBuilt": 150,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 2050,
+      "rowsBuilt": 150,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1100,
+      "rowsBuilt": 150,
+      "rounds": 2
+    }
+  },
+  "short and long in any graph": {
+    "answers": 50,
+    "memory": {
+      "storeReads": 52,
+      "quadsRead": 2150,
+      "rowsBuilt": 200,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 4100,
+      "rowsBuilt": 200,
+      "rounds": 5
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 3150,
+      "rowsBuilt": 200,
+      "rounds": 5
+    }
+  },
+  "nothing to match in a graph": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 0,
+      "quadsRead": 0,
+      "rowsBuilt": 1,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1,
+      "rounds": 1
+    },
+    "lookup": {
+      "storeReads": 1,
+      "quadsRead": 1,
+      "rowsBuilt": 1,
+      "rounds": 1
+    }
+  },
+  "four in a row of one type": {
+    "answers": 4997,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 10001,
+      "rowsBuilt": 34987,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 10001,
+      "rowsBuilt": 34987,
+      "rounds": 5
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 10001,
+      "rowsBuilt": 34987,
+      "rounds": 5
+    }
+  },
+  "chain of 10": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 21,
+      "quadsRead": 9800,
+      "rowsBuilt": 51,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 9,
+      "quadsRead": 13108,
+      "rowsBuilt": 95,
+      "rounds": 4
+    },
+    "lookup": {
+      "storeReads": 11,
+      "quadsRead": 7475,
+      "rowsBuilt": 0,
+      "rounds": 2
+    }
+  },
+  "tree of 9, a few busy things": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 19,
+      "quadsRead": 5023,
+      "rowsBuilt": 11,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 6,
+      "quadsRead": 10618,
+      "rowsBuilt": 11,
+      "rounds": 4
+    },
+    "lookup": {
+      "storeReads": 8,
+      "quadsRead": 3978,
+      "rowsBuilt": 0,
+      "rounds": 2
+    }
+  },
+  "large project, 11 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 122,
+      "quadsRead": 1278,
+      "rowsBuilt": 61,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 11,
+      "quadsRead": 22278,
+      "rowsBuilt": 61,
+      "rounds": 4
+    },
+    "lookup": {
+      "storeReads": 18,
+      "quadsRead": 8278,
+      "rowsBuilt": 61,
+      "rounds": 3
+    }
+  },
+  "only one project, 11 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 11,
+      "quadsRead": 1278,
+      "rowsBuilt": 61,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 11,
+      "quadsRead": 1278,
+      "rowsBuilt": 61,
+      "rounds": 1
+    },
+    "lookup": {
+      "storeReads": 11,
+      "quadsRead": 1278,
+      "rowsBuilt": 61,
+      "rounds": 1
+    }
+  },
+  "large project, 9 patterns": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 308,
+      "quadsRead": 67618,
+      "rowsBuilt": 901,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 9,
+      "quadsRead": 73618,
+      "rowsBuilt": 901,
+      "rounds": 30
+    },
+    "lookup": {
+      "storeReads": 13,
+      "quadsRead": 66618,
+      "rowsBuilt": 901,
+      "rounds": 30
+    }
+  },
+  "star of 12, one value each": {
+    "answers": 3000,
+    "memory": {
+      "storeReads": 12,
+      "quadsRead": 36000,
+      "rowsBuilt": 36000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 12,
+      "quadsRead": 36000,
+      "rowsBuilt": 36000,
+      "rounds": 3
+    },
+    "lookup": {
+      "storeReads": 12,
+      "quadsRead": 36000,
+      "rowsBuilt": 36000,
+      "rounds": 3
+    }
+  },
+  "star of 12 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 13,
+      "quadsRead": 13,
+      "rowsBuilt": 13,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 13,
+      "quadsRead": 36001,
+      "rowsBuilt": 13,
+      "rounds": 3
+    },
+    "lookup": {
+      "storeReads": 25,
+      "quadsRead": 12013,
+      "rowsBuilt": 13,
+      "rounds": 2
+    }
+  },
+  "star of 12 and nothing": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 0,
+      "rowsBuilt": 0,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 13,
+      "quadsRead": 36000,
+      "rowsBuilt": 0,
+      "rounds": 3
+    },
+    "lookup": {
+      "storeReads": 13,
+      "quadsRead": 12000,
+      "rowsBuilt": 0,
+      "rounds": 1
+    }
+  },
+  "leads in 8 regions with one hub": {
+    "answers": 900,
+    "memory": {
+      "storeReads": 909,
+      "quadsRead": 1816,
+      "rowsBuilt": 14409,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 10,
+      "quadsRead": 20916,
+      "rowsBuilt": 29714,
+      "rounds": 20
+    },
+    "lookup": {
+      "storeReads": 11,
+      "quadsRead": 3816,
+      "rowsBuilt": 26114,
+      "rounds": 3
+    }
+  },
+  "ten steps of one thing": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 10,
+      "quadsRead": 10,
+      "rowsBuilt": 10,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 10,
+      "quadsRead": 9901,
+      "rowsBuilt": 10,
+      "rounds": 2
+    },
+    "lookup": {
+      "storeReads": 13,
+      "quadsRead": 9604,
+      "rowsBuilt": 10,
+      "rounds": 4
+    }
+  },
+  "dense chain of 8": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 59,
+      "quadsRead": 82550,
+      "rowsBuilt": 10000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 10,
+      "quadsRead": 90050,
+      "rowsBuilt": 10000,
+      "rounds": 10
+    },
+    "lookup": {
+      "storeReads": 13,
+      "quadsRead": 78550,
+      "rowsBuilt": 10000,
+      "rounds": 12
+    }
+  },
+  "chain of 3 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 3,
+      "rowsBuilt": 3,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 3,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 2003,
+      "rowsBuilt": 3,
+      "rounds": 3
+    }
+  },
+  "chain of 6 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 6,
+      "quadsRead": 6,
+      "rowsBuilt": 6,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 18001,
+      "rowsBuilt": 6,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 9,
+      "quadsRead": 9006,
+      "rowsBuilt": 6,
+      "rounds": 8
+    }
+  },
+  "tree of 9 from one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 7,
+      "quadsRead": 7,
+      "rowsBuilt": 9,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 9,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 9,
+      "quadsRead": 4007,
+      "rowsBuilt": 9,
+      "rounds": 6
+    }
+  },
+  "chain of 4, all long": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 24000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 24000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 24000,
+      "rounds": 6
+    }
+  },
+  "chain, short end last": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 201,
+      "quadsRead": 300,
+      "rowsBuilt": 300,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 2300,
+      "rowsBuilt": 300,
+      "rounds": 3
+    }
+  },
+  "star with one short": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 401,
+      "quadsRead": 500,
+      "rowsBuilt": 500,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 5,
+      "quadsRead": 24100,
+      "rowsBuilt": 500,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 9,
+      "quadsRead": 4500,
+      "rowsBuilt": 500,
+      "rounds": 2
+    }
+  },
+  "star of short ones": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 103,
+      "quadsRead": 1000,
+      "rowsBuilt": 400,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 6900,
+      "rowsBuilt": 600,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 2000,
+      "rowsBuilt": 400,
+      "rounds": 2
+    }
+  },
+  "star, all long": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 18000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 18000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 18000,
+      "rowsBuilt": 18000,
+      "rounds": 6
+    }
+  },
+  "self-join": {
+    "answers": 6000,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 6000,
+      "rowsBuilt": 12000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 6000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 1,
+      "quadsRead": 6000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    }
+  },
+  "cycle of 3": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    }
+  },
+  "cycle of 4, one short": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 1169,
+      "quadsRead": 1468,
+      "rowsBuilt": 348,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12300,
+      "rowsBuilt": 1200,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 7,
+      "quadsRead": 3500,
+      "rowsBuilt": 332,
+      "rounds": 4
+    }
+  },
+  "hub objects": {
+    "answers": 4000,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 10002,
+      "rowsBuilt": 8002,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12002,
+      "rowsBuilt": 8002,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 12002,
+      "rowsBuilt": 8002,
+      "rounds": 6
+    }
+  },
+  "two starts": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 4,
+      "rowsBuilt": 4,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6002,
+      "rowsBuilt": 4,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 1004,
+      "rowsBuilt": 4,
+      "rounds": 2
+    }
+  },
+  "any predicate": {
+    "answers": 12,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 14,
+      "rowsBuilt": 14,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 24907,
+      "rowsBuilt": 14,
+      "rounds": 25
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1014,
+      "rowsBuilt": 14,
+      "rounds": 2
+    }
+  },
+  "one variable twice": {
+    "answers": 0,
+    "memory": {
+      "storeReads": 301,
+      "quadsRead": 600,
+      "rowsBuilt": 0,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6300,
+      "rowsBuilt": 0,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1600,
+      "rowsBuilt": 0,
+      "rounds": 2
+    }
+  },
+  "OPTIONAL after one": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12002,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12002,
+      "rounds": 7
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 12001,
+      "rowsBuilt": 12002,
+      "rounds": 7
+    }
+  },
+  "OPTIONAL after some": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 103,
+      "quadsRead": 12200,
+      "rowsBuilt": 12300,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 18100,
+      "rowsBuilt": 12300,
+      "rounds": 12
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 13200,
+      "rowsBuilt": 12300,
+      "rounds": 8
+    }
+  },
+  "EXISTS": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 102,
+      "quadsRead": 25105,
+      "rowsBuilt": 400,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 400,
+      "rounds": 31
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 26105,
+      "rowsBuilt": 400,
+      "rounds": 27
+    }
+  },
+  "EXISTS on a fixed subject": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 102,
+      "quadsRead": 25105,
+      "rowsBuilt": 300,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6101,
+      "rowsBuilt": 300,
+      "rounds": 7
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 1201,
+      "rowsBuilt": 300,
+      "rounds": 3
+    }
+  },
+  "NOT EXISTS": {
+    "answers": 86,
+    "memory": {
+      "storeReads": 102,
+      "quadsRead": 25105,
+      "rowsBuilt": 214,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 6400,
+      "rowsBuilt": 214,
+      "rounds": 7
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 1500,
+      "rowsBuilt": 214,
+      "rounds": 3
+    }
+  },
+  "MINUS": {
+    "answers": 67,
+    "memory": {
+      "storeReads": 402,
+      "quadsRead": 800,
+      "rowsBuilt": 800,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 12400,
+      "rowsBuilt": 800,
+      "rounds": 12
+    },
+    "lookup": {
+      "storeReads": 6,
+      "quadsRead": 2800,
+      "rowsBuilt": 800,
+      "rounds": 4
+    }
+  },
+  "UNION": {
+    "answers": 160,
+    "memory": {
+      "storeReads": 162,
+      "quadsRead": 320,
+      "rowsBuilt": 480,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 12160,
+      "rowsBuilt": 480,
+      "rounds": 12
+    },
+    "lookup": {
+      "storeReads": 6,
+      "quadsRead": 2320,
+      "rowsBuilt": 480,
+      "rounds": 4
+    }
+  },
+  "VALUES": {
+    "answers": 3,
+    "memory": {
+      "storeReads": 6,
+      "quadsRead": 6,
+      "rowsBuilt": 9,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 9,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 2006,
+      "rowsBuilt": 9,
+      "rounds": 3
+    }
+  },
+  "VALUES with UNDEF": {
+    "answers": 2,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 6,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 6,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 6,
+      "rounds": 6
+    }
+  },
+  "subquery": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 201,
+      "quadsRead": 300,
+      "rowsBuilt": 500,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 500,
+      "rounds": 7
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 2300,
+      "rowsBuilt": 500,
+      "rounds": 4
+    }
+  },
+  "path beside a join": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 12300,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 12300,
+      "rounds": 32
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 31005,
+      "rowsBuilt": 12300,
+      "rounds": 32
+    }
+  },
+  "path from one": {
+    "answers": 60,
+    "memory": {
+      "storeReads": 61,
+      "quadsRead": 61,
+      "rowsBuilt": 121,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 61,
+      "quadsRead": 61,
+      "rowsBuilt": 121,
+      "rounds": 61
+    },
+    "lookup": {
+      "storeReads": 61,
+      "quadsRead": 61,
+      "rowsBuilt": 121,
+      "rounds": 61
+    }
+  },
+  "path to a known end": {
+    "answers": 5040,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 26
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 25005,
+      "rowsBuilt": 307540,
+      "rounds": 26
+    }
+  },
+  "path from a known start": {
+    "answers": 2,
+    "memory": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 25
+    },
+    "lookup": {
+      "storeReads": 1,
+      "quadsRead": 24905,
+      "rowsBuilt": 12003,
+      "rounds": 25
+    }
+  },
+  "LIMIT 10, all long": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    }
+  },
+  "LIMIT 10, one short": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 101,
+      "quadsRead": 200,
+      "rowsBuilt": 200,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1200,
+      "rowsBuilt": 200,
+      "rounds": 2
+    }
+  },
+  "ORDER BY and LIMIT": {
+    "answers": 10,
+    "memory": {
+      "storeReads": 101,
+      "quadsRead": 200,
+      "rowsBuilt": 200,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 6100,
+      "rowsBuilt": 200,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 1200,
+      "rowsBuilt": 200,
+      "rounds": 2
+    }
+  },
+  "count per group": {
+    "answers": 2002,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 12000,
+      "rowsBuilt": 12000,
+      "rounds": 6
+    }
+  },
+  "ASK": {
+    "answers": 1,
+    "memory": {
+      "storeReads": 201,
+      "quadsRead": 300,
+      "rowsBuilt": 300,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 12100,
+      "rowsBuilt": 300,
+      "rounds": 6
+    },
+    "lookup": {
+      "storeReads": 5,
+      "quadsRead": 2300,
+      "rowsBuilt": 300,
+      "rounds": 3
+    }
+  }
+}

@@ -15,7 +15,7 @@ exports of `src/mod.ts`) is at the end of this page.
 ```typescript
 // src/sparql-engine-interface.ts
 export interface SparqlEngineInterface {
-  explain?(request: SparqlRequest): Promise<QueryPlan>;
+  explain?(request: ExplainRequest): Promise<QueryPlan>;
   execute(request: SparqlRequest): Promise<SparqlResponse>;
 }
 
@@ -26,13 +26,22 @@ export interface SparqlRequest {
   maxRows?: number; // most rows evaluation may produce (no limit by default)
   signal?: AbortSignal; // aborts the request; execute() rejects with the signal's reason
 }
+
+export interface ExplainRequest extends SparqlRequest {
+  analyze?: boolean; // run the query and add what it did to the plan
+}
 ```
 
 `WazooSparqlEngine.explain(request)` returns a JSON-compatible `QueryPlan`.
 The interface makes this method optional so existing adapters still work.
 Only read queries are accepted. The plan lists scans in WHERE evaluation order,
 including nested groups and subqueries. It excludes final result construction
-and synchronous EXISTS probes. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
+and synchronous EXISTS probes. Scans and warnings inside `GRAPH` have the graph's
+name in `graph`. With `analyze: true` it runs the whole query, and
+adds `rows` to each pattern and `work` to the plan: `storeReads`, `quadsRead`
+and `rowsBuilt` of the request, `EXISTS` included. Then `matches` counts only what
+was read of a pattern, which can be what was looked up, and is `null` for a pattern
+that was not read. See [Explaining queries](https://github.com/wazootech/sparql-engine/blob/main/README.md#explaining-queries).
 
 `execute()` runs a request. It parses the request, dispatches queries to
 `SparqlEvaluator.evaluateQuery()` and updates to
@@ -170,7 +179,7 @@ export interface WazooSparqlEngineOptions {
   reorderPatterns?: boolean; // default true: dynamic join ordering
   functions?: IriFunctionMap; // optional: custom IRI function registry
   compilePattern?: PatternCompiler; // default: JavaScript regular expressions
-  estimator?: JoinCostEstimator; // default: baseline greedy formula
+  estimator?: JoinCostEstimator; // default: the engine's own planner
 }
 ```
 
@@ -181,8 +190,8 @@ direct `addQuad`/`removeQuad` calls to one atomic transaction per request.
 [Custom functions & operators](#4-custom-functions--operators). `compilePattern`
 supplies the matcher behind `REGEX` and `REPLACE`, to choose the pattern syntax or
 how long a match may take. `estimator`
-swaps the join-cost model behind the greedy reorderer (the default is the
-baseline greedy formula); see [Join-cost estimator](#5-join-cost-estimator).
+replaces the join planner with one that asks it for costs (the default is the
+engine's own planner); see [Join-cost estimator](#5-join-cost-estimator).
 
 ## Supported SPARQL surface
 
@@ -433,9 +442,10 @@ update operation types) lives in `ExpressionEvaluator.evaluateOperation()` /
 
 ### 5. Join-cost estimator
 
-The greedy BGP reorderer (`evaluateWithReordering`) picks the next
-pattern to join by estimated cost. That estimate comes from an injectable
-`JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
+By default the engine plans joins from the values it has read (see
+[Stage 3](./02-architecture.md)). With a custom estimator,
+`evaluateWithReordering` picks the next pattern to join by estimated cost instead.
+That cost comes from an injectable `JoinCostEstimator` (`src/planner/join-cost-estimator.ts`):
 
 ```typescript
 export interface JoinCostEstimator {
@@ -447,7 +457,8 @@ export interface JoinCostEstimator {
 }
 ```
 
-The default is `BaselineJoinCostEstimator` — the shipped greedy formula: no
+`BaselineJoinCostEstimator` is the default, and selects the engine's own planner.
+Its formula is there for estimators that build on it: no
 bound pattern variable costs `bindings.length × candidates.length`; a bound
 pattern variable costs `bindings.length × average bucket size`
 (`candidates.length ÷ distinct values`, bounded below by 1), using the bound
@@ -460,16 +471,11 @@ scan), the current bindings, and the pattern's optional `PatternStats` — and
 nothing else: no store access. It must be pure and deterministic. Crucially, the
 estimate affects **only join order, never results** (SPARQL 1.1 §18.2.2: joins
 commute, so every order yields the same solution multiset); the W3C differential
-gate is the guard. With the default estimator, small BGPs get the globally
-optimal order from the DP join-order search (`searchBestJoinOrder`, piece 3,
-issue #130), which optimizes exactly this cost model over the pattern
-statistics; an injected custom estimator keeps the greedy loop.
+gate is the guard.
 
 ### 5a. Statistics source
 
-The greedy loop's bucket-size arithmetic is only as good as its distinct-value
-counts. `BaselineJoinCostEstimator` therefore takes per-pattern statistics
-(planner piece 2, issue #129) from `PatternStatistics`
+A custom estimator gets per-pattern statistics (planner piece 2, issue #129) from `PatternStatistics`
 (`src/planner/pattern-statistics.ts`), the per-query statistics source:
 
 ```typescript
@@ -506,35 +512,42 @@ pattern's stats in this order:
 Because stats only ever influence join **order** — never results — a store
 providing `estimateStats` (or not) is fully transparent to query output.
 
-## How a store is read for known subjects
+## How a store is read for joins
 
-`OPTIONAL`, `UNION` and nested `{ }` groups are evaluated on their own and then
-joined with the solutions before them. When all of those bind the subject of a
-pattern, and to at most 128 subjects, the engine makes one `match()` for each
-subject instead of one for any subject:
+By default, a block of patterns makes one `match()` for each pattern, with its
+constants, and joins the results in memory. A store can offer to look up terms with
+an optional method (`MatchAnyHook` in `src/store/match-any-hook.ts`):
 
-```sparql
-SELECT ?item ?name WHERE {
-  ?item schema:isPartOf <urn:list:1> .
-  OPTIONAL { ?item schema:name ?name }  # one match() per item
-}
+```ts
+matchAny?(
+  subjects: Term[] | null,
+  predicate: Term | null,
+  objects: Term[] | null,
+  graph: Term | null,
+): Stream<Quad> | null;
 ```
 
-The facts read then depend on the list, and not on every `schema:name` in the
-store. The rows are the same. In these cases a pattern is still read for any
-subject:
+It is `match()` with a list of subjects and of objects, where `null` stands for any.
+The engine uses it for a pattern with 1,000 quads or more, once other patterns leave
+at most 5,000 terms for its subject or object.
 
-- There are more than 128 subjects, or the request has made 2,000 such reads.
-  On D1 each is at least one query.
-- A solution leaves the subject unbound, or binds it to a triple term.
-- The pattern is a property path, or its object is a triple term.
-- The pattern is in `MINUS`, `GRAPH` or a subquery inside the `OPTIONAL`. An
-  `OPTIONAL` inside `GRAPH` does benefit.
-- The store's [`readsNarrowly()`](#how-a-store-is-read-for-exists) gives `false`.
+- **What it gets:** each term once, never an empty list or a literal as a subject.
+  At most one list has several terms.
+- **What it returns:** every quad that matches, once. It may add quads that don't
+  match, or are in another graph, since the engine checks each.
+- **`null`:** the store would rather have the whole pattern read with `match()`.
+- **`pause()` and `resume()`:** to learn whether a pattern is long, the engine pauses
+  its stream at 1,000 quads, and may resume it later. A store that reads in pages
+  should ask for no further page while it is paused. The engine closes a stream
+  without these methods, and reads the pattern again if it needs all of it.
+- **`destroy()`:** the engine closes every stream that it doesn't read to its end. A
+  store should then stop reading.
+- **At the same time:** the engine opens several streams together, and does not
+  wait for one before it asks for the next.
 
-Each of these reads is a round trip on a remote store, so a query with many
-`OPTIONAL`s sends many. To send one per subject, read all fields with one
-pattern: `OPTIONAL { ?item ?field ?value FILTER(?field IN (...)) }`.
+A database should answer in a few queries, not in one for each term. The method
+changes what is read, not the results. `MemoryStore` needs none, as the engine looks
+terms up in its indexes directly. The native build does not look for the method.
 
 ## How a store is read for EXISTS
 
@@ -559,11 +572,7 @@ The answer does not change the results, with one exception: in a request with
 dataset, the full read for `false` can exceed them where narrow reads would not,
 and the request then fails.
 
-The same answer decides how [known subjects](#how-a-store-is-read-for-known-subjects)
-are read: with `false`, each pattern is one `match()` for any subject.
-
-The engine asks only when an `EXISTS` has something left to read, or before the
-first read for known subjects. It
+The engine asks only when an `EXISTS` has something left to read, and first. It
 asks at most once per query, and once per operation of an update. For a store
 with a `version` it keeps the answer, like the reads, until the version changes.
 An update of several operations reads the store through `PendingChangesStore`,
@@ -596,7 +605,7 @@ handling or differential testing:
 ## Public export inventory (from the exports of `src/mod.ts`)
 
 Types:
-`QueryPlan`, `PlannedPattern`, `PlanWarning` (`src/planner/query-plan.ts`),
+`QueryPlan`, `PlannedPattern`, `PlanWarning`, `QueryWork` (`src/planner/query-plan.ts`),
 [`SparqlEngineInterface`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlRequest`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
 [`SparqlResponse`](https://github.com/wazootech/sparql-engine/blob/main/src/sparql-engine-interface.ts),
@@ -611,7 +620,7 @@ Types:
 [`IriFunctionMap`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/expression-evaluator.ts),
 [`JoinCostEstimator`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-cost-estimator.ts),
 [`PatternStats`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts),
-[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
+[`StoreStatisticsHook`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/pattern-stats-types.ts), `MatchAnyHook`, `ReadsNarrowlyHook`, [`EstimatedJoinState`](https://github.com/wazootech/sparql-engine/blob/main/src/planner/join-order-search.ts),
 [`CanonicalTerm`](https://github.com/wazootech/sparql-engine/blob/main/src/term/canonical.ts),
 [`TurtleFormat`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts),
 [`TurtleWriterOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/serialize/turtle-writer.ts).

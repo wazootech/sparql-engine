@@ -1,32 +1,24 @@
-import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource } from "@/parser/rdf-terms.ts";
 import type { Triple } from "@/parser/sparql-parser.ts";
 import type { QuadIndex } from "@/quad-store.ts";
 import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
-import {
-  type KnownSubjects,
-  subjectsToRead,
-} from "@/evaluator/known-subjects.ts";
 import { scanEntries } from "@/evaluator/scan-entries.ts";
 import { joinTriplePattern } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import {
-  BaselineJoinCostEstimator,
-  estimateBaselineJoinCost,
-  patternVariableName,
-} from "@/planner/join-cost-estimator.ts";
+import { joinInBestOrder } from "@/evaluator/join-in-best-order.ts";
+import { nextPattern } from "@/evaluator/next-pattern.ts";
+import { canLookUp } from "@/evaluator/pattern-start.ts";
+import { readWithLookups } from "@/evaluator/read-with-lookups.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
-import {
-  boundVariables,
-  DP_MAX_PATTERNS,
-  searchBestJoinOrder,
-} from "@/planner/join-order-search.ts";
 import { PlanGroup } from "@/planner/query-plan.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
 
 /**
- * evaluateWithReordering scans every pattern once, then greedily joins the
- * pattern with the lowest estimated cost against the current bindings. The
- * estimate needs the full current result set, so each join materializes
+ * evaluateWithReordering scans every pattern once, then joins them in the order
+ * that joinInBestOrder plans, or that a custom estimator picks step by step. If the
+ * store can look up terms and a pattern is long, readWithLookups reads only the
+ * part of it that can join. Both need the full current result set, so each join
+ * materializes
  * here (the reordered path stays eager; the lazy chain applies to the
  * written-order path).
  * (Prior art: greedy selectivity-based BGP reordering and cost-based
@@ -42,94 +34,44 @@ export async function evaluateWithReordering(
   prebuiltIndex: QuadIndex | null,
   stats: PatternStatistics,
   limits?: ExecutionLimits,
-  known: KnownSubjects | null = null,
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
-  const subjects: (RdfTerm[] | null)[] = [];
-  for (const pattern of triplePatterns) {
-    subjects.push(await subjectsToRead(state, pattern, known, limits));
+  if (state.estimator.estimatorKind === "baseline") {
+    // A plan lists the full size of every pattern, so explain reads them all.
+    // With `analyze` it does what execute does.
+    const lookUp =
+      (limits?.plan === undefined || limits.plan.work !== undefined) &&
+      canLookUp(store);
+    const long = state.longPattern;
+    const entries = lookUp
+      ? await readWithLookups(store, triplePatterns, bindings, long, limits)
+      : await scanEntries(store, triplePatterns, limits);
+    return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
   }
-  const remaining = await scanEntries(store, triplePatterns, limits, subjects);
-  // Resolve each pattern's statistics once for this BGP (cached by the
-  // per-query source by pattern signature), never inside the join loop.
+  const remaining = await scanEntries(store, triplePatterns, limits);
+  // A custom estimator is asked for the cost of each next join.
   const perEntryStats = await Promise.all(
     remaining.map((entry) => stats.statsFor(store, entry)),
   );
-
   let result: TermBinding[] = bindings;
-  // The default estimator's costs are exactly the join-order search's
-  // estimated model (planner piece 3, issue #130), so for small BGPs a
-  // subset DP replaces the greedy stepwise choice with the globally
-  // optimal order under that model. An injected custom estimator keeps
-  // the greedy loop, which consults it per step with the real bindings.
-  // A kind-tagged estimator narrows to its concrete class via the tag (the
-  // estimatorKind field is the source of truth), so the DP path and the
-  // greedy baseline path both call through a declared type instead of a
-  // dynamic class cast/protocol fallback (issue #247).
-  const baselineEstimator =
-    state.estimator.estimatorKind === "baseline"
-      ? (state.estimator as BaselineJoinCostEstimator)
-      : null;
-  if (baselineEstimator !== null && remaining.length <= DP_MAX_PATTERNS) {
-    const order = searchBestJoinOrder(remaining, perEntryStats, {
-      card: result.length,
-      bound: boundVariables(result),
-    });
-    if (order !== null) {
-      for (const index of order) {
-        limits?.check();
-        group?.scan(remaining[index], perEntryStats[index]);
-        if (limits?.planOnly) continue;
-        result = joinTriplePattern(
-          result,
-          remaining[index],
-          prebuiltIndex,
-          null,
-          limits,
-        );
-      }
-      return result;
-    }
-  }
   while (remaining.length > 0) {
     // Per-join cancellation checkpoint (issue #122): the greedy reorder
     // loop checks once per joined pattern.
     limits?.check();
-    let bestIndex = 0;
-    let bestCost = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < remaining.length; index++) {
-      const pattern = remaining[index];
-      limits?.countWork(result.length);
-      const cost =
-        baselineEstimator !== null
-          ? estimateBaselineJoinCost(
-              patternVariableName(pattern.subject),
-              patternVariableName(pattern.predicate),
-              patternVariableName(pattern.object),
-              pattern.candidates.length,
-              result,
-              perEntryStats[index],
-            )
-          : state.estimator.estimateJoinCost(
-              // Custom estimator: the interface call is statically dispatched
-              // once the baseline arm is excluded by the kind tag.
-              patternVariableName(pattern.subject),
-              patternVariableName(pattern.predicate),
-              patternVariableName(pattern.object),
-              pattern.candidates.length,
-              result.length,
-              perEntryStats[index],
-            );
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestIndex = index;
-      }
-    }
+    const bestIndex = nextPattern(
+      remaining,
+      perEntryStats,
+      result.length,
+      state.estimator,
+      limits,
+    );
     const [chosen] = remaining.splice(bestIndex, 1);
+    perEntryStats.splice(bestIndex, 1);
     // Look up the chosen scan by signature after the greedy list shrinks.
     group?.scan(chosen, await stats.statsFor(store, chosen));
     if (limits?.planOnly && remaining.length === 0) break;
     result = joinTriplePattern(result, chosen, prebuiltIndex, null, limits);
+    group?.joined(result.length);
   }
   return result;
 }

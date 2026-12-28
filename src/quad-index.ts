@@ -53,6 +53,24 @@ function indexQuads(
   return buckets;
 }
 
+/** bucketsBy returns the quads by their term at a position, indexing it once. */
+export function bucketsBy(
+  index: QuadIndex,
+  position: "subject" | "predicate" | "object",
+  limits?: ExecutionLimits,
+): Map<string, RdfQuad[]> {
+  if (position === "subject") {
+    index.bySubject ??= indexQuads(index.quads, (q) => q.subject, limits);
+    return index.bySubject;
+  }
+  if (position === "predicate") {
+    index.byPredicate ??= indexQuads(index.quads, (q) => q.predicate, limits);
+    return index.byPredicate;
+  }
+  index.byObject ??= indexQuads(index.quads, (q) => q.object, limits);
+  return index.byObject;
+}
+
 /** PROBE_WORK is the work of building a short key and looking for it. */
 const PROBE_WORK = 32;
 
@@ -119,20 +137,20 @@ export function smallestBucket(
   const options: RdfQuad[][] = [];
   // Nothing matches once one position has no quads, so the others need no key.
   if (subject !== null) {
-    index.bySubject ??= indexQuads(index.quads, (q) => q.subject, limits);
-    if (!addBucket(options, index.bySubject, subject, limits)) {
+    const buckets = bucketsBy(index, "subject", limits);
+    if (!addBucket(options, buckets, subject, limits)) {
       return [];
     }
   }
   if (object !== null) {
-    index.byObject ??= indexQuads(index.quads, (q) => q.object, limits);
-    if (!addBucket(options, index.byObject, object, limits)) {
+    const buckets = bucketsBy(index, "object", limits);
+    if (!addBucket(options, buckets, object, limits)) {
       return [];
     }
   }
   if (predicate !== null) {
-    index.byPredicate ??= indexQuads(index.quads, (q) => q.predicate, limits);
-    if (!addBucket(options, index.byPredicate, predicate, limits)) {
+    const buckets = bucketsBy(index, "predicate", limits);
+    if (!addBucket(options, buckets, predicate, limits)) {
       return [];
     }
   }

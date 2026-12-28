@@ -40,6 +40,28 @@ Run local checks before staging:
 bun run ci
 ```
 
+## Changing joins, store reads or planning
+
+Fixes here have often moved a cost instead of removing it. Before you start:
+
+1. Read [`docs/decisions.md`](docs/decisions.md), and `git log` of the files you
+   will change.
+1. Write in the issue or pull request what should get better, by how much, and
+   what could get worse.
+1. If no scorecard case shows the problem, add one first, in its own commit, so
+   that the change shows in the numbers. A new kind of store read, such as an
+   optional store method, needs its own store in `bench/scorecard.ts`.
+
+Then:
+
+- `bun run scorecard` must show no `worse` line. If one is worth it, a person has
+  to accept it: name it in the pull request with the reason, then run
+  `bun run scorecard --write`. Never change a case to make a change pass.
+- A bad case that a review finds becomes a scorecard case.
+- After two reviews that ask for changes to the approach, stop patching. Write
+  down what failed, and choose the next design before writing code.
+- Add an entry to `docs/decisions.md`, also for what didn't work.
+
 ## Toolchain (Bun)
 
 The toolchain is Bun (cutover tracked in wazootech/workspace#50), and the code

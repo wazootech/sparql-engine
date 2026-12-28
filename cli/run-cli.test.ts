@@ -172,6 +172,13 @@ function cliCases(directory: string): CliCase[] {
           " <http://example.org/nope>+ ?who }",
       ),
     },
+    {
+      name: "property path between two blank nodes",
+      args: select(
+        "SELECT DISTINCT * WHERE { _:x <http://example.org/knows>+ [] ." +
+          " _:x <http://example.org/knows>? ?who }",
+      ),
+    },
     { name: "--help prints usage", args: ["--help"] },
     { name: "no arguments is a usage error", args: [] },
     { name: "--query without a value is a usage error", args: ["--query"] },

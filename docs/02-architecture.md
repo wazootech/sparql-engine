@@ -193,8 +193,8 @@ raw bindings
 ## Stage 3 — Optimize (join ordering)
 
 Pattern reordering is **on by default** (`reorderPatterns: true`) and is the
-engine's optimizer. It is a _dynamic_ statistics-driven planner (subset DP for
-small BGPs, greedy fallback), not a static rewrite:
+engine's optimizer. It is a _dynamic_ planner that works from the data it has read
+and plans again after each join, not a static rewrite:
 
 1. `joinBgp()` (`join-bgp.ts`) expands reified patterns and, when the block
    has more than one pattern and no property paths, calls
@@ -202,44 +202,33 @@ small BGPs, greedy fallback), not a static rewrite:
 2. `evaluateWithReordering()` (`evaluate-with-reordering.ts`) scans **every** pattern exactly once up front via
    [`scanEntry()`](https://github.com/wazootech/sparql-engine/blob/main/src/evaluator/join.ts)
    — so the planner uses the pattern's _true_ store cardinality
-   (`entry.candidates.length`), never a heuristic estimate.
-3. Before the loop, each pattern's statistics are resolved once from the
-   per-query `PatternStatistics` source (`src/planner/pattern-statistics.ts`,
-   issue #129) and cached by pattern signature: a store exposing
-   `estimateStats(pattern)` supplies its own numbers (the `countQuads`
-   capability pattern, decision #12), and otherwise the same shape is derived
-   from the pattern's already-scanned candidates — exact cardinality plus a
-   distinct-value pass capped at `DISTINCT_SAMPLE_CAP`, so large stores never
-   pay an unbounded counting pass. Named-graph scopes always use the scoped
-   candidate derivation (the hook cannot see the scope).
-
-4. With the default estimator, small BGPs (≤ `DP_MAX_PATTERNS`, issue #130) skip
-   the greedy loop: `searchBestJoinOrder` (`src/planner/join-order-search.ts`)
-   runs a subset DP over the 2^n join orders — each state carries the cheapest
-   plan's estimated output cardinality and bound-variable set, and appending a
-   pattern costs the same formula the estimator uses. The DP is a plan search
-   only (it never materializes bindings), so it changes only which order the
-   joins run in, and it is globally optimal under the estimated model where
-   greedy is only stepwise-optimal — greedy can pick a locally cheap join that
-   doubles the cross product later. Larger
-   BGPs, and any injected custom `JoinCostEstimator` (whose costs the DP cannot
-   assume), keep the greedy loop.
-5. The chosen order executes through the normal eager join loop
-   (`joinTriplePattern` per step, materializing the current result set). The
-   per-step estimate comes from the injectable `JoinCostEstimator`
-   (`src/planner/join-cost-estimator.ts`; default `BaselineJoinCostEstimator`,
-   wired via `WazooSparqlEngineOptions.estimator`), which receives each
-   pattern's statistics:
-
-- no pattern variable bound → `bindings.length × candidates.length`;
-- a pattern variable bound in the incoming solutions → the positional index is
-  probed, costing `bindings.length × average bucket size`
-  (`candidates.length ÷ distinct values` — the store's per-variable distinct
-  count when the statistics source supplies it, the bound values' distinct count
-  otherwise).
+   (`entry.candidates.length`), never a heuristic estimate. The exception is a
+   block with a long pattern in a store that can look up terms: see
+   [Lookups for long patterns](#lookups-for-long-patterns).
+3. `joinInBestOrder()` (`join-in-best-order.ts`) splits the patterns into groups
+   that share no variable (`src/planner/pattern-groups.ts`), as their rows multiply
+   in any order. Each group is joined apart (`group-join.ts`). The group with the
+   fewest rows built after its next join goes on, and one without rows ends the join. The groups are combined
+   at the end.
+4. `JoinSizes` (`src/planner/join-sizes.ts`) estimates the rows of a join from how
+   often each value occurs in each pattern. For one shared variable that is exact,
+   also when a few values have most of the quads. Several variables count as
+   independent. The counts come from the index that the join probes
+   (`src/quad-index.ts`).
+5. `nextJoins()` (`src/planner/plan-joins.ts`) first takes connected patterns that
+   add no rows. Otherwise it searches orders for the next eight joins, and keeps the
+   16 best sets of patterns at each length. After each join the rest is planned again
+   from the real rows, as no estimate can see how variables depend on each other.
+   `explain` without `analyze` joins nothing, so it shows the order that the
+   estimates alone give.
+6. An injected custom `JoinCostEstimator` (`WazooSparqlEngineOptions.estimator`)
+   is asked for the cost of each next join instead (`nextPattern`,
+   `src/evaluator/next-pattern.ts`). It gets each pattern's `PatternStatistics`
+   (`src/planner/pattern-statistics.ts`), from the store's `estimateStats(pattern)`
+   if it has one, or else from the pattern's quads.
 
 The estimate affects only join order, never results (SPARQL §18.2.2 — joins
-commute), so both an estimator swap and the DP are guarded by the W3C
+commute), so both an estimator swap and the search are guarded by the W3C
 differential gate.
 
 ### Worked example: the `reorder-chain` benchmark
@@ -257,8 +246,7 @@ SELECT ?s ?grand ?n WHERE {
 ```
 
 On the 400-person ring dataset, every scan yields 400 candidates and the initial
-bindings are empty — the greedy loop breaks the first tie (all costs 0) by
-picking the first pattern, so both plans start with P1. The choice happens at
+bindings are empty, so all patterns tie and both plans start with P1. The choice happens at
 step 2:
 
 | Step | Written order (P1 → P2 → P3)                        | Reordered (P1 → P3 → P2)                           |
@@ -271,13 +259,58 @@ step 2:
 At step 2 the written order joins the `name` pattern, where neither variable is
 bound yet, so every one of the 400 bindings must iterate all 400 `name`
 candidates — a 400×400 intermediate. The planner instead picks the `knows`
-pattern whose `?friend` variable **is** bound in the incoming solutions: the
-positional index is probed, costing `bindings.length × average bucket size` =
-400 × (400 ÷ 400) = 400. The 400×400 intermediate never materializes; total work
+pattern whose `?friend` variable **is** bound in the incoming solutions: each of
+the 400 values occurs once there, so the join gives 400 rows. The 400×400 intermediate never materializes; total work
 drops from ~160,800 to ~1,200 quad iterations — the reordering win the
 `reorder-chain` benchmark group measures. Setting `reorderPatterns: false` in
 [`WazooSparqlEngineOptions`](https://github.com/wazootech/sparql-engine/blob/main/src/wazoo-sparql-engine.ts)
 preserves written order exactly.
+
+### Lookups for long patterns
+
+A join that needs a few facts should not read every fact that a pattern matches.
+`MemoryStore` can look up terms, and so can a store with the optional
+[`matchAny()`](03-api-contracts.md#how-a-store-is-read-for-joins). For those:
+
+1. `startPatterns()` (`pattern-start.ts`) reads each pattern of the block up to
+   `LONG_PATTERN` quads, all at the same time. If all end before that, the steps
+   above join them. A longer read pauses there.
+1. `KnownTerms` (`known-terms.ts`) keeps the terms that each variable can still
+   have. Each pattern that was read rules some out. This builds no solutions, so it
+   can't multiply them.
+1. `readWithLookups()` (`read-with-lookups.ts`) then reads the rest. For each long
+   pattern it either looks up the quads with a known term as subject or object, or
+   lets the paused read go on by a page. It ends when every pattern is read, or one
+   has nothing left.
+1. The steps above join the whole block, with only the quads that were read.
+
+Which read comes next depends on the store:
+
+- **A `MemoryStore`** knows the size of each read, so `nextMemoryRead()`
+  (`next-read.ts`) takes the cheapest one, one after the other.
+- **Other stores** take a while to answer, so `readsTogether()`
+  (`reads-together.ts`) starts all reads that no other can make much shorter. The
+  quads that a pattern gave so far show how many a lookup would read again. If that
+  is half or more, the pattern is read on. `RunningReads` (`running-reads.ts`) keeps
+  the open reads, and the join plans again after each page of any of them. So no
+  read waits for one that it doesn't need. A pattern that could get terms from a
+  lookup waits for two pages at most, and then reads on whatever is running. A lookup
+  has no more terms than quads were read of the pattern, as a database can take a
+  request for each page of terms.
+
+`PatternSource` (`pattern-source.ts`) reads for all patterns with the same constants.
+It never asks for a term twice at the same position, and never starts a paused read
+again. So a join never reads more than three times the quads of its patterns: once
+by subject, once by object, and once in full. A stream without `pause()` is closed
+instead, which can add its first 1,000 quads for each pattern.
+
+The rows are the same, but can come in another order. `explain()` without
+`analyze`, a custom `JoinCostEstimator`, `reorderPatterns: false`, property paths and
+the `WHERE` of an update of several operations still read every pattern in full.
+
+The reads are not one point in time, not even of a `MemoryStore`. An update that runs
+at the same time can show in one pattern and not in another. See the note on `EXISTS`
+in [Stage 4](#stage-4--execute-storage-scans--joins).
 
 ## Stage 4 — Execute (storage scans & joins)
 
@@ -424,14 +457,6 @@ joins the pair set against the incoming bindings.
   implements that protocol with zero dependencies (flow mode on `data`, pull
   mode on `read`/`readable`, completion-only on bare `end`), keeping the package
   browser-friendly.
-- **Known subjects.** `OPTIONAL`, `UNION` and nested groups start from the empty
-  solution and are joined with the left side afterwards. `KnownSubjects`
-  (`src/evaluator/known-subjects.ts`) tells their patterns which subjects the left
-  side has, so that `scanEntry` reads only those when they are few. A right row
-  with another subject would be dropped by the join. That does not hold inside a
-  nested `OPTIONAL`, which keeps a left row when nothing matches: it only gets the
-  subjects of its own left side. See
-  [the contract](03-api-contracts.md#how-a-store-is-read-for-known-subjects).
 - **EXISTS snapshot.** Queries containing `EXISTS`/`NOT EXISTS` resolve a
   synchronous snapshot (`quads` +
   [`QuadIndex`](https://github.com/wazootech/sparql-engine/blob/main/src/quad-store.ts))
@@ -535,7 +560,7 @@ src/mod.ts  ── public exports ───────────────�
    │       │          ├── evaluator/describe-results.ts    resource descriptions
    │       │          ├── evaluator/bgp-evaluator.ts   pattern algebra + EXISTS
    │       │          │     ├── evaluator/join.ts      hash joins, paths, sync paths
-   │       │          │     ├── planner/join-order-search.ts    DP join order (issue #130)
+   │       │          │     ├── planner/plan-joins.ts           join order search
    │       │          │     ├── planner/join-cost-estimator.ts  cost model
    │       │          │     ├── planner/pattern-statistics.ts   statistics source
    │       │          │     ├── evaluator/expression-evaluator.ts  expressions/FILTER

@@ -92,7 +92,7 @@ function memoryQuadsOf(
 ): RdfQuad[] {
   limits?.countWork(SCAN_WORK + READ_WORK * memory.scanSize(s, p, o, g));
   const quads = memory.getQuads(s, p, o, g);
-  limits?.countBytes(16 * quads.length);
+  limits?.countIndexRead(quads.length);
   return quads;
 }
 
@@ -130,7 +130,7 @@ function memoryQuads(
 }
 
 /** resolveMatchGraph picks the graph argument for store.match / getQuads. */
-function resolveMatchGraph(
+export function resolveMatchGraph(
   store: RdfSource<RdfQuad>,
   g: RdfTerm | null,
 ): RdfTerm | null {

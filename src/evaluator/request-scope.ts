@@ -64,6 +64,9 @@ export function requestScope(request: SparqlRequest) {
       { once: true },
     );
   });
+  // A request can fail before the race starts, for example on a syntax error.
+  // Without a handler, Node.js then ends the process. The race still rejects.
+  abortPromise.catch(() => {});
   return {
     limits,
     abortPromise,

@@ -28,7 +28,7 @@ import { sameRdfTerm } from "@/term/mod.ts";
  * set), and the synchronous EXISTS hooks. The lazy BGP chain uses
  * joinTriplePatternLazy instead.
  *
- * sharedIndex supplies an already-built QuadIndex (the EXISTS hooks' drained
+ * prebuiltIndex supplies an already-built QuadIndex (the EXISTS hooks' drained
  * snapshot index) so the join probes it directly instead of rebuilding an
  * index over the candidates on every call — the EXISTS hooks join one
  * solution at a time, so a fresh build there would re-index the candidates
@@ -41,7 +41,7 @@ import { sameRdfTerm } from "@/term/mod.ts";
 export function joinTriplePattern(
   currentBindings: TermBinding[],
   entry: ScanEntry,
-  sharedIndex?: QuadIndex | null,
+  prebuiltIndex?: QuadIndex | null,
   graphScope?: RdfTerm | null,
   limits?: ExecutionLimits,
 ): TermBinding[] {
@@ -51,8 +51,6 @@ export function joinTriplePattern(
   if (entry.tripleTermObject) {
     return joinTripleTermObject(currentBindings, entry, limits);
   }
-  // The index holds the rows that the narrowed read left out.
-  const prebuiltIndex = entry.narrowed ? null : sharedIndex;
   const subject = entry.subject;
   const predicate = entry.predicate;
   const object = entry.object;
@@ -83,6 +81,12 @@ export function joinTriplePattern(
         ? buildQuadIndex(candidateQuads)
         : null;
 
+  // The candidates match the constants already; only a larger index needs them.
+  const own = quadIndex?.quads === candidateQuads;
+  const probeSubject = subjectIsVariable || !own;
+  const probePredicate = predicateIsVariable || !own;
+  const probeObject = objectIsVariable || !own;
+
   const nextBindings: TermBinding[] = [];
 
   for (
@@ -91,9 +95,11 @@ export function joinTriplePattern(
     bindingIndex++
   ) {
     const binding = currentBindings[bindingIndex];
-    const resolvedSubject = resolveTerm(subject, binding);
-    const resolvedPredicate = resolveTerm(predicate, binding);
-    const resolvedObject = resolveTerm(object, binding);
+    const resolvedSubject = probeSubject ? resolveTerm(subject, binding) : null;
+    const resolvedPredicate = probePredicate
+      ? resolveTerm(predicate, binding)
+      : null;
+    const resolvedObject = probeObject ? resolveTerm(object, binding) : null;
 
     const matchingQuads =
       quadIndex === null

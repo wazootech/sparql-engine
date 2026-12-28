@@ -182,17 +182,47 @@ candidate count (`matches`) and the estimated rows after joining it
 estimator chooses the order. Property paths report endpoint pairs and
 `estimatedRows: null`. Blocks containing paths keep their written order.
 
+`GRAPH ?g` scans its patterns once for each named graph. Entries and warnings
+from inside `GRAPH` name the graph in `graph`; others don't have that field.
+
 Check `warnings` for two common causes of slow queries.
 
-- `UNBOUND_PATTERN` means all three positions are variables. The scan reads
-  the whole active graph.
+- `UNBOUND_PATTERN` means no position has a fixed term to look up, only
+  variables, blank nodes such as `[]`, or a triple term as the object. The scan
+  reads the whole active graph.
 - `CROSS_JOIN` means the pattern shares no variables with earlier bindings
-  in its join group and does not reuse an earlier subject IRI.
+  in its join group and does not reuse an earlier subject IRI. A pattern without
+  variables doesn't count, unless it is a path that connects its two ends more
+  than once.
 
 An empty `warnings` list does not mean a query is cheap. For example,
 `?s <urn:name> ?n OPTIONAL { ?x <urn:tag> ?t }` can pair every name with
 every tag. The planner checks each group separately, so it won't flag
 that multiplication across the `OPTIONAL` boundary.
+
+To see what a query did, and not only what the planner expected, add
+`analyze: true`. This runs the whole query and returns its counts instead of
+its rows.
+
+```ts
+const { patterns, work } = await engine.explain({
+  query: "SELECT * WHERE { ?s <urn:name> ?name . ?s <urn:tag> ?tag }",
+  analyze: true,
+});
+```
+
+- Each pattern gets `rows`, the rows its group had after joining it. Compare it
+  with `estimatedRows`: a large difference means the planner guessed wrong. An
+  `OPTIONAL` or subquery is a group of its own.
+- `matches` counts only the quads that were read. For a long pattern, those can be
+  the ones that the engine looked up. It is `null` if the engine didn't have to read
+  the pattern, because another one had nothing left.
+- `work.storeReads` and `work.quadsRead` say how often the engine asked the
+  store, and how many quads it got. A database may read more rows than this.
+- `work.rowsBuilt` is what `maxRows` counts, so it is also the smallest
+  `maxRows` the query runs with, unless its texts or rows are very large.
+
+`work` covers the whole request, with `EXISTS`, which `patterns` leaves out.
 
 Explaining a query reads the store to count matches. Adaptive joins, OPTIONAL
 and subqueries can also evaluate intermediate bindings and custom functions.
@@ -699,7 +729,7 @@ bun run ci
 
 ## Query design notes
 
-Most performance work is the engine's job and happens automatically: greedy join
+Most performance work is the engine's job and happens automatically: join
 reordering, hash joins over shared variables, the positional store index, and
 the once-per-query EXISTS snapshot with indexed probes. The query shapes below
 are expensive **by semantics** — the cost is proportional to the result the
@@ -724,8 +754,11 @@ answer. Treat them as the operator's responsibility:
   scan O(bucket) instead of O(store), but the result materialization is
   inherent. Bind a selective subject, push FILTERs down, or use LIMIT — the
   engine evaluates everything before slicing, so a small LIMIT over a huge scan
-  still pays the scan (streaming is tracked as
-  [#74](https://github.com/wazootech/sparql-engine/issues/74)).
+  still pays the scan
+  ([#445](https://github.com/wazootech/sparql-engine/issues/445)).
+- **Long patterns in a store of your own.** A join reads each pattern in full,
+  unless the store can look up terms. `MemoryStore` can, and others can offer
+  [`matchAny()`](docs/03-api-contracts.md#how-a-store-is-read-for-joins).
 - **Correlated EXISTS over broad scopes.** EXISTS reads the patterns inside it
   once per query, narrowed only by the constants written there. If one has
   neither a constant subject nor a constant object, and is not the only one,

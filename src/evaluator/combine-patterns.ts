@@ -2,7 +2,6 @@ import type { Expression, Pattern } from "@/parser/sparql-parser.ts";
 import { expressionContainsExists } from "@/evaluator/expression-utils.ts";
 import { innerJoin, leftJoin, minus } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
-import { KnownSubjects } from "@/evaluator/known-subjects.ts";
 import {
   type BgpState,
   type GroupScope,
@@ -44,8 +43,6 @@ export async function combinePatterns(
         stats,
         baseIri,
         limits,
-        // Not the subjects known outside: this left side keeps unmatched rows.
-        new KnownSubjects(bindings, null),
       );
       const context = filters.some(expressionContainsExists)
         ? scopedExistsContext(state, store, snapshot, baseIri, limits)
@@ -74,7 +71,6 @@ export async function combinePatterns(
       // the multiset concatenation of the branches, naturally joined with
       // the incoming solutions — matching Join(P, Union(Q1, Q2)).
       const branchResults: TermBinding[][] = [];
-      const known = new KnownSubjects(bindings, scope.known);
       for (const branch of pattern.patterns) {
         branchResults.push(
           await evaluateGroup(
@@ -85,7 +81,6 @@ export async function combinePatterns(
             stats,
             baseIri,
             limits,
-            known,
           ),
         );
       }
@@ -104,7 +99,6 @@ export async function combinePatterns(
         stats,
         baseIri,
         limits,
-        new KnownSubjects(bindings, scope.known),
       );
       return innerJoin(
         bindings,

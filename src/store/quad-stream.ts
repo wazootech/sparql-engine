@@ -35,6 +35,7 @@ export class MemoryStream
   private _ended = false;
   private _flowing = false;
   private _readStarted = false;
+  private _paused = false;
   /** Index of the next quad. `quads.shift()` is slow for big arrays in V8. */
   private _next = 0;
 
@@ -54,6 +55,19 @@ export class MemoryStream
 
   public [Symbol.iterator](): Iterator<RdfQuad> {
     return this.quads.slice(this._next)[Symbol.iterator]();
+  }
+
+  /** pause stops flow mode after the current quad, until resume() is called. */
+  public pause(): this {
+    this._paused = true;
+    return this;
+  }
+
+  /** resume continues flow mode after pause(). */
+  public resume(): this {
+    this._paused = false;
+    if (this._flowing) this._startFlowing();
+    return this;
   }
 
   public destroy(error?: Error): void {
@@ -101,10 +115,7 @@ export class MemoryStream
   }
 
   private _take(): RdfQuad | undefined {
-    if (!this._hasNext()) return undefined;
-    const quad = this.quads[this._next];
-    this._next += 1;
-    return quad;
+    return this._hasNext() ? this.quads[this._next++] : undefined;
   }
 
   private _startFlowing(): void {
@@ -113,17 +124,17 @@ export class MemoryStream
   }
 
   private _drain(): void {
-    if (this._ended || !this._flowing) {
+    if (this._ended || !this._flowing || this._paused) {
       return;
     }
-    while (this.listenerCount("data") > 0) {
+    while (this.listenerCount("data") > 0 && !this._paused) {
       const quad = this._take();
       if (quad === undefined) {
         break;
       }
       this.emit("data", quad);
     }
-    if (!this._hasNext()) {
+    if (!this._hasNext() && !this._paused) {
       this._end();
     }
   }

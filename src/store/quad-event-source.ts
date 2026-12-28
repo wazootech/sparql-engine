@@ -11,3 +11,13 @@ export interface QuadEventSource {
   on(event: "end", listener: () => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
 }
+
+/**
+ * PausableSource is a stream that may have pause(), resume() and destroy(), as
+ * those of Node do. RDF/JS requires none of them.
+ */
+export type PausableSource = QuadEventSource & {
+  pause?: () => unknown;
+  resume?: () => unknown;
+  destroy?: () => unknown;
+};

@@ -219,6 +219,14 @@ random `VALUES` table, and compares the normalized results. It found
 
 ## EXISTS snapshot test
 
+`test/fuzz/join-lookups.test.ts` generates datasets and joins, and checks that
+looking terms up gives the rows of reading every pattern in full.
+`src/wazoo-sparql-engine-join-lookups.test.ts` lists the exact reads, and its `-cost`
+sibling checks that lookups never multiply the rows of a join. The `-rounds` sibling
+checks which reads run together, that no term is read twice, and that every paused
+read is closed. `src/evaluator/read-with-lookups.test.ts` checks how reads wait for
+each other. Set `JOIN_LOOKUP_RUNS` for more cases.
+
 `test/fuzz/exists-snapshot.test.ts` generates datasets and queries with `EXISTS`
 in every clause (`exists-arbitrary.ts`). It checks that a store with only
 `match()`, from which `EXISTS` reads just what its patterns need, gives the same
@@ -233,17 +241,6 @@ The two fuzz tests also run stores whose `readsNarrowly()` gives `false`, and
 the second one also runs the queries as updates of one or more operations.
 `src/wazoo-sparql-engine-reads-narrowly.test.ts` covers that method for queries,
 and `src/wazoo-sparql-engine-update-reads-narrowly.test.ts` for updates.
-
-## Known subjects test
-
-`test/fuzz/optional-reads.test.ts` generates datasets with blank nodes and named
-graphs, and queries with `OPTIONAL`, `UNION`, groups, `MINUS`, `GRAPH` and
-subqueries after solutions with duplicates and unbound variables
-(`optional-arbitrary.ts`). A store read for known subjects only must give the rows
-of one read for every subject, without reading more facts, and those of Oxigraph or
-Comunica. Set `OPTIONAL_FUZZ_RUNS` and `OPTIONAL_FUZZ_SEED` for a longer run.
-`src/wazoo-sparql-engine-known-subjects.test.ts` lists the exact reads of each
-query shape.
 
 ## Mutation testing (pilot)
 

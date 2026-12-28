@@ -24,7 +24,7 @@ export async function evaluatePattern(
   bindings: TermBinding[],
   scope: GroupScope,
 ): Promise<TermBinding[]> {
-  const { store, snapshot, stats, baseIri, limits, known } = scope;
+  const { store, snapshot, stats, baseIri, limits } = scope;
   switch (pattern.type) {
     case "bgp":
       return await joinBgp(
@@ -35,7 +35,6 @@ export async function evaluatePattern(
         snapshot,
         stats,
         limits,
-        known,
       );
     case "filter": {
       const context = expressionContainsExists(pattern.expression)
