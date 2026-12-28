@@ -227,6 +227,12 @@ checks which reads run together, that no term is read twice, and that every paus
 read is closed. `src/evaluator/read-with-lookups.test.ts` checks how reads wait for
 each other. Set `JOIN_LOOKUP_RUNS` for more cases.
 
+`test/fuzz/optional-reads.test.ts` does the same for `OPTIONAL`, `UNION`, groups,
+`MINUS` and `GRAPH` after known solutions (`optional-arbitrary.ts`), and also compares
+the rows with Oxigraph, or with Comunica where that differs. Set `OPTIONAL_FUZZ_RUNS`
+and `OPTIONAL_FUZZ_SEED` for a longer run.
+`src/wazoo-sparql-engine-solution-lookups.test.ts` lists the exact reads.
+
 `test/fuzz/exists-snapshot.test.ts` generates datasets and queries with `EXISTS`
 in every clause (`exists-arbitrary.ts`). It checks that a store with only
 `match()`, from which `EXISTS` reads just what its patterns need, gives the same

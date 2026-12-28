@@ -21,6 +21,28 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
+## 2026-12-27: look up the terms of the solutions before OPTIONAL and UNION
+
+In review ([#444](https://github.com/wazootech/sparql-engine/pull/444)), for
+[#439](https://github.com/wazootech/sparql-engine/issues/439). `OPTIONAL`, `UNION` and
+nested groups are evaluated on their own, so they read every fact of a long pattern.
+
+1. **One read for each known subject, up to 128.** Dropped: a list of 100 took 101 D1
+   queries instead of 3, also in small worlds.
+1. **Give the known terms to the lookups of #446.** Patterns under 1,000 quads read what
+   they read before. For a list of 100 among 95,000 names, local D1 takes 3 queries and
+   1,501 rows instead of 97 and 95,213.
+1. **Skip the first page, and look known subjects up directly.** Not built. It saves a
+   request on long patterns. But short ones would then cost more than on `main`, as D1
+   reads two rows or more for each fact that it looks up.
+
+What gets worse: more store reads, as a lookup is a read of its own. That is one for
+each long pattern with `matchAny()`, and one for each term in a `MemoryStore`. 1,201
+random queries took 5,066 rounds instead of 7,071, and none took more than two more. On D1, a list of 4,000 among 9,600
+names reads 24,001 rows instead of 13,602, in 13 queries instead of 15, as each fact
+that is looked up costs several rows
+([worlds-sdk-ts#506](https://github.com/wazootech/worlds-sdk-ts/issues/506)).
+
 ## 2026-12-27: walk a path over the quads it already read
 
 Kept, for part of [#440](https://github.com/wazootech/sparql-engine/issues/440). A
