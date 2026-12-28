@@ -1,3 +1,4 @@
+import type { RdfStore } from "@/parser/rdf-terms.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { DataFactory } from "@/term/mod.ts";
 import {
@@ -194,9 +195,9 @@ test("solution lookups: options that fix the order of joins turn them off", asyn
 test("solution lookups: unrelated facts build no rows", async () => {
   const store = new MemoryStore(people(30_000));
   const engine = new WazooSparqlEngine({ store });
-  // EXISTS indexes the whole store, and that index must not be joined.
-  const exists = "FILTER EXISTS { :p1 :name ?any }";
-  for (const query of [NAMED, NAMED.replace(SIX, `${SIX} ${exists}`)]) {
+  // EXISTS indexes the whole store, and its group must not join that index.
+  const group = "{ ?s :name ?n FILTER EXISTS { :p1 :name ?any } }";
+  for (const query of [NAMED, `SELECT * { ${SIX} ${group} }`]) {
     const { work } = await engine.explain({
       query: `PREFIX : <http://e/> ${query}`,
       analyze: true,
@@ -214,4 +215,19 @@ test("solution lookups: explain counts every quad, and analyze those it read", a
     );
   assert.deepEqual(await matches(false), [6, 6000]);
   assert.deepEqual(await matches(true), [6, 6]);
+});
+
+test("solution lookups: a pattern without known terms is read once, also without pause", async () => {
+  let reads = 0;
+  const match = (...terms: Parameters<MemoryStore["match"]>) => {
+    reads++;
+    const stream = large.match(...terms);
+    return Object.assign(stream, { pause: undefined, resume: undefined });
+  };
+  const store = { match, matchAny: () => null } as unknown as RdfStore;
+  const query = `PREFIX : <http://e/> SELECT * { :p7 :age ?a OPTIONAL { ?x :name ?n } }`;
+  const result = await new WazooSparqlEngine({ store }).execute({ query });
+  assert.ok(result.kind === "select");
+  assert.equal(result.data.results.bindings.length, 6000);
+  assert.equal(reads, 2);
 });

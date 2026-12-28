@@ -20,13 +20,10 @@ import type { BgpState } from "@/evaluator/evaluate-group.ts";
  * `analyze` it does what execute does.
  */
 export function looksUp(
-  state: BgpState,
   store: RdfSource<RdfQuad>,
   limits?: ExecutionLimits,
 ): boolean {
   return (
-    state.reorderPatterns &&
-    state.estimator.estimatorKind === "baseline" &&
     (limits?.plan === undefined || limits.plan.work !== undefined) &&
     canLookUp(store)
   );
@@ -57,7 +54,7 @@ export async function evaluateWithReordering(
 ): Promise<TermBinding[]> {
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;
   if (state.estimator.estimatorKind === "baseline") {
-    if (!looksUp(state, store, limits)) {
+    if (!looksUp(store, limits)) {
       const entries = await scanEntries(store, triplePatterns, limits);
       return joinInBestOrder(entries, bindings, prebuiltIndex, group, limits);
     }

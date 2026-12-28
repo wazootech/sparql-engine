@@ -87,7 +87,7 @@ export async function joinBgp(
   const isNarrowed =
     expanded.length === 1 &&
     outer !== null &&
-    looksUp(state, store, limits) &&
+    looksUp(store, limits) &&
     outer.narrows(expanded[0]);
   if (
     state.reorderPatterns &&
