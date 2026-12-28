@@ -42,3 +42,7 @@ export const DENSE = `:g :has ?l0 . ${Array.from(
   { length: 8 },
   (_, kind) => `?l${kind} :link${kind} ?l${kind + 1}`,
 ).join(" . ")} . ?l8 :end ?z`;
+
+/** QUEUE asks for four people of one type in a row. */
+export const QUEUE =
+  ":h :is ?t . ?a :type ?t . ?b :type ?t . ?c :type ?t . ?d :type ?t . ?a :next ?b . ?b :next ?c . ?c :next ?d";

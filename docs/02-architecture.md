@@ -307,10 +307,13 @@ instead, which can add its first 1,000 quads for each pattern.
 `OPTIONAL`, `UNION` and nested groups are evaluated on their own and joined with the
 solutions before them afterwards. `SolutionTerms` (`solution-terms.ts`) has the terms
 of those solutions, and `KnownTerms` starts from them. A quad with another term would
-give a row that the later join drops, so leaving it out changes nothing. Two limits:
+give a row that the later join drops, so leaving it out changes nothing. Three limits:
 
 - A nested `OPTIONAL` keeps its left row when nothing matches, so a quad left out
   would give a row that must not be there. It gets only the terms of its own left side.
+- A variable with more than 5,000 terms (`MAX_LOOKUP_TERMS`) counts as one that can
+  have any, also for a `MemoryStore`. Else each `OPTIONAL` after many solutions would
+  list them all for nothing.
 - Patterns inside `MINUS`, `GRAPH` or a subquery get no terms from outside.
 
 The rows are the same, but can come in another order. `explain()` without

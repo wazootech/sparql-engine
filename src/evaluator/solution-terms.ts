@@ -21,11 +21,15 @@ import { termKey } from "@/term/mod.ts";
 export class SolutionTerms {
   private readonly found = new Map<string, Map<string, RdfTerm> | null>();
 
-  /** outer applies too, for a group whose rows all reach the join of another. */
+  /**
+   * outer applies too, for a group whose rows all reach the join of another. A
+   * variable with more than `most` terms counts as one that can have any.
+   */
   public constructor(
     private readonly solutions: TermBinding[],
     private readonly outer: SolutionTerms | null,
     private readonly limits?: ExecutionLimits,
+    private readonly most = Infinity,
   ) {}
 
   /** keysOf returns the terms that a variable can have by key, or null if any. */
@@ -38,14 +42,26 @@ export class SolutionTerms {
     return terms;
   }
 
-  /** narrows tells whether the subject or the object of a pattern has known terms. */
-  public narrows({ subject, object }: Triple): boolean {
+  /**
+   * canNarrow tells whether the subject or the object of a pattern may have known
+   * terms. It looks at one solution only, as most patterns are too short to need them.
+   */
+  public canNarrow({ subject, object }: Triple): boolean {
     return [subject, object].some(
-      (term) => isQueryVar(term) && this.keysOf(getQueryVarName(term)) !== null,
+      (term) => isQueryVar(term) && this.mayKnow(getQueryVarName(term)),
     );
   }
 
-  /** termsOf lists the terms of a variable, or null if a solution leaves it open. */
+  private mayKnow(name: string): boolean {
+    const { solutions } = this;
+    return (
+      solutions.length === 0 ||
+      readBoundTerm(solutions[0], name) !== undefined ||
+      this.outer?.mayKnow(name) === true
+    );
+  }
+
+  /** termsOf lists the terms, or null if there are too many or a solution has none. */
   private termsOf(name: string): Map<string, RdfTerm> | null {
     const terms = new Map<string, RdfTerm>();
     for (const solution of this.solutions) {
@@ -55,6 +71,9 @@ export class SolutionTerms {
         return null;
       }
       terms.set(termKey(term), term);
+      if (terms.size > this.most) {
+        return null;
+      }
     }
     return terms;
   }

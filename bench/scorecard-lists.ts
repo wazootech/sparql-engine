@@ -22,3 +22,22 @@ export function lists(): Fact[] {
     return facts;
   });
 }
+
+/** LISTS holds the patterns that follow a list with OPTIONAL, UNION or a group. */
+export const LISTS: Record<string, string> = {
+  "OPTIONAL after a list": "?i :in :short OPTIONAL { ?i :name ?n }",
+  "OPTIONAL after a list of 2000": "?i :in :long OPTIONAL { ?i :name ?n }",
+  "OPTIONAL after half": "?i :in :half OPTIONAL { ?i :name ?n }",
+  "OPTIONAL after everything": "?i :name ?n OPTIONAL { ?i :name ?m }",
+  "OPTIONAL in OPTIONAL":
+    "?i :in :short OPTIONAL { ?i :part ?p OPTIONAL { ?p :name ?n } }",
+  "UNION after a list":
+    "?i :in :short { ?i :name ?n } UNION { ?i :old ?n } UNION { ?i :part ?n }",
+  "a group after a list": "?i :in :short { ?i :name ?n }",
+};
+
+/** PAGE_1001 holds the patterns on just more facts than a request returns. */
+export const PAGE_1001: Record<string, string> = {
+  "a team of 1001": "?x :team :t3 . ?x :name ?n",
+  "OPTIONAL in 1001": "?x :team :t3 OPTIONAL { ?x :name ?n }",
+};

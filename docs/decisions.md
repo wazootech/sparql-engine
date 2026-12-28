@@ -36,12 +36,22 @@ nested groups are evaluated on their own, so they read every fact of a long patt
    request on long patterns. But short ones would then cost more than on `main`, as D1
    reads two rows or more for each fact that it looks up.
 
-What gets worse: more store reads, as a lookup is a read of its own. That is one for
-each long pattern with `matchAny()`, and one for each term in a `MemoryStore`. 1,201
-random queries took 5,066 rounds instead of 7,071, and none took more than two more. On D1, a list of 4,000 among 9,600
-names reads 24,001 rows instead of 13,602, in 13 queries instead of 15, as each fact
-that is looked up costs several rows
-([worlds-sdk-ts#506](https://github.com/wazootech/worlds-sdk-ts/issues/506)).
+1. **List the known terms of each variable, however many.** Dropped: review found that ten
+   `OPTIONAL`s after 60,000 solutions took twice the time. Now it lists them only for a
+   long pattern, and stops at 5,000.
+
+What gets worse:
+
+- **More store reads,** as a lookup is a read of its own: one for each long pattern with
+  `matchAny()`, and one for each term in a `MemoryStore`.
+- **Rounds and quads when almost half of a pattern is needed,** for each `OPTIONAL` in
+  turn, as they run one after another. Review built the worst case we know: 5,000 known
+  subjects and patterns of 5,500 quads. One `OPTIONAL` takes 15 rounds instead of 11, and
+  eleven take 115 instead of 71 and read 40% more quads. 1,201 random queries took 5,066
+  rounds instead of 7,071.
+- **Rows on D1,** as each fact that is looked up costs several
+  ([worlds-sdk-ts#506](https://github.com/wazootech/worlds-sdk-ts/issues/506)). A list of
+  4,000 among 9,600 names reads 24,001 instead of 13,602, in 13 queries instead of 15.
 
 ## 2026-12-27: walk a path over the quads it already read
 

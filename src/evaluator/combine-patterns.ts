@@ -7,11 +7,25 @@ import {
   type GroupScope,
   evaluateGroup,
 } from "@/evaluator/evaluate-group.ts";
+import type { ExecutionLimits } from "@/evaluator/execution-limits.ts";
+import { MAX_LOOKUP_TERMS } from "@/evaluator/reads-together.ts";
 import { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import {
   optionalExpressionFilter,
   scopedExistsContext,
 } from "@/evaluator/exists-context.ts";
+
+/**
+ * termsBefore gives a group the terms of the solutions before it, unless they are
+ * more than a store is asked for.
+ */
+function termsBefore(
+  bindings: TermBinding[],
+  outer: SolutionTerms | null,
+  limits?: ExecutionLimits,
+): SolutionTerms {
+  return new SolutionTerms(bindings, outer, limits, MAX_LOOKUP_TERMS);
+}
 
 /** combinePatterns combines nested group solutions with incoming bindings. */
 export async function combinePatterns(
@@ -45,7 +59,7 @@ export async function combinePatterns(
         baseIri,
         limits,
         // Not the terms known outside: this left side keeps unmatched rows.
-        new SolutionTerms(bindings, null, limits),
+        termsBefore(bindings, null, limits),
       );
       const context = filters.some(expressionContainsExists)
         ? scopedExistsContext(state, store, snapshot, baseIri, limits)
@@ -74,7 +88,7 @@ export async function combinePatterns(
       // the multiset concatenation of the branches, naturally joined with
       // the incoming solutions — matching Join(P, Union(Q1, Q2)).
       const branchResults: TermBinding[][] = [];
-      const outer = new SolutionTerms(bindings, scope.outer, limits);
+      const outer = termsBefore(bindings, scope.outer, limits);
       for (const branch of pattern.patterns) {
         branchResults.push(
           await evaluateGroup(
@@ -104,7 +118,7 @@ export async function combinePatterns(
         stats,
         baseIri,
         limits,
-        new SolutionTerms(bindings, scope.outer, limits),
+        termsBefore(bindings, scope.outer, limits),
       );
       return innerJoin(
         bindings,

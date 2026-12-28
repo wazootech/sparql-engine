@@ -213,7 +213,8 @@ const { patterns, work } = await engine.explain({
 
 - Each pattern gets `rows`, the rows its group had after joining it. Compare it
   with `estimatedRows`: a large difference means the planner guessed wrong. An
-  `OPTIONAL` or subquery is a group of its own.
+  `OPTIONAL` or subquery is a group of its own. The estimate can differ from the one
+  without `analyze`, as it uses the quads that were read.
 - `matches` counts only the quads that were read. For a long pattern, those can be
   the ones that the engine looked up. It is `null` if the engine didn't have to read
   the pattern, because another one had nothing left.

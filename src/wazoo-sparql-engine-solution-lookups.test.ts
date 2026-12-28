@@ -231,3 +231,20 @@ test("solution lookups: a pattern without known terms is read once, also without
   assert.equal(result.data.results.bindings.length, 6000);
   assert.equal(reads, 2);
 });
+
+test("solution lookups: more than 5,000 terms count as any", async () => {
+  const lists = new MemoryStore(people(12_000));
+  for (const count of [5000, 5001]) {
+    for (let index = 0; index < count; index++) {
+      lists.addQuad(quad(iri(`p${index}`), iri("in"), iri(`list${count}`)));
+    }
+  }
+  const lookups = async (count: number) => {
+    const store = counted(lists, true);
+    const query = `SELECT * { ?s :in :list${count} OPTIONAL { ?s :name ?n } }`;
+    assert.equal(await store.run(query), count);
+    return store.reads.slice(2);
+  };
+  assert.deepEqual(await lookups(5000), ["matchAny [5000] name ? 5000"]);
+  assert.deepEqual(await lookups(5001), []);
+});
