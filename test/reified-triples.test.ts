@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Store as OxigraphStore, type Quad as OxigraphQuad } from "oxigraph";
 import { parseTurtleQuads } from "@/parser/mod.ts";
 import type { RdfQuad } from "@/parser/rdf-terms.ts";
@@ -113,7 +113,7 @@ function oxigraphOf(quads: RdfQuad[]): OxigraphStore {
 
 test("random statements mean what they mean in Turtle and Oxigraph", async () => {
   await fc.assert(
-    fc.asyncProperty(statement, async (syntax) => {
+    fc.property(statement, async (syntax) => {
       await assertMeans(syntax, syntax);
       const oxigraph = new OxigraphStore();
       oxigraph.update(`${PREFIXES} INSERT DATA { ${syntax} }`);
@@ -125,7 +125,7 @@ test("random statements mean what they mean in Turtle and Oxigraph", async () =>
 
 test("random patterns match what they match in Oxigraph", async () => {
   await fc.assert(
-    fc.asyncProperty(statement, statement, fc.nat(), async (a, b, index) => {
+    fc.property(statement, statement, fc.nat(), async (a, b, index) => {
       // One missing triple makes many of the patterns fail.
       const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
       quads.splice(index % quads.length, 1);
@@ -141,7 +141,7 @@ test("random patterns match what they match in Oxigraph", async () => {
 test("random EXISTS patterns match on a store with only match()", async () => {
   let trueRows = 0;
   await fc.assert(
-    fc.asyncProperty(statement, statement, fc.nat(), async (a, b, index) => {
+    fc.property(statement, statement, fc.nat(), async (a, b, index) => {
       const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
       // Every other run keeps all triples, so both answers occur.
       if (index % 2 === 0) quads.splice(index % quads.length, 1);
@@ -176,7 +176,7 @@ test("random EXISTS patterns match on a store with only match()", async () => {
 
 test("random DELETE templates remove what Oxigraph removes", async () => {
   await fc.assert(
-    fc.asyncProperty(namedStatement, namedStatement, async (a, b) => {
+    fc.property(namedStatement, namedStatement, async (a, b) => {
       const quads = parseTurtleQuads(`${PREFIXES} ${a} . ${b} .`);
       for (const request of [
         `DELETE DATA { ${a} }`,

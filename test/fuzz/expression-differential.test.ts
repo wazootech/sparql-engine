@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { test } from "node:test";
 import { expressionProperty } from "./expression-property.ts";
 
