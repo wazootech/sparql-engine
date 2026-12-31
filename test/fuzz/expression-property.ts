@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expressionCase } from "./expression-arbitrary.ts";
 import { exclusionFor } from "./expression-exclusions.ts";
 import { explainDisagreement } from "./expression-explanations.ts";
@@ -29,7 +29,7 @@ function countExcluded(stats: FuzzStats, reason: string): true {
  * generated case that no exclusion covers and no explanation accounts for.
  */
 export function expressionProperty(stats: FuzzStats = newFuzzStats()) {
-  return fc.asyncProperty(expressionCase, async (generated) => {
+  return fc.property(expressionCase, async (generated) => {
     const exclusion = exclusionFor(generated);
     if (exclusion !== undefined) {
       return countExcluded(stats, exclusion.reason);

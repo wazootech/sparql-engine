@@ -1,7 +1,7 @@
 import type { RdfStore } from "@/parser/rdf-terms.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import process from "node:process";
 import { test } from "node:test";
@@ -39,7 +39,7 @@ async function rows(
  * version also keeps those reads for later queries, and for concurrent ones.
  */
 test("EXISTS gives the same rows from a partial snapshot", async () => {
-  const property = fc.asyncProperty(existsCase, async ({ data, queries }) => {
+  const property = fc.property(existsCase, async ({ data, queries }) => {
     const memory = new MemoryStore();
     const engine = new WazooSparqlEngine({ store: memory });
     await engine.execute({ query: `${PREFIXES}INSERT DATA { ${data} }` });

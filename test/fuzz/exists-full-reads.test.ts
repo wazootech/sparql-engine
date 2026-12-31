@@ -8,7 +8,7 @@ import {
 } from "@/parser/sparql-parser.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import process from "node:process";
 import { test } from "node:test";
@@ -168,7 +168,7 @@ async function checkCost(memory: MemoryStore, text: string, selects: string[]) {
  * update, this holds for each operation.
  */
 test("EXISTS adds at most one full read to a query or operation", async () => {
-  const property = fc.asyncProperty(existsCase, async ({ data, queries }) => {
+  const property = fc.property(existsCase, async ({ data, queries }) => {
     const memory = new MemoryStore();
     const engine = new WazooSparqlEngine({ store: memory });
     await engine.execute({ query: `${PREFIXES}INSERT DATA { ${data} }` });

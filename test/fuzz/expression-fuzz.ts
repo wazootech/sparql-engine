@@ -1,4 +1,5 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
+import type { ExpressionCase } from "./expression-arbitrary.ts";
 import process from "node:process";
 import { expressionProperty, newFuzzStats } from "./expression-property.ts";
 
@@ -29,10 +30,24 @@ const runs = option("runs") ?? 10_000;
 const seed = option("seed") ?? Math.floor(Math.random() * 2 ** 31);
 const stats = newFuzzStats();
 const started = performance.now();
-const details = await fc.check(expressionProperty(stats), {
+let run: fc.RunDetails<[ExpressionCase]> | undefined;
+await fc.assert(expressionProperty(stats), {
   seed,
   numRuns: runs,
+  // Replaces the default reporter, which would throw before the report below.
+  noDefaultPlugins: true,
+  plugins: [
+    () => ({
+      onAllRunsComplete(result: fc.RunDetails<[ExpressionCase]>) {
+        run = result;
+      },
+    }),
+  ],
 });
+if (run === undefined) {
+  throw new Error("fast-check ended without reporting its runs");
+}
+const details: fc.RunDetails<[ExpressionCase]> = run;
 const seconds = ((performance.now() - started) / 1000).toFixed(1);
 
 console.log(
