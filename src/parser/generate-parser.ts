@@ -419,9 +419,8 @@ class ActionEmitter {
   // in its recursive production.
   private repetitionElementType(symbol: string): string {
     const plus = /_repetition_plus\d+$/.test(symbol);
-    for (const production of this.productions) {
-      if (production.symbol !== symbol) continue;
-      const handle = production.handle;
+    for (const { symbol: repeated, handle } of this.productions) {
+      if (repeated !== symbol) continue;
       const element = plus
         ? handle[0]
         : handle[0] === symbol
