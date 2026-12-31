@@ -1,7 +1,17 @@
 import type { RdfQuad } from "@/parser/rdf-terms.ts";
 
+import { resetQuadBudget } from "./quad-budget.ts";
 import { resetTurtleContext, turtleContext } from "./turtle-context.ts";
 import { parseTurtleDocument } from "./turtle-generated.ts";
+
+/** ParseTurtleOptions are the optional settings of one parse. */
+export interface ParseTurtleOptions {
+  /**
+   * The most quads the document may hold. One more, and the parse stops there
+   * with a QuadLimitError. No limit by default.
+   */
+  maxQuads?: number;
+}
 
 /**
  * parseTurtleQuads parses Turtle / TriG / N-Triples / N-Quads documents into
@@ -27,12 +37,15 @@ import { parseTurtleDocument } from "./turtle-generated.ts";
  * @param text    the document text
  * @param baseIri base IRI used to resolve relative IRIs (and the IRI reported
  *                for LOAD); relative IRI resolution follows RFC 3986 §5
+ * @param options what else to change, such as a limit on the quads
  * @returns the parsed quads, with graph labels preserved
  */
 export function parseTurtleQuads(
   text: string,
   baseIri: string = "",
+  options: ParseTurtleOptions = {},
 ): RdfQuad[] {
+  resetQuadBudget(options.maxQuads ?? Infinity);
   resetTurtleContext(baseIri, text);
   parseTurtleDocument(text);
   return turtleContext.quads;
