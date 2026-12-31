@@ -9,6 +9,7 @@
       "MemoryStream",
       "NUMERIC_DATATYPES",
       "PatternStatistics",
+      "QuadLimitError",
       "SparqlLimitError",
       "SparqlSyntaxError",
       "WazooSparqlEngine",
@@ -43,6 +44,7 @@
       "IriFunctionMap",
       "JoinCostEstimator",
       "LoadPolicy",
+      "ParseTurtleOptions",
       "PatternCompiler",
       "PatternMatcher",
       "PatternStats",
@@ -147,6 +149,7 @@
   "./parser": {
     "values": [
       "Parser",
+      "QuadLimitError",
       "SparqlParser",
       "SparqlSyntaxError",
       "parseTurtleQuads"
@@ -178,6 +181,7 @@
       "OperationExpression",
       "OptionalPattern",
       "Ordering",
+      "ParseTurtleOptions",
       "PathElement",
       "Pattern",
       "PropertyPath",

@@ -44,6 +44,8 @@ export type { EstimatedJoinState } from "@/planner/join-order-search.ts";
 export { MemoryStore, MemoryStream } from "@/store/memory-store.ts";
 export { DataFactory, dataFactory } from "@/term/public.ts";
 export { parseTurtleQuads } from "@/parser/turtle-parser.ts";
+export type { ParseTurtleOptions } from "@/parser/turtle-parser.ts";
+export { QuadLimitError } from "@/quad-limit-error.ts";
 export { serializeJsonResults, serializeXmlResults } from "@/serialize/mod.ts";
 export { serializeTurtle } from "@/serialize/turtle-writer.ts";
 export type {

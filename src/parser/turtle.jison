@@ -23,6 +23,7 @@
     state and the RFC 3986 / BCP47 / escape handling.
   */
   import type { RdfTerm } from "./rdf-terms.ts";
+  import { closeTripleTerm, openTripleTerm } from "@/parser/quad-budget.ts";
   import {
     addPrefix,
     applyReifier,
@@ -363,7 +364,11 @@ BlankNode
   ;
 
 tripleTerm
-  : "<<(" ttSubject ttVerb ttObject ")>>" -> makeQuad($2, $3, $4)
+  : tripleTermStart ttSubject ttVerb ttObject ")>>" -> closeTripleTerm(makeQuad($2, $3, $4))
+  ;
+
+tripleTermStart
+  : "<<(" -> openTripleTerm()
   ;
 
 ttSubject
