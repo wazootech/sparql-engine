@@ -65,3 +65,21 @@ test("maxQuads allows triple terms in each other, up to a depth", () => {
   const many = Array(1_500).fill(`${S} <<( ${S} 1 )>> .`).join("\n");
   assert.equal(parseTurtleQuads(many, "", { maxQuads: 1_500 }).length, 1_500);
 });
+
+test("maxQuads limits the text that a long base or prefix adds", () => {
+  const long = `http://x/${"a".repeat(100_000)}`;
+  const start = `@base <${long}/> . @prefix p: <${long}#> .\n`;
+  const names = (count: number) => start + "<s> p:p p:o .\n".repeat(count);
+  const options = { maxQuads: 10_000 };
+  assert.equal(parseTurtleQuads(names(60), "", options).length, 60);
+  assert.throws(() => parseTurtleQuads(names(100), "", options), /in full/);
+  assert.equal(parseTurtleQuads(names(100)).length, 100);
+});
+
+test("a base with many segments doesn't slow down a parse", () => {
+  const base = `http://x/${"a/".repeat(10_000)}`;
+  const started = performance.now();
+  const quads = parseTurtleQuads("<b/../c> <urn:p> 1 .\n".repeat(200), base);
+  assert.ok(performance.now() - started < 2_000);
+  assert.equal(quads[0].subject.value, `${base}c`);
+});

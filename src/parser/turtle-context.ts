@@ -1,4 +1,4 @@
-import { countQuads, limitNesting } from "@/parser/quad-budget.ts";
+import { countIri, countQuads, limitNesting } from "@/parser/quad-budget.ts";
 import { createLabelMaker } from "./turtle-labels.ts";
 import type {
   RdfDirectionalLanguage,
@@ -274,35 +274,32 @@ function parseUriComponents(uri: string): UriComponents {
   };
 }
 
-// RFC 3986 §5.2.4 remove_dot_segments.
+// RFC 3986 §5.2.4 remove_dot_segments. The RFC edits its output string at each
+// `..`. Here the output is a list of segments, each with the slash before it,
+// so the work stays linear in the length of the path.
 function removeDotSegments(path: string): string {
-  let input = path;
-  let output = "";
-  while (input.length > 0) {
-    if (input.indexOf("../") === 0) {
-      input = input.slice(3);
-    } else if (input.indexOf("./") === 0) {
-      input = input.slice(2);
-    } else if (input.indexOf("/./") === 0) {
-      input = "/" + input.slice(3);
-    } else if (input === "/.") {
-      input = "/";
-    } else if (input.indexOf("/../") === 0) {
-      input = "/" + input.slice(4);
-      output = output.replace(/\/?[^/]*$/, "");
-    } else if (input === "/..") {
-      input = "/";
-      output = output.replace(/\/?[^/]*$/, "");
-    } else if (input === "." || input === "..") {
-      input = "";
-    } else {
-      const segmentMatch = /^\/?[^/]*/.exec(input);
-      const segment = segmentMatch === null ? "" : segmentMatch[0];
-      output += segment;
-      input = input.slice(segment.length);
-    }
+  // A dot segment starts the path or follows a slash.
+  if (!path.startsWith(".") && !path.includes("/.")) return path;
+  const output: string[] = [];
+  let start = 0;
+  // Only a path without a leading slash can start with a dot segment.
+  while (path.startsWith("../", start) || path.startsWith("./", start)) {
+    start = path.indexOf("/", start) + 1;
   }
-  return output;
+  while (start < path.length) {
+    const nextSlash = path.indexOf("/", start + 1);
+    const end = nextSlash === -1 ? path.length : nextSlash;
+    const segment = path.slice(start, end);
+    if (segment === "/..") output.pop();
+    if (segment === "/." || segment === "/..") {
+      // A dot segment at the end leaves its slash.
+      if (end === path.length) output.push("/");
+    } else if (segment !== "." && segment !== "..") {
+      output.push(segment);
+    }
+    start = end;
+  }
+  return output.join("");
 }
 
 // RFC 3986 §5.2.3 merge (base path with a relative reference path).
@@ -459,7 +456,7 @@ export function unescapeIri(iri: string): string {
 /** iriFromToken builds the named node of an `<IRIREF>` token. */
 export function iriFromToken(token: string): RdfTerm {
   return turtleContext.factory.namedNode(
-    resolveIri(unescapeIri(token.slice(1, -1))),
+    countIri(resolveIri(unescapeIri(token.slice(1, -1)))),
   );
 }
 
@@ -475,20 +472,25 @@ export function prefixedName(token: string): RdfTerm {
   // denote the literal character (TriG 4.5 PN_LOCAL_ESC); percent-escapes are
   // kept as-is.
   return turtleContext.factory.namedNode(
-    namespace +
-      token.slice(colon + 1).replace(/\\([_~.\-!$&'()*+,;=/?#@%])/g, "$1"),
+    countIri(
+      namespace +
+        token.slice(colon + 1).replace(/\\([_~.\-!$&'()*+,;=/?#@%])/g, "$1"),
+    ),
   );
 }
 
 /** addPrefix records a `@prefix` / `PREFIX` declaration. */
 export function addPrefix(prefixToken: string, iriToken: string): undefined {
   const prefix = prefixToken.slice(0, -1);
-  turtleContext.prefixes.set(prefix, resolveIri(iriToken.slice(1, -1)));
+  turtleContext.prefixes.set(
+    prefix,
+    countIri(resolveIri(iriToken.slice(1, -1))),
+  );
 }
 
 /** setBase records a `@base` / `BASE` declaration and returns the new base. */
 export function setBase(iriToken: string): string {
-  turtleContext.base = resolveIri(iriToken.slice(1, -1));
+  turtleContext.base = countIri(resolveIri(iriToken.slice(1, -1)));
   return turtleContext.base;
 }
 
