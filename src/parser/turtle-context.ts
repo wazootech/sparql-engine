@@ -456,7 +456,7 @@ export function unescapeIri(iri: string): string {
 /** iriFromToken builds the named node of an `<IRIREF>` token. */
 export function iriFromToken(token: string): RdfTerm {
   return turtleContext.factory.namedNode(
-    countIri(resolveIri(unescapeIri(token.slice(1, -1)))),
+    countIri(resolveIri(unescapeIri(token.slice(1, -1))), turtleContext.base),
   );
 }
 
@@ -484,13 +484,16 @@ export function addPrefix(prefixToken: string, iriToken: string): undefined {
   const prefix = prefixToken.slice(0, -1);
   turtleContext.prefixes.set(
     prefix,
-    countIri(resolveIri(iriToken.slice(1, -1))),
+    countIri(resolveIri(iriToken.slice(1, -1)), turtleContext.base),
   );
 }
 
 /** setBase records a `@base` / `BASE` declaration and returns the new base. */
 export function setBase(iriToken: string): string {
-  turtleContext.base = countIri(resolveIri(iriToken.slice(1, -1)));
+  turtleContext.base = countIri(
+    resolveIri(iriToken.slice(1, -1)),
+    turtleContext.base,
+  );
   return turtleContext.base;
 }
 

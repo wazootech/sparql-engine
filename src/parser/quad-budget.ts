@@ -15,12 +15,23 @@ const TRIPLE_TERM_DEPTH = 1_000;
 
 /**
  * IRI_TEXT is how many characters all IRIs together may have when there is a
- * limit on the quads. A long base or prefix makes each short name a long IRI.
+ * limit on the quads. A long base or prefix makes each short name a long IRI,
+ * and a relative IRI counts its base too, because resolving it reads the base.
  */
 const IRI_TEXT = 20_000_000;
 
+/**
+ * GLUED_BOOLEANS finds booleans and numbers that follow each other without a
+ * space, as in `true1false`. For each one the lexer reads the rest of the run,
+ * to see whether it is a prefix.
+ */
+const GLUED_BOOLEANS = /(?:(?:true|false)[-+.0-9eE]*){100}/;
+
 /** resetQuadBudget starts a document that may hold `max` quads. */
-export function resetQuadBudget(max: number): undefined {
+export function resetQuadBudget(max: number, text: string): undefined {
+  if (max !== Infinity && GLUED_BOOLEANS.test(text)) {
+    throw new Error("Too many booleans follow each other without a space");
+  }
   quadBudget.max = max;
   quadBudget.used = 0;
   quadBudget.openTripleTerms = 0;
@@ -64,9 +75,9 @@ export function closeTripleTerm(term: RdfTerm): RdfTerm {
   return term;
 }
 
-/** countIri counts the text of a full IRI, and returns the IRI. */
-export function countIri(iri: string): string {
-  quadBudget.iriText += iri.length;
+/** countIri counts the text of a full IRI and its base, and returns the IRI. */
+export function countIri(iri: string, base = ""): string {
+  quadBudget.iriText += iri.length + base.length;
   if (quadBudget.max !== Infinity && quadBudget.iriText > IRI_TEXT) {
     throw new Error(
       `The IRIs of the document have more than ${IRI_TEXT} characters in full`,

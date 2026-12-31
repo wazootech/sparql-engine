@@ -45,7 +45,7 @@ export function parseTurtleQuads(
   baseIri: string = "",
   options: ParseTurtleOptions = {},
 ): RdfQuad[] {
-  resetQuadBudget(options.maxQuads ?? Infinity);
+  resetQuadBudget(options.maxQuads ?? Infinity, text);
   resetTurtleContext(baseIri, text);
   parseTurtleDocument(text);
   return turtleContext.quads;

@@ -71,7 +71,7 @@ test("maxQuads limits the text that a long base or prefix adds", () => {
   const start = `@base <${long}/> . @prefix p: <${long}#> .\n`;
   const names = (count: number) => start + "<s> p:p p:o .\n".repeat(count);
   const options = { maxQuads: 10_000 };
-  assert.equal(parseTurtleQuads(names(60), "", options).length, 60);
+  assert.equal(parseTurtleQuads(names(40), "", options).length, 40);
   assert.throws(() => parseTurtleQuads(names(100), "", options), /in full/);
   assert.equal(parseTurtleQuads(names(100)).length, 100);
 });
@@ -82,4 +82,19 @@ test("a base with many segments doesn't slow down a parse", () => {
   const quads = parseTurtleQuads("<b/../c> <urn:p> 1 .\n".repeat(200), base);
   assert.ok(performance.now() - started < 2_000);
   assert.equal(quads[0].subject.value, `${base}c`);
+});
+
+test("maxQuads stops work that a short document can ask for", () => {
+  const options = { maxQuads: 10_000 };
+  const started = performance.now();
+  for (const part of ["true", "false", "true1", "false-2.5e3", "true.5"]) {
+    const list = `${S} (${part.repeat(40_000)}) .`;
+    assert.throws(() => parseTurtleQuads(list, "", options), /without a space/);
+  }
+  const base = `http://x/${"a/".repeat(50_000)}${"../".repeat(50_000)}`;
+  const names = "<s> <urn:p> 1 .\n".repeat(1_000);
+  assert.throws(() => parseTurtleQuads(names, base, options), /in full/);
+  assert.ok(performance.now() - started < 2_000);
+  const few = `${S} (true false${"true".repeat(20)}) .`;
+  assert.equal(parseTurtleQuads(few, "", options).length, 45);
 });
