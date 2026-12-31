@@ -7,6 +7,7 @@ import {
   substituteTripleTerm,
 } from "@/evaluator/substitute-triple-term.ts";
 import { dateSeconds, dateTimezone } from "@/evaluator/date-parts.ts";
+import { findText } from "@/evaluator/find-text.ts";
 import { hashText, type HashAlgorithm } from "@/evaluator/hash-text.ts";
 import { countCodePoints, sliceCodePoints } from "@/evaluator/code-points.ts";
 import { countedResult } from "@/evaluator/counted-result.ts";
@@ -507,7 +508,7 @@ export class ExpressionEvaluator {
         return this.stringPredicate(
           args,
           binding,
-          (value, argument) => value.includes(argument),
+          (value, argument) => findText(value, argument) !== -1,
           aggregates,
           context,
         );
@@ -1446,7 +1447,7 @@ export class ExpressionEvaluator {
     ) {
       return undefined;
     }
-    const index = value.value.indexOf(needle.value);
+    const index = findText(value.value, needle.value);
     let result = "";
     if (index !== -1) {
       const start = before ? 0 : index + needle.value.length;
