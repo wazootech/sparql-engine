@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.6.1
+
+- `CONTAINS`, `STRBEFORE` and `STRAFTER` on long text take time that grows with
+  the length of the text. Answers are the same.
+- `parseTurtleQuads(text, baseIri, { maxQuads })` stops with a `QuadLimitError`
+  as soon as a document has more quads than that. With this option it also stops
+  at 20 million characters of IRIs in full, at triple terms more than 1,000 levels
+  deep, and at 100 booleans in a row without a space.
+
 ## 0.6.0
 
 ### Before upgrading from 0.5.x
