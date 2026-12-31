@@ -248,7 +248,7 @@ export function makeQuad(
 function iriOfToken(token: string): string {
   const iri = unescapeIri(token.slice(1, -1));
   if (!turtleContext.base) return iri;
-  return countIri(resolveIri(iri, turtleContext.base));
+  return countIri(resolveIri(iri, turtleContext.base), turtleContext.base);
 }
 
 function decodeUnicodeEscape(
