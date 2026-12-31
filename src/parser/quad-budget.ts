@@ -5,7 +5,7 @@ import { QuadLimitError } from "@/quad-limit-error.ts";
  * quadBudget is how many quads the parse in progress may make, and how many it
  * has made. Like `turtleContext`, it is reset before each document.
  */
-const quadBudget = { max: Infinity, used: 0, openTripleTerms: 0 };
+const quadBudget = { max: Infinity, used: 0, openTripleTerms: 0, iriText: 0 };
 
 /**
  * TRIPLE_TERM_DEPTH is how deep triple terms may be in each other when there is
@@ -13,11 +13,18 @@ const quadBudget = { max: Infinity, used: 0, openTripleTerms: 0 };
  */
 const TRIPLE_TERM_DEPTH = 1_000;
 
+/**
+ * IRI_TEXT is how many characters all IRIs together may have when there is a
+ * limit on the quads. A long base or prefix makes each short name a long IRI.
+ */
+const IRI_TEXT = 20_000_000;
+
 /** resetQuadBudget starts a document that may hold `max` quads. */
 export function resetQuadBudget(max: number): undefined {
   quadBudget.max = max;
   quadBudget.used = 0;
   quadBudget.openTripleTerms = 0;
+  quadBudget.iriText = 0;
 }
 
 /** countQuads counts quads, and stops the parse when there are too many. */
@@ -55,4 +62,15 @@ export function openTripleTerm(): undefined {
 export function closeTripleTerm(term: RdfTerm): RdfTerm {
   quadBudget.openTripleTerms--;
   return term;
+}
+
+/** countIri counts the text of a full IRI, and returns the IRI. */
+export function countIri(iri: string): string {
+  quadBudget.iriText += iri.length;
+  if (quadBudget.max !== Infinity && quadBudget.iriText > IRI_TEXT) {
+    throw new Error(
+      `The IRIs of the document have more than ${IRI_TEXT} characters in full`,
+    );
+  }
+  return iri;
 }

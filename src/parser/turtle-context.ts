@@ -1,4 +1,4 @@
-import { countQuads, limitNesting } from "@/parser/quad-budget.ts";
+import { countIri, countQuads, limitNesting } from "@/parser/quad-budget.ts";
 import { hasExcludedCharacter } from "./iri-characters.ts";
 import { unescapeLocalName } from "./local-name.ts";
 import { resolveIri } from "./resolve-iri.ts";
@@ -248,7 +248,7 @@ export function makeQuad(
 function iriOfToken(token: string): string {
   const iri = unescapeIri(token.slice(1, -1));
   if (!turtleContext.base) return iri;
-  return resolveIri(iri, turtleContext.base);
+  return countIri(resolveIri(iri, turtleContext.base));
 }
 
 function decodeUnicodeEscape(
@@ -347,7 +347,7 @@ export function prefixedName(token: string): RdfTerm {
     throw new Error("Undefined prefix: " + prefix + ":");
   }
   return turtleContext.factory.namedNode(
-    namespace + unescapeLocalName(token.slice(colon + 1)),
+    countIri(namespace + unescapeLocalName(token.slice(colon + 1))),
   );
 }
 
