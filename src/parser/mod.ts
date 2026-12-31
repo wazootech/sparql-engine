@@ -38,6 +38,8 @@ import {
 } from "./sparql-context.ts";
 
 export { parseTurtleQuads } from "./turtle-parser.ts";
+export type { ParseTurtleOptions } from "./turtle-parser.ts";
+export { QuadLimitError } from "@/quad-limit-error.ts";
 
 export interface SparqlParserOptions {
   /** Pre-registered prefixes; the standard `xsd:` prefix is always included. */

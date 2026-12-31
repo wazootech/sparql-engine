@@ -1,3 +1,4 @@
+import { countIri, countQuads, limitNesting } from "@/parser/quad-budget.ts";
 import { hasExcludedCharacter } from "./iri-characters.ts";
 import { unescapeLocalName } from "./local-name.ts";
 import { resolveIri } from "./resolve-iri.ts";
@@ -158,6 +159,7 @@ function emitQuad(
   predicate: RdfTerm,
   object: RdfTerm,
 ): undefined {
+  countQuads(1);
   turtleContext.state.pending.push({ subject, predicate, object });
 }
 
@@ -246,7 +248,7 @@ export function makeQuad(
 function iriOfToken(token: string): string {
   const iri = unescapeIri(token.slice(1, -1));
   if (!turtleContext.base) return iri;
-  return resolveIri(iri, turtleContext.base);
+  return countIri(resolveIri(iri, turtleContext.base), turtleContext.base);
 }
 
 function decodeUnicodeEscape(
@@ -345,7 +347,7 @@ export function prefixedName(token: string): RdfTerm {
     throw new Error("Undefined prefix: " + prefix + ":");
   }
   return turtleContext.factory.namedNode(
-    namespace + unescapeLocalName(token.slice(colon + 1)),
+    countIri(namespace + unescapeLocalName(token.slice(colon + 1))),
   );
 }
 
@@ -653,6 +655,7 @@ export function applyReifier(reifierTerm: RdfTerm | undefined): undefined {
 /** startReifiedTriple opens `<< s p o >>`. */
 export function startReifiedTriple(): undefined {
   const state = turtleContext.state;
+  limitNesting(state.reifierStack.length + 1);
   state.reifierStack.push({
     reifier: state.reifier,
     tripleTerm: state.tripleTerm,
@@ -711,6 +714,7 @@ export function emitObject(object: RdfTerm): RdfTerm {
 export function startBlankNodePropertyList(): undefined {
   const state = turtleContext.state;
   const node = freshBlankNode();
+  limitNesting(state.saveStack.length + 1);
   state.saveStack.push({
     subject: state.subject,
     predicate: state.predicate,
@@ -738,6 +742,7 @@ export function endBlankNodePropertyList(): RdfTerm {
 /** startCollection opens `( ... )`. */
 export function startCollection(): undefined {
   const state = turtleContext.state;
+  limitNesting(state.saveStack.length + 1);
   state.saveStack.push({
     subject: state.subject,
     predicate: state.predicate,
@@ -748,10 +753,10 @@ export function startCollection(): undefined {
   state.collectionStack.push({ items: [] });
 }
 
-/** collectionAdd appends one item to the collection being parsed. */
+/** collectionAdd appends one item, which makes two quads when the list closes. */
 export function collectionAdd(item: RdfTerm): undefined {
-  const stack = turtleContext.state.collectionStack;
-  stack[stack.length - 1]!.items.push(item);
+  countQuads(2);
+  turtleContext.state.collectionStack.at(-1)!.items.push(item);
 }
 
 /** endCollection closes `( ... )`, emits its rdf:first/rest chain, returns its head. */
@@ -768,25 +773,16 @@ export function endCollection(): RdfTerm {
   if (items.length === 0) {
     return turtleContext.factory.namedNode(RDF_NIL);
   }
+  countQuads(-2 * items.length);
+  const { factory } = turtleContext;
   const head = freshBlankNode();
-  let current = head;
+  let current: RdfTerm = head;
   for (let index = 0; index < items.length; index++) {
-    emitQuad(
-      current,
-      turtleContext.factory.namedNode(RDF_FIRST),
-      items[index]!,
-    );
-    if (index < items.length - 1) {
-      const next = freshBlankNode();
-      emitQuad(current, turtleContext.factory.namedNode(RDF_REST), next);
-      current = next;
-    } else {
-      emitQuad(
-        current,
-        turtleContext.factory.namedNode(RDF_REST),
-        turtleContext.factory.namedNode(RDF_NIL),
-      );
-    }
+    const last = index === items.length - 1;
+    const next = last ? factory.namedNode(RDF_NIL) : freshBlankNode();
+    emitQuad(current, factory.namedNode(RDF_FIRST), items[index]!);
+    emitQuad(current, factory.namedNode(RDF_REST), next);
+    current = next;
   }
   return head;
 }
