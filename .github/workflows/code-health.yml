@@ -2,7 +2,7 @@ name: code-health
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release/0.5]
 permissions:
   contents: read
 jobs:

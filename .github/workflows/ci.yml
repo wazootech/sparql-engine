@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/0.5]
   pull_request:
-    branches: [main]
+    branches: [main, release/0.5]
 
 jobs:
   # Format, lint, type check, generated-parser check, tests and the W3C / RDF /
