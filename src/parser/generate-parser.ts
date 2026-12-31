@@ -95,6 +95,7 @@ const TURTLE_VALUE_TYPES: Record<string, string> = {
   iri: TURTLE_TERM,
   PrefixedName: "string",
   BlankNode: TURTLE_TERM,
+  tripleTermStart: "undefined",
   tripleTerm: TURTLE_TERM,
   ttSubject: TURTLE_TERM,
   ttObject: TURTLE_TERM,

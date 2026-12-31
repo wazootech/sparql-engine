@@ -51,3 +51,17 @@ for (const [name, text] of [
     );
   });
 }
+
+test("maxQuads allows triple terms in each other, up to a depth", () => {
+  const nested = (depth: number) =>
+    `${S} ${`<<( ${S} `.repeat(depth)}1 ${")>>".repeat(depth)} .`;
+  const options = { maxQuads: 1 };
+  assert.equal(parseTurtleQuads(nested(1_000), "", options).length, 1);
+  assert.equal(parseTurtleQuads(nested(1_001)).length, 1);
+  assert.throws(
+    () => parseTurtleQuads(nested(1_001), "", options),
+    /levels deep/,
+  );
+  const many = Array(1_500).fill(`${S} <<( ${S} 1 )>> .`).join("\n");
+  assert.equal(parseTurtleQuads(many, "", { maxQuads: 1_500 }).length, 1_500);
+});
