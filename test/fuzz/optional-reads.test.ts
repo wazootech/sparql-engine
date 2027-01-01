@@ -4,7 +4,7 @@ import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import process from "node:process";
 import { test } from "node:test";
