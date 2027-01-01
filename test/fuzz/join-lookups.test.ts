@@ -1,18 +1,13 @@
 import { BgpEvaluator } from "@/evaluator/bgp-evaluator.ts";
-import type {
-  RdfQuad,
-  RdfSource,
-  RdfStream,
-  RdfTerm,
-} from "@/parser/rdf-terms.ts";
+import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
-import { MemoryStore, MemoryStream } from "@/store/memory-store.ts";
-import type { MatchAnyHook } from "@/store/match-any-hook.ts";
+import { MemoryStore } from "@/store/memory-store.ts";
 import { DataFactory, termKey } from "@/term/mod.ts";
 import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import process from "node:process";
 import { test } from "node:test";
+import { decliningLong, lookingUp, withoutPause } from "./lookup-stores.ts";
 
 const { namedNode, blankNode, literal, quad, defaultGraph } = DataFactory;
 const iri = (name: string): RdfTerm => namedNode(`http://e/${name}`);
@@ -83,45 +78,6 @@ async function rows(
         .join(" "),
     )
     .sort();
-}
-
-/** lookingUp is a store that returns every quad with one of the values, in any graph. */
-function lookingUp(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
-  const has = (terms: RdfTerm[] | null, term: RdfTerm): boolean =>
-    terms === null || terms.some(({ value }) => value === term.value);
-  return {
-    match: (...terms) => memory.match(...terms),
-    matchAny: (some, predicate, others): RdfStream<RdfQuad> =>
-      new MemoryStream(
-        memory
-          .getQuads(null, predicate, null, null)
-          .filter((it) => has(some, it.subject) && has(others, it.object)),
-      ),
-  };
-}
-
-/** decliningLong is the same store, which declines to look up two terms or more. */
-function decliningLong(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
-  const store = lookingUp(memory);
-  return {
-    ...store,
-    matchAny: (some, predicate, others, graph) =>
-      Math.max(some?.length ?? 0, others?.length ?? 0) > 1
-        ? null
-        : (store.matchAny?.(some, predicate, others, graph) ?? null),
-  };
-}
-
-/** withoutPause is the same store, with streams that can only be closed. */
-function withoutPause(memory: MemoryStore): RdfSource<RdfQuad> & MatchAnyHook {
-  const store = lookingUp(memory);
-  return {
-    ...store,
-    match: (...terms) => {
-      const stream = memory.match(...terms);
-      return Object.assign(stream, { pause: undefined, resume: undefined });
-    },
-  };
 }
 
 /**

@@ -119,15 +119,17 @@ export class PatternSource {
       return;
     }
     await this.scan.readTo(this.read + this.page);
-    if (this.scan.done && this.whole === null) {
-      const { quads } = this.scan;
-      this.whole = quads;
-      if (storeKindOf(this.store) === "graph-scoped") {
-        const { subject, predicate, object, graph } = this.constants;
-        const isAll = subject === null && predicate === null && object === null;
-        asGraphScopedStore(this.store).noteScan(graph, quads.length, isAll);
-      }
+    const { quads, done } = this.scan;
+    if (storeKindOf(this.store) === "graph-scoped") {
+      const { subject, predicate, object, graph } = this.constants;
+      const isAll = subject === null && predicate === null && object === null;
+      asGraphScopedStore(this.store).noteScan(
+        graph,
+        quads.length,
+        done && isAll,
+      );
     }
+    if (done) this.whole = quads;
   }
 
   /** close stops the reads that did not end. */

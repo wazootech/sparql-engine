@@ -528,8 +528,9 @@ matchAny?(
 ```
 
 It is `match()` with a list of subjects and of objects, where `null` stands for any.
-The engine uses it for a pattern with 1,000 quads or more, once other patterns leave
-at most 5,000 terms for its subject or object.
+The engine uses it for a pattern with 1,000 quads or more, once other patterns, or the
+solutions before an `OPTIONAL`, `UNION` or nested group, leave at most 5,000 terms for
+its subject or object.
 
 - **What it gets:** each term once, never an empty list or a literal as a subject.
   At most one list has several terms.

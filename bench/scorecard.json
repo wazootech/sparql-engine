@@ -251,6 +251,27 @@
       "rounds": 2
     }
   },
+  "OPTIONAL in 1001": {
+    "answers": 20,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 1041,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 1041,
+      "rounds": 3
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 1021,
+      "rowsBuilt": 1041,
+      "rounds": 3
+    }
+  },
   "short and long in a graph": {
     "answers": 50,
     "memory": {
@@ -564,6 +585,153 @@
       "quadsRead": 78550,
       "rowsBuilt": 10000,
       "rounds": 12
+    }
+  },
+  "OPTIONAL after a list": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 21
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 21
+    }
+  },
+  "OPTIONAL after a list of 2000": {
+    "answers": 2000,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 22000,
+      "rowsBuilt": 24000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 22000,
+      "rowsBuilt": 24000,
+      "rounds": 22
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 22000,
+      "rowsBuilt": 24000,
+      "rounds": 22
+    }
+  },
+  "OPTIONAL after half": {
+    "answers": 10000,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 30000,
+      "rowsBuilt": 40000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 30000,
+      "rowsBuilt": 40000,
+      "rounds": 30
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 30000,
+      "rowsBuilt": 40000,
+      "rounds": 30
+    }
+  },
+  "OPTIONAL after everything": {
+    "answers": 20000,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 40000,
+      "rowsBuilt": 60000,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 40000,
+      "rowsBuilt": 60000,
+      "rounds": 40
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 40000,
+      "rowsBuilt": 60000,
+      "rounds": 40
+    }
+  },
+  "OPTIONAL in OPTIONAL": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 3,
+      "quadsRead": 20150,
+      "rowsBuilt": 20250,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 3,
+      "quadsRead": 20150,
+      "rowsBuilt": 20250,
+      "rounds": 22
+    },
+    "lookup": {
+      "storeReads": 3,
+      "quadsRead": 20150,
+      "rowsBuilt": 20250,
+      "rounds": 22
+    }
+  },
+  "UNION after a list": {
+    "answers": 200,
+    "memory": {
+      "storeReads": 4,
+      "quadsRead": 20200,
+      "rowsBuilt": 20400,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 4,
+      "quadsRead": 20200,
+      "rowsBuilt": 20400,
+      "rounds": 23
+    },
+    "lookup": {
+      "storeReads": 4,
+      "quadsRead": 20200,
+      "rowsBuilt": 20400,
+      "rounds": 23
+    }
+  },
+  "a group after a list": {
+    "answers": 100,
+    "memory": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 0
+    },
+    "stream": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 21
+    },
+    "lookup": {
+      "storeReads": 2,
+      "quadsRead": 20100,
+      "rowsBuilt": 20200,
+      "rounds": 21
     }
   },
   "chain of 3 from one": {

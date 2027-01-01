@@ -1,5 +1,6 @@
 import type { DatasetName } from "./scorecard-data.ts";
-import { DENSE, STEPS } from "./scorecard-chains.ts";
+import { DENSE, QUEUE, STEPS } from "./scorecard-chains.ts";
+import { LISTS, PAGE_1001 } from "./scorecard-lists.ts";
 import { LEADS, PROJECT, star } from "./scorecard-large-joins.ts";
 
 /** ScorecardCase is one query on one world. */
@@ -38,16 +39,13 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
     "a few of a type, in one team": `${SAME_TYPE} . ?x :team :t3`,
   },
   page999: { "a team of 999": "?x :team :t3 . ?x :name ?n" },
-  page1001: { "a team of 1001": "?x :team :t3 . ?x :name ?n" },
+  page1001: PAGE_1001,
   graphs: {
     "short and long in a graph": "GRAPH :g { ?s :r ?o ; :p ?z }",
     "short and long in any graph": "GRAPH ?g { ?s :r ?o ; :p ?z }",
     "nothing to match in a graph": "GRAPH :g {}",
   },
-  queue: {
-    "four in a row of one type":
-      ":h :is ?t . ?a :type ?t . ?b :type ?t . ?c :type ?t . ?d :type ?t . ?a :next ?b . ?b :next ?c . ?c :next ?d",
-  },
+  queue: { "four in a row of one type": QUEUE },
   scattered: {
     "chain of 10":
       "?b :p3 ?a . ?c :p1 ?b . ?c :p3 :n0 . ?d :p5 ?e . ?e :p2 ?f . ?f :p1 ?g . ?h :p2 :n2 . ?h :p4 ?i . ?i :p0 ?j . :n0 :p5 ?j",
@@ -67,6 +65,7 @@ const patterns: Partial<Record<DatasetName, Record<string, string>>> = {
   leads: { "leads in 8 regions with one hub": LEADS },
   steps: { "ten steps of one thing": STEPS },
   dense: { "dense chain of 8": DENSE },
+  lists: LISTS,
   network: {
     "chain of 3 from one": ":n1 :start ?a . ?a :e ?b . ?b :f ?c",
     "chain of 6 from one":

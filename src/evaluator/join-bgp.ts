@@ -11,12 +11,16 @@ import {
   scanPathEntry,
 } from "@/evaluator/join.ts";
 import type { TermBinding } from "@/evaluator/join.ts";
+import type { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { PatternStatistics } from "@/planner/pattern-statistics.ts";
 import { PlanGroup } from "@/planner/query-plan.ts";
 import { storeKindOf } from "@/store-kind.ts";
 import { expandReifiedTriples } from "@/evaluator/reified.ts";
 import type { BgpState } from "@/evaluator/evaluate-group.ts";
-import { evaluateWithReordering } from "@/evaluator/evaluate-with-reordering.ts";
+import {
+  evaluateWithReordering,
+  looksUp,
+} from "@/evaluator/evaluate-with-reordering.ts";
 
 /**
  * existsIndexForScope returns the prepared snapshot index for reuse by the
@@ -66,6 +70,7 @@ export async function joinBgp(
   snapshot: ExistsSnapshot | null,
   stats: PatternStatistics,
   limits?: ExecutionLimits,
+  outer: SolutionTerms | null = null,
 ): Promise<TermBinding[]> {
   // Reified-triple patterns (`<< s p o >>`, annotation `{| ... |}`) expand
   // into plain `rdf:reifies` triples before any scanning or reordering.
@@ -77,7 +82,18 @@ export async function joinBgp(
   // snapshot is already indexed once per query, so the per-join build is
   // pure waste.
   const prebuiltIndex = existsIndexForScope(store, snapshot);
-  if (state.reorderPatterns && expanded.length > 1 && !hasPath) {
+  // One pattern has nothing to reorder, but the solutions that it is joined with
+  // later can tell which part of it to read.
+  const isNarrowed =
+    expanded.length === 1 &&
+    outer !== null &&
+    looksUp(store, limits) &&
+    outer.canNarrow(expanded[0]);
+  if (
+    state.reorderPatterns &&
+    (expanded.length > 1 || isNarrowed) &&
+    !hasPath
+  ) {
     return await evaluateWithReordering(
       state,
       expanded,
@@ -86,6 +102,7 @@ export async function joinBgp(
       prebuiltIndex,
       stats,
       limits,
+      outer,
     );
   }
   const group = limits?.plan ? new PlanGroup(limits.plan, bindings) : undefined;

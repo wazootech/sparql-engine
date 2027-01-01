@@ -1,8 +1,7 @@
-import type { RdfQuad, RdfStore, RdfTerm } from "@/parser/rdf-terms.ts";
-import { MemoryStore, MemoryStream } from "@/store/memory-store.ts";
+import { MemoryStore } from "@/store/memory-store.ts";
 import {
+  counted,
   people,
-  short,
 } from "@/wazoo-sparql-engine-join-lookups-test-helpers.ts";
 import { WazooSparqlEngine } from "@/wazoo-sparql-engine.ts";
 import assert from "node:assert/strict";
@@ -15,78 +14,6 @@ import { test } from "node:test";
 
 const large = new MemoryStore(people(6000));
 const small = new MemoryStore(people(999));
-
-const list = (terms: RdfTerm[] | null): string =>
-  terms === null || terms.length === 1
-    ? short(terms && terms[0])
-    : `[${terms.length}]`;
-
-/** StreamWithLimit counts the quads that are taken before the stream is closed. */
-class StreamWithLimit extends MemoryStream {
-  public constructor(
-    quads: RdfQuad[],
-    private readonly closed: () => void,
-  ) {
-    super(quads);
-  }
-  public destroy(): void {
-    this.closed();
-  }
-}
-
-interface Counted {
-  reads: string[];
-  run(query: string): Promise<number>;
-}
-
-/** counted lists the reads of a store. `accepts` is false for one that declines. */
-function counted(memory: MemoryStore, accepts?: boolean): Counted {
-  const reads: string[] = [];
-  const note = (name: string, quads: RdfQuad[]): MemoryStream => {
-    const index = reads.push(`${name} ${quads.length}`) - 1;
-    return new StreamWithLimit(quads, () => {
-      reads[index] = `${name} stopped`;
-    });
-  };
-  const store = {
-    match: (...terms: (RdfTerm | null)[]) =>
-      note(
-        `match ${terms.slice(0, 3).map(short).join(" ")}`,
-        memory.getQuads(...terms),
-      ),
-    ...(accepts !== undefined && {
-      matchAny: (
-        subjects: RdfTerm[] | null,
-        predicate: RdfTerm | null,
-        objects: RdfTerm[] | null,
-        graph: RdfTerm | null,
-      ) => {
-        const name = [list(subjects), short(predicate), list(objects)];
-        if (!accepts) {
-          reads.push(`declined ${name.join(" ")}`);
-          return null;
-        }
-        const quads = (subjects ?? [null]).flatMap((subject) =>
-          (objects ?? [null]).flatMap((object) =>
-            memory.getQuads(subject, predicate, object, graph),
-          ),
-        );
-        return note(`matchAny ${name.join(" ")}`, quads);
-      },
-    }),
-  } as unknown as RdfStore;
-  const engine = new WazooSparqlEngine({ store });
-  return {
-    reads,
-    run: async (query) => {
-      const result = await engine.execute({
-        query: `PREFIX : <http://e/> ${query}`,
-      });
-      assert.ok(result.kind === "select");
-      return result.data.results.bindings.length;
-    },
-  };
-}
 
 /** pairs says that each of some people could know p7. */
 const pairs = (count: number): string =>

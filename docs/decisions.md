@@ -21,6 +21,38 @@ benchmark. The benchmark
 ([#200](https://github.com/wazootech/sparql-engine/issues/200)) doesn't exist yet,
 so nothing is decided.
 
+## 2026-12-27: look up the terms of the solutions before OPTIONAL and UNION
+
+In review ([#444](https://github.com/wazootech/sparql-engine/pull/444)), for
+[#439](https://github.com/wazootech/sparql-engine/issues/439). `OPTIONAL`, `UNION` and
+nested groups are evaluated on their own, so they read every fact of a long pattern.
+
+1. **One read for each known subject, up to 128.** Dropped: a list of 100 took 101 D1
+   queries instead of 3, also in small worlds.
+1. **Give the known terms to the lookups of #446.** Patterns under 1,000 quads read what
+   they read before. For a list of 100 among 95,000 names, local D1 takes 3 queries and
+   1,501 rows instead of 97 and 95,213.
+1. **Skip the first page, and look known subjects up directly.** Not built. It saves a
+   request on long patterns. But short ones would then cost more than on `main`, as D1
+   reads two rows or more for each fact that it looks up.
+
+1. **List the known terms of each variable, however many.** Dropped: review found that ten
+   `OPTIONAL`s after 60,000 solutions took twice the time. Now it lists them only for a
+   long pattern, and stops at 5,000.
+
+What gets worse:
+
+- **More store reads,** as a lookup is a read of its own: one for each long pattern with
+  `matchAny()`, and one for each term in a `MemoryStore`.
+- **Rounds and quads when almost half of a pattern is needed,** for each `OPTIONAL` in
+  turn, as they run one after another. Review built the worst case we know: 5,000 known
+  subjects and patterns of 5,500 quads. One `OPTIONAL` takes 15 rounds instead of 11, and
+  eleven take 115 instead of 71 and read 40% more quads. 1,201 random queries took 5,066
+  rounds instead of 7,071.
+- **Rows on D1,** as each fact that is looked up costs several
+  ([worlds-sdk-ts#506](https://github.com/wazootech/worlds-sdk-ts/issues/506)). A list of
+  4,000 among 9,600 names reads 24,001 instead of 13,602, in 13 queries instead of 15.
+
 ## 2026-12-27: walk a path over the quads it already read
 
 Kept, for part of [#440](https://github.com/wazootech/sparql-engine/issues/440). A

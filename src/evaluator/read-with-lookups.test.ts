@@ -1,3 +1,4 @@
+import { SolutionTerms } from "@/evaluator/solution-terms.ts";
 import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import { KnownTerms } from "@/evaluator/known-terms.ts";
 import { PatternSource } from "@/evaluator/pattern-source.ts";
@@ -280,7 +281,7 @@ test("known terms and the quads that have them stay up to date", async () => {
   const quads = range(4, (index) =>
     quad(iri(`x${index}`), iri("p"), literal(`${index}`)),
   );
-  const known = new KnownTerms([{}]);
+  const known = new KnownTerms(new SolutionTerms([{}], null));
   const leave = (count: number) => {
     const candidates = quads.slice(0, count);
     known.narrow(entryOf(pattern(x, "p", y), { candidates }));
