@@ -3,7 +3,7 @@ import type { RdfQuad, RdfSource, RdfTerm } from "@/parser/rdf-terms.ts";
 import { SparqlParser } from "@/parser/sparql-parser.ts";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { DataFactory, termKey } from "@/term/mod.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import process from "node:process";
 import { test } from "node:test";
@@ -85,7 +85,7 @@ async function rows(
  * full, whichever patterns count as long.
  */
 test("joins give the same rows with and without lookups", async () => {
-  const property = fc.asyncProperty(
+  const property = fc.property(
     quads,
     where,
     fc.integer({ min: 1, max: 6 }),

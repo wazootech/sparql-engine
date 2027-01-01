@@ -15,6 +15,13 @@
       "description": "Hold Ruby at 3.x: github-pages 233 pins kramdown 2.4.0, which won't install on Ruby 4 (see #383).",
       "matchDepNames": ["ruby"],
       "allowedVersions": "<4"
+    },
+    {
+      "description": "Comunica is the parity reference: SELECT, CONSTRUCT and update results and the benchmarks are compared with it. A bump needs its own parity review (see AGENTS.md), so it waits for a tick in the Dependency Dashboard and never joins the weekly group.",
+      "matchPackageNames": ["@comunica/**"],
+      "groupName": "comunica",
+      "groupSlug": "comunica",
+      "dependencyDashboardApproval": true
     }
   ]
 }

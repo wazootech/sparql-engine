@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { MemoryStore } from "@/store/memory-store.ts";
 import { formatNumber, XSD_DECIMAL, XSD_DOUBLE } from "@/term/mod.ts";
 import { isNumericLexicalForm } from "@/term/numeric-lexical-form.ts";
@@ -96,7 +96,7 @@ test("every number the engine produces has a valid lexical form", async () => {
   const functions = FUNCTIONS.map((text, index) => `(${text} AS ?f${index})`);
   const aggregates = AGGREGATES.map((name) => `(${name}(?a) AS ?${name})`);
   await fc.assert(
-    fc.asyncProperty(operand, operand, operand, async (a, b, c) => {
+    fc.property(operand, operand, operand, async (a, b, c) => {
       const produced = [
         ...(await evaluate(
           `${functions.join(" ")} { VALUES (?a ?b) { (${a} ${b}) } }`,
