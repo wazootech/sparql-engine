@@ -3,7 +3,7 @@ title: Wiki Index
 layout: default
 ---
 
-# [@wazootech/sparql-engine](https://www.npmjs.com/package/@wazootech/sparql-engine) — Code Wiki
+# [@wazootech/sparql-engine](https://npmx.dev/package/@wazootech/sparql-engine) — Code Wiki
 
 Developer documentation for the Wazoo
 [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) & 1.2 query and update
